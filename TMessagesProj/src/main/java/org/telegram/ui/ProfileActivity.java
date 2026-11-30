@@ -430,10 +430,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private ImageView starBgItem, starFgItem;
     private TimerDrawable timerDrawable;
     private ProfileGalleryBlurView avatarsBlurView;
-    private final ProfileBackdrop profileBackdrop = new ProfileBackdrop();
+    private final ProfileBackdrop profileBackdrop = new ProfileBackdrop(() -> { if (fragmentView != null) fragmentView.invalidate(); });
     private final AnimatedFloat profileTitleCenterOffset = new AnimatedFloat(this::scheduleProfileTitleRelayout, 300, CubicBezierInterpolator.EASE_OUT_QUINT);
     private final Runnable profileTitleRelayout = () -> needLayout(false);
-    private final ProfileBackdrop profilePhotoEffects = new ProfileBackdrop();
+    private final ProfileBackdrop profilePhotoEffects = new ProfileBackdrop(() -> { if (fragmentView != null) fragmentView.invalidate(); });
     private ValueAnimator profileAppearanceAnimator;
     private boolean profileAppearanceQueued;
     private float profileBackdropScroll;

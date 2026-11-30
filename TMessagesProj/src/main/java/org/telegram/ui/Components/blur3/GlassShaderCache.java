@@ -150,6 +150,19 @@ public final class GlassShaderCache {
         return progressive.computeIfAbsent(samples, key -> shaderPool(source, 4)).acquire(onReady);
     }
 
+    private static final Pool<RuntimeShader> profileBlur = shaderPool(() -> "uniform shader image; uniform float2 direction; uniform float2 size;"
+                    + "uniform float start; uniform float minimum; uniform float maximum;"
+                    + "half4 main(float2 p) { float t = clamp((p.y-start)/max(1.0,size.y-start),0.0,1.0);"
+                    + "float r = mix(minimum,maximum,t); half4 c = half4(0.0);"
+                    + "for (int i = -5; i <= 5; ++i) { float x = float(i);"
+                    + "float weight = exp(-x*x/12.5);"
+                    + "c += image.eval(clamp(p+direction*r*x/5.0,float2(0.5),size-float2(0.5)))*weight; }"
+                    + "return c / 6.09878; }", 4);
+
+    public static RuntimeShader acquireProfileBlur(Runnable onReady) {
+        return profileBlur.acquire(onReady);
+    }
+
     private static Pool<RuntimeShader> shaderPool(int resource, int capacity) {
         return shaderPool(() -> AndroidUtilities.readRes(resource), capacity);
     }

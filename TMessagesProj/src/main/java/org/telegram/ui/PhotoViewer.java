@@ -23534,9 +23534,11 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         if (stickerMakerView != null && stickerMakerView.isThanosInProgress) {
             return;
         }
-//        if (animationInProgress != 0) {
-//            return;
-//        }
+        // The photo moves in a sibling; fading controls can reuse their hardware layer.
+        if (containerView != null && containerView.getLayerType() == View.LAYER_TYPE_HARDWARE
+                && (animationInProgress == 1 || animationInProgress == 2 || animationInProgress == 3)) {
+            return;
+        }
 
         invalidateAllGlassAttachedViews();
 

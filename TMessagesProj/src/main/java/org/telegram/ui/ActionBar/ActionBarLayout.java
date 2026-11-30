@@ -1638,6 +1638,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         containerView.setTranslationX(0);
         containerViewBack.setTranslationX(0);
         containerView.setLayerType(LAYER_TYPE_NONE, null);
+        containerViewBack.setLayerType(LAYER_TYPE_NONE, null);
         setInnerTranslationX(0);
     }
 
@@ -2055,9 +2056,13 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         }
         if (animationRunnable != null) {
             AndroidUtilities.cancelRunOnUIThread(animationRunnable);
+            removeCallbacks(animationRunnable);
             animationRunnable = null;
         }
         setAlpha(1.0f);
+        // Both containers are reused after a swipe swaps front and back.
+        containerView.setLayerType(LAYER_TYPE_NONE, null);
+        containerViewBack.setLayerType(LAYER_TYPE_NONE, null);
         containerView.setAlpha(1.0f);
         containerView.setScaleX(1.0f);
         containerView.setScaleY(1.0f);
@@ -2300,7 +2305,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                 }
             }
         }
-        AndroidUtilities.runOnUIThread(animationRunnable = new Runnable() {
+        postOnAnimation(animationRunnable = new Runnable() {
             @Override
             public void run() {
                 if (animationRunnable != this) {
