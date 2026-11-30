@@ -2607,6 +2607,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onFragmentDestroy() {
+        detachHeaderGlassPreDrawListener();
         super.onFragmentDestroy();
         if (nekoHeaderBlur != null) {
             nekoHeaderBlur.detach();
@@ -8532,6 +8533,36 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
+    private ViewTreeObserver headerGlassObserver;
+    private final ViewTreeObserver.OnPreDrawListener headerGlassPreDrawListener = () -> {
+        updateHeaderBlurHeight();
+        updateHeaderBlurViews();
+        return true;
+    };
+
+    private void attachHeaderGlassPreDrawListener() {
+        ViewTreeObserver observer = contentView.getViewTreeObserver();
+        if (headerGlassObserver == observer) {
+            return;
+        }
+        detachHeaderGlassPreDrawListener();
+        if (observer.isAlive()) {
+            headerGlassObserver = observer;
+            observer.addOnPreDrawListener(headerGlassPreDrawListener);
+        }
+    }
+
+    private void detachHeaderGlassPreDrawListener() {
+        // Detaching the view can replace its observer; remove from the root
+        // that actually owns the callback, not the new detached observer.
+        if (headerGlassObserver != null) {
+            if (headerGlassObserver.isAlive()) {
+                headerGlassObserver.removeOnPreDrawListener(headerGlassPreDrawListener);
+            }
+            headerGlassObserver = null;
+        }
+    }
+
     private void setupHeaderGlass() {
         final BaseFragmentSimpleGlass glass = getBaseSimpleGlass();
         buttonsGlass = new ProfileButtonsGlass(glassEngine, glass);
@@ -8558,11 +8589,20 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         headerFadeView = new View(getContext());
         headerFadeView.setAlpha(0);
         // follows the media every frame: it stays at the top of the screen
-        contentView.getViewTreeObserver().addOnPreDrawListener(() -> {
-            updateHeaderBlurHeight();
-            updateHeaderBlurViews();
-            return true;
+        contentView.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override
+            public void onViewAttachedToWindow(View view) {
+                attachHeaderGlassPreDrawListener();
+            }
+
+            @Override
+            public void onViewDetachedFromWindow(View view) {
+                detachHeaderGlassPreDrawListener();
+            }
         });
+        if (contentView.isAttachedToWindow()) {
+            attachHeaderGlassPreDrawListener();
+        }
         sharedMediaLayout.addPagesOverlay(headerFadeView, 0);
         headerFadeView.setBackground(glass.createActionBarFadeDrawable(headerFadeView));
         // the progressive blur of the simple screens over the rows, under the name and the buttons
