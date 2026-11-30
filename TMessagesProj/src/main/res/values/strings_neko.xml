@@ -96,8 +96,6 @@
     <string name="IdTypeBOTAPI">Bot API</string>
     <string name="HidePhoneNumber">Hide phone number</string>
     <string name="LiquidGlassSettings">Liquid Glass (API 33+)</string>
-    <string name="PrismGlass">Prism rendering pipeline</string>
-    <string name="PrismGlassDesc">Optimizes glass rendering while preserving refraction, color dispersion, blur and highlights. Switches instantly.</string>
     <string name="UseAdvancedLiquidGlass">Use enhanced liquid glass</string>
     <string name="UseAdvancedLiquidGlassDesc">Chromatic dispersion, Fresnel edge glow, directional glare. Requires app restart.</string>
     <string name="LiquidGlassIntensity">Refraction intensity</string>
@@ -361,10 +359,12 @@
     <string name="SaveSettingsToFile">Save settings to file</string>
     <string name="RestoreSettingsFromFile">Restore settings from file</string>
     <string name="CloudConfigSyncDate">Last synced: %s, cloud: %s</string>
+    <string name="CloudConfigLastSyncDate">Last sync: %1$s</string>
+    <string name="CloudConfigCloudDate">Cloud: %1$s</string>
     <string name="CloudConfigSyncDateNever">never</string>
-    <string name="CloudConfigSync">Sync to cloud</string>
+    <string name="CloudConfigSync">Sync to Cloud</string>
     <string name="CloudConfigSyncShort">Sync</string>
-    <string name="CloudConfigRestore">Restore from cloud</string>
+    <string name="CloudConfigRestore">Restore from Cloud</string>
     <string name="CloudConfigRestoreShort">Restore</string>
     <string name="CloudConfigSyncing">Syncing...</string>
     <string name="CloudConfigAutoSync">Auto sync</string>

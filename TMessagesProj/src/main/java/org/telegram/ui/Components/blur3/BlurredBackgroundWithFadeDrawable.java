@@ -1,5 +1,7 @@
 package org.telegram.ui.Components.blur3;
 
+import org.telegram.messenger.FileLog;
+import org.telegram.ui.ActionBar.Theme;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.lerp;
 
@@ -26,13 +28,14 @@ import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.math.MathUtils;
 
+import org.telegram.messenger.utils.DrawableUtils;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
-import org.telegram.ui.Components.blur3.source.BlurredBackgroundSource;
-import org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceBitmap;
-import org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceColor;
-import org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceRenderNode;
+import org.telegram.utils.glass.source.GlassSource;
+import org.telegram.utils.glass.source.GlassSourceBitmap;
+import org.telegram.utils.glass.source.GlassSourceColor;
+import org.telegram.utils.glass.source.GlassSourceRenderNode;
 
-public class BlurredBackgroundWithFadeDrawable extends Drawable {
+public class BlurredBackgroundWithFadeDrawable extends Drawable implements Theme.Colorable {
     private final Paint maskFadeGradientPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final BlurredBackgroundDrawable drawable;
 
@@ -60,7 +63,10 @@ public class BlurredBackgroundWithFadeDrawable extends Drawable {
     private int dimGradientLast = -1;
 
     public void setDimFadeZoneTop(int height) {
-        this.dimFadeZoneTop = height;
+        if (dimFadeZoneTop != height) {
+            dimFadeZoneTop = height;
+            invalidateSelf();
+        }
     }
 
     public void setDimColor(int color) {
@@ -92,11 +98,29 @@ public class BlurredBackgroundWithFadeDrawable extends Drawable {
         this.dimAlpha = Math.max(0, Math.min(255, alpha));
     }
 
+    private final Drawable.Callback callback = new Callback() {
+        @Override
+        public void invalidateDrawable(@NonNull Drawable who) {
+            BlurredBackgroundWithFadeDrawable.this.invalidateSelf();
+        }
+
+        @Override
+        public void scheduleDrawable(@NonNull Drawable who, @NonNull Runnable what, long when) {
+            BlurredBackgroundWithFadeDrawable.this.scheduleSelf(what, when);
+        }
+
+        @Override
+        public void unscheduleDrawable(@NonNull Drawable who, @NonNull Runnable what) {
+            BlurredBackgroundWithFadeDrawable.this.unscheduleSelf(what);
+        }
+    };
+
     public BlurredBackgroundWithFadeDrawable(BlurredBackgroundDrawable drawable) {
         this.drawable = drawable;
         maskFadeGradientPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
         bitmapPaint.setFilterBitmap(true);
         setFadeHeight(dp(40), false);
+        drawable.setCallback(callback);
     }
 
     public void setFadeHeight(int fadeHeight, boolean opacity) {
@@ -106,7 +130,7 @@ public class BlurredBackgroundWithFadeDrawable extends Drawable {
         this.fadeHeight = fadeHeight;
         this.opacity = opacity;
         maskFadeGradientPaint.setShader(shader = opaqueFade ? createGradientOpaque(Color.BLACK) : createGradient(Color.BLACK, opacity));
-        colorStaticPaint.setShader(null);
+        gradientShader = null;
         dimGradientShader = null;
 
         matrix.reset();
@@ -144,9 +168,9 @@ public class BlurredBackgroundWithFadeDrawable extends Drawable {
             return;
         }
 
-        BlurredBackgroundSource source = drawable.getUnwrappedSource();
+        GlassSource source = drawable.getUnwrappedSource();
         if (hardEdge) {
-            if (!(source instanceof BlurredBackgroundSourceColor)) {
+            if (!(source instanceof GlassSourceColor)) {
                 int save = canvas.saveLayerAlpha(bounds.left, bounds.top, bounds.right, bounds.bottom, alpha);
                 canvas.clipRect(bounds);
                 drawable.draw(canvas);
@@ -154,10 +178,10 @@ public class BlurredBackgroundWithFadeDrawable extends Drawable {
             }
             return;
         }
-        if (!ignoreFastWay && source instanceof BlurredBackgroundSourceColor) {
+        if (!ignoreFastWay && source instanceof GlassSourceColor) {
             // fast way - just draw gradient
 
-            final int color = ((BlurredBackgroundSourceColor) source).getColor();
+            final int color = ((GlassSourceColor) source).getColor();
             if (colorStaticLast != color ||gradientShader == null) {
                 gradientShader = createGradient(color, opacity);
                 colorStaticLast = color;
@@ -178,10 +202,10 @@ public class BlurredBackgroundWithFadeDrawable extends Drawable {
             return;
         }
 
-        if (!ignoreFastWay && source instanceof BlurredBackgroundSourceBitmap && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        if (!ignoreFastWay && source instanceof GlassSourceBitmap && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             // fast way - just draw gradient
 
-            final BlurredBackgroundSourceBitmap s = (BlurredBackgroundSourceBitmap) source;
+            final GlassSourceBitmap s = (GlassSourceBitmap) source;
             final Bitmap bitmap = s.getBitmap();
             if (bitmap == null) {
                 return;
@@ -227,7 +251,7 @@ public class BlurredBackgroundWithFadeDrawable extends Drawable {
             return;
         }
 
-        //if (source instanceof BlurredBackgroundSourceRenderNode) {
+        //if (source instanceof GlassSourceRenderNode) {
         //    return;
         //}
         final int save = canvas.saveLayerAlpha(bounds.left, bounds.top, bounds.right, bounds.bottom, alpha);
@@ -241,6 +265,7 @@ public class BlurredBackgroundWithFadeDrawable extends Drawable {
         canvas.drawRect(0, - offset, bounds.width(), bounds.height() - offset, maskFadeGradientPaint);
         canvas.restoreToCount(save);
         if (dimAlpha > 0) {
+            final int dimOffset = dimFadeZoneTop > 0 ? dimFadeZoneTop + fadeHeight - bounds.top : offset;
             if (dimDrawable != null) {
                 // Dim layer shows the wallpaper itself: global transparency comes
                 // from the dimming strength slider, fade shape from the same mask.
@@ -257,7 +282,7 @@ public class BlurredBackgroundWithFadeDrawable extends Drawable {
                     dimGradientPaint.setShader(dimGradientShader);
                 }
                 matrixTmp.set(matrix);
-                matrixTmp.postTranslate(bounds.left, dimFadeZoneTop > 0 ? dimFadeZoneTop + fadeHeight : bounds.top + offset);
+                matrixTmp.postTranslate(bounds.left, bounds.top + dimOffset);
                 dimGradientShader.setLocalMatrix(matrixTmp);
                 canvas.drawRect(bounds, dimGradientPaint);
             }
@@ -345,6 +370,17 @@ public class BlurredBackgroundWithFadeDrawable extends Drawable {
             final int alpha = MathUtils.clamp(lerp(alphaStart, alphaEnd, it), 0, 255);
 
             outColors[i] = ColorUtils.setAlphaComponent(baseColor, alpha);
+        }
+    }
+
+    @Override
+    public void updateColors() {
+        try {
+            drawable.updateColors();
+            invalidateSelf();
+    
+        } catch (Exception e) {
+            FileLog.e(e);
         }
     }
 }

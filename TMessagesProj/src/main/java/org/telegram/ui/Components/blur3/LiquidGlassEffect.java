@@ -19,7 +19,6 @@ public class LiquidGlassEffect {
     private RuntimeShader shader;
     private final boolean fixedRefraction;
     private final boolean advanced;
-    private final boolean prism;
     private final boolean ios27;
     private final boolean refractionEnabled;
     private final boolean customOptics;
@@ -105,7 +104,7 @@ public class LiquidGlassEffect {
         GlassShaderCache.prewarm(
                 org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS),
                 zxc.iconic.xenon.NekoConfig.isAdvancedGlassEnabled(),
-                zxc.iconic.xenon.NekoConfig.isPrismGlassEnabled());
+                false);
     }
 
     public LiquidGlassEffect(RenderNode node) {
@@ -135,6 +134,8 @@ public class LiquidGlassEffect {
     }
 
     private final boolean clearControl;
+    /** The basic glass is Telegram's lens: it supports arrows and downsampled sources. */
+    private final TelegramLiquidGlassEffect telegram;
 
     private LiquidGlassEffect(RenderNode node, boolean fixedRefraction, Runnable onShadersReady,
                               float refraction, float dispersion, boolean localIos26, boolean clearControl) {
@@ -147,13 +148,13 @@ public class LiquidGlassEffect {
         this.fixedRefraction = fixedRefraction;
         this.onShadersReady = onShadersReady;
         ios27 = !localIos26 && zxc.iconic.xenon.NekoConfig.ios27LiquidGlass;
-        prism = !localIos26 && zxc.iconic.xenon.NekoConfig.isPrismGlassEnabled();
         advanced = customOptics || fixedRefraction || zxc.iconic.xenon.NekoConfig.isAdvancedGlassEnabled();
         refractionEnabled = org.telegram.messenger.SharedConfig.chatBlurEnabled()
                 && org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS);
         // Refraction (the liquid-glass distortion) only runs when liquid glass is on.
         // The highlight (glare) is always created so it can be drawn over the frosted blur too.
         node.setRenderEffect(null);
+        telegram = refractionEnabled && !advanced && !localIos26 && !ios27 ? new TelegramLiquidGlassEffect(node) : null;
         ensureShaders();
         highlightPaint.setStyle(Paint.Style.STROKE);
         highlightPaint.setStrokeWidth(AndroidUtilities.dp(0.35f) * 2f);
@@ -172,9 +173,9 @@ public class LiquidGlassEffect {
 
     public boolean ensureShaders() {
         boolean changed = false;
-        if (refractionEnabled && shader == null) {
+        if (refractionEnabled && telegram == null && shader == null) {
             shader = localIos26 ? GlassShaderCache.acquireIos26Refraction(onShadersReady)
-                    : GlassShaderCache.acquireRefraction(advanced, prism, onShadersReady);
+                    : GlassShaderCache.acquireRefraction(advanced, false, onShadersReady);
             if (shader != null) {
                 refractionUniformsInitialized = false;
                 pressUniformsDirty = ios27 && pressProgress > 0f;
@@ -191,7 +192,37 @@ public class LiquidGlassEffect {
     }
 
     public boolean hasRefractionShader() {
-        return shader != null;
+        return shader != null || telegram != null;
+    }
+
+    /** Only Telegram's lens works in the pixels of a downsampled source; the Xenon shaders need the screen's. */
+    public boolean supportsDownsample() {
+        return telegram != null;
+    }
+
+    public void setArrow(float axisX, float axisY, float dirX, float dirY, float height, float tipRadius, float filletRadius, float stripe) {
+        if (telegram != null) {
+            telegram.setArrow(axisX, axisY, dirX, dirY, height, tipRadius, filletRadius, stripe);
+        }
+    }
+
+    public void clearArrow() {
+        if (telegram != null) {
+            telegram.clearArrow();
+        }
+    }
+
+    /** The shape's {@code width, height} at {@code bodyX, bodyY} of the node, see {@link TelegramLiquidGlassEffect#update}. */
+    public void update(
+            float width, float height, float bodyX, float bodyY,
+            float rLT, float rRT, float rRB, float rLB,
+            float thickness, float intensity, float index, int foregroundColor,
+            float nodeOffsetX, float nodeOffsetY, int downsample
+    ) {
+        if (telegram != null) {
+            telegram.update(width, height, bodyX, bodyY, rLT, rRT, rRB, rLB, thickness, intensity, index, foregroundColor, nodeOffsetX, nodeOffsetY, downsample);
+        }
+        update(bodyX, bodyY, bodyX + width, bodyY + height, rLT, rRT, rRB, rLB, thickness, intensity, index, foregroundColor);
     }
 
     private float resolutionX, resolutionY;
@@ -208,7 +239,6 @@ public class LiquidGlassEffect {
 
     public boolean isConfigurationCurrent() {
         return ((localIos26 && !clearControl) || ios27 == zxc.iconic.xenon.NekoConfig.ios27LiquidGlass)
-                && prism == (!localIos26 && zxc.iconic.xenon.NekoConfig.isPrismGlassEnabled())
                 && (customOptics || advanced == (fixedRefraction || zxc.iconic.xenon.NekoConfig.isAdvancedGlassEnabled()))
                 && refractionEnabled == (org.telegram.messenger.SharedConfig.chatBlurEnabled()
                     && org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS));

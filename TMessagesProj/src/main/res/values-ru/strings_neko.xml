@@ -93,8 +93,6 @@
     <string name="IdTypeBOTAPI">Bot API</string>
     <string name="HidePhoneNumber">Скрыть номер телефона</string>
     <string name="LiquidGlassSettings">Жидкое стекло (API 33+)</string>
-    <string name="PrismGlass">Пайплайн рендеринга Prism</string>
-    <string name="PrismGlassDesc">Оптимизирует отрисовку стекла с сохранением преломления, цветовой дисперсии, размытия и бликов. Переключается сразу.</string>
     <string name="UseAdvancedLiquidGlass">Улучшенное жидкое стекло</string>
     <string name="UseAdvancedLiquidGlassDesc">Хроматическая дисперсия, свечение краёв Френеля, направленные блики. Требует перезапуск.</string>
     <string name="LiquidGlassIntensity">Интенсивность преломления</string>
@@ -339,9 +337,7 @@
     <string name="RestoreSettingsFromFile">Восстановить настройки из файла</string>
     <string name="CloudConfigSyncDate">Последняя синхронизация: %s, в облаке: %s</string>
     <string name="CloudConfigSyncDateNever">никогда</string>
-    <string name="CloudConfigSync">Синхронизировать с облаком</string>
     <string name="CloudConfigSyncShort">Синхронизировать</string>
-    <string name="CloudConfigRestore">Восстановить из облака</string>
     <string name="CloudConfigRestoreShort">Восстановить</string>
     <string name="CloudConfigSyncing">Синхронизация...</string>
     <string name="CloudConfigAutoSync">Автосинхронизация</string>

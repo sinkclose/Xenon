@@ -13,7 +13,7 @@ import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.ui.Components.blur3.GlassShaderCache;
 import org.telegram.ui.Components.blur3.Ios27GlassMaterial;
-import org.telegram.ui.Components.blur3.source.BlurredBackgroundSource;
+import org.telegram.utils.glass.source.GlassSource;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 import org.telegram.ui.Components.LiquidTouchEffect;
 import zxc.iconic.xenon.NekoConfig;
@@ -47,7 +47,7 @@ public final class LiquidGlassInputGroup {
     private int uploadedShadowColor;
     private int effectWidth, effectHeight;
 
-    private BlurredBackgroundSource recordedSource;
+    private GlassSource recordedSource;
     private long recordedSourceKey = -1;
     private int recordedWidth, recordedHeight;
     private float recordedSourceLeft, recordedSourceTop, recordedBlurOpacity;
@@ -172,13 +172,13 @@ public final class LiquidGlassInputGroup {
             // Preserve the affine shape: a stretched circle is an ellipse, not a capsule.
             shapeScales[i * 2] = b.width() / Math.max(1, members[i].getPaddedBounds().width()) / Math.max(.001f, scale);
             shapeScales[i * 2 + 1] = b.height() / Math.max(1, members[i].getPaddedBounds().height()) / Math.max(.001f, scale);
-            radii[i] = Math.min(members[i].boundProps.radii[0] * scale * shapeVisibility,
+            radii[i] = Math.min(members[i].getRadiiInternal()[0] * scale * shapeVisibility,
                     Math.min(shapes[j + 2], shapes[j + 3]));
             for (int corner = 0; corner < 4; corner++) {
-                cornerRadii[j + corner] = Math.min(members[i].boundProps.radii[corner * 2] * scale * shapeVisibility,
+                cornerRadii[j + corner] = Math.min(members[i].getRadiiInternal()[corner * 2] * scale * shapeVisibility,
                         Math.min(shapes[j + 2], shapes[j + 3]));
             }
-            int color = members[i].backgroundColor;
+            int color = members[i].getBackgroundColorInternal();
             float tint = refractive && NekoConfig.isAdvancedGlassEnabled()
                     ? Math.max(0f, Math.min(1f, NekoConfig.getGlassTintPercent() / 100f)) * .60f : 1f;
             if (refractive && !NekoConfig.isAdvancedGlassEnabled() && BlurredBackgroundProviderImpl.isBlackWhiteTintEnabled()) {
@@ -224,26 +224,26 @@ public final class LiquidGlassInputGroup {
         updateScalar("amount", ios27 ? AndroidUtilities.dpf2(21f) : -AndroidUtilities.dp(32) * fresnel);
         updateScalar("thickness", Math.max(1, AndroidUtilities.dp(NekoConfig.liquidGlassThickness)));
         updateScalar("intensity", NekoConfig.liquidGlassIntensity);
-        updateScalar("index", Math.max(1.001f, center.boundProps.liquidIndex));
+        updateScalar("index", Math.max(1.001f, center.getLiquidIndexInternal()));
         updateScalar("dispersion", Math.max(0f, Math.min(1f, NekoConfig.getGlassDispersion())));
         updateScalar("angle", (float) Math.toRadians(NekoConfig.getGlassGlareAngle()));
         updateScalar("glare", refractive ? Math.max(0f, NekoConfig.getGlassGlare()) : 0f);
         // Backdrop blur opacity is resolved before the union refracts the image.
         updateScalar("glassAlpha", 1f);
         int shadowColor = NekoConfig.ios27LiquidGlass
-                ? (org.telegram.ui.ActionBar.Theme.isCurrentThemeDark() ? 0x0a000000 : 0x05000000) : center.shadowColor;
+                ? (org.telegram.ui.ActionBar.Theme.isCurrentThemeDark() ? 0x0a000000 : 0x05000000) : center.getShadowColorInternal();
         if (!shadowColorKnown || uploadedShadowColor != shadowColor) {
             shader.setColorUniform("shadow", shadowColor);
             uploadedShadowColor = shadowColor;
             shadowColorKnown = true;
             effectDirty = true;
         }
-        updateScalar("shadowRadius", ios27 ? AndroidUtilities.dpf2(15f) : Math.max(1f, center.shadowLayerRadius));
-        BlurredBackgroundSource source = center.getSource();
+        updateScalar("shadowRadius", ios27 ? AndroidUtilities.dpf2(15f) : Math.max(1f, center.getShadowRadiusInternal()));
+        GlassSource source = center.getSource();
         source.prepareToDraw();
         // Sample the shared backdrop in host coordinates; spring movement affects shapes only.
-        float sourceX = center.sourceOffsetX - (sourceOrigins == null ? 0f : sourceOrigins[sourceIndex * 2]);
-        float sourceY = center.sourceOffsetY - (sourceOrigins == null ? 0f : sourceOrigins[sourceIndex * 2 + 1]);
+        float sourceX = center.getSourceOffsetX() - (sourceOrigins == null ? 0f : sourceOrigins[sourceIndex * 2]);
+        float sourceY = center.getSourceOffsetY() - (sourceOrigins == null ? 0f : sourceOrigins[sourceIndex * 2 + 1]);
         float blurOpacity = blurPlane || !refractive || !NekoConfig.isAdvancedGlassEnabled()
                 ? 1f : NekoConfig.getGlassAlphaPercent() / 100f;
         recordBackdrop(source, x + sourceX, y + sourceY, width, height, blurPlane, blurOpacity);
@@ -284,7 +284,7 @@ public final class LiquidGlassInputGroup {
         effectDirty = true;
     }
 
-    private void recordBackdrop(BlurredBackgroundSource source, float left, float top, int width, int height,
+    private void recordBackdrop(GlassSource source, float left, float top, int width, int height,
                                 boolean blurPlane, float blurOpacity) {
         long sourceKey = source.retainedDrawCommandsKey();
         if (sourceKey >= 0 && node.hasDisplayList() && recordedSource == source && recordedSourceKey == sourceKey

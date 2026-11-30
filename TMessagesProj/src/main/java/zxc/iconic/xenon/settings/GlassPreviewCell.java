@@ -25,16 +25,15 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.MotionBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
-import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawableRenderNode;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
-import org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceRenderNode;
+import org.telegram.utils.glass.source.GlassSourceRenderNode;
 
 import zxc.iconic.xenon.NekoConfig;
 
 /**
  * Live preview of a glass surface on top of the current chat wallpaper.
  * The wallpaper is drawn full-bleed (center-cropped) and recorded into the
- * backing {@link BlurredBackgroundSourceRenderNode}. The source uses the same
+ * backing {@link GlassSourceRenderNode}. The source uses the same
  * blur settings as the runtime chat path.
  * Sliders call {@link #invalidateGlass()} and force a redraw.
  */
@@ -49,7 +48,7 @@ public class GlassPreviewCell extends View implements NotificationCenter.Notific
     // Covers the maximum standard displacement (9 * 20 dp * 1.5 / sqrt(1.5² - 1))
     // and advanced displacement with full dispersion (32 dp * 2 * 2).
     private final int samplePadding = dp(256);
-    @Nullable private BlurredBackgroundSourceRenderNode renderNodeSource;
+    @Nullable private GlassSourceRenderNode renderNodeSource;
     @Nullable private BlurredBackgroundDrawable glassDrawable;
 
     private final android.graphics.RectF bubbleRect = new android.graphics.RectF();
@@ -63,7 +62,7 @@ public class GlassPreviewCell extends View implements NotificationCenter.Notific
     public GlassPreviewCell(Context context, Theme.ResourcesProvider resourcesProvider) {
         super(context);
         this.resourcesProvider = resourcesProvider;
-        renderNodeSource = new BlurredBackgroundSourceRenderNode(null);
+        renderNodeSource = new GlassSourceRenderNode(null);
         cornerRadius = dp(20);
         setWillNotDraw(false);
         rebuildGlass();
@@ -81,8 +80,8 @@ public class GlassPreviewCell extends View implements NotificationCenter.Notific
         glassDrawable = renderNodeSource.createDrawable();
         glassDrawable.setCallback(this);
         glassDrawable.setSourceOffset(samplePadding, samplePadding);
-        if (glassDrawable instanceof BlurredBackgroundDrawableRenderNode) {
-            BlurredBackgroundDrawableRenderNode drawable = (BlurredBackgroundDrawableRenderNode) glassDrawable;
+        if (glassDrawable instanceof BlurredBackgroundDrawable) {
+            BlurredBackgroundDrawable drawable = (BlurredBackgroundDrawable) glassDrawable;
             drawable.setLiquidGlassSamplePadding(samplePadding);
             // Blur-only preview must sample the filtered source directly,
             // without retaining glass optics or their material settings.
@@ -126,8 +125,8 @@ public class GlassPreviewCell extends View implements NotificationCenter.Notific
             renderNodeSource.setPlainBlur(dpf2(NekoConfig.blurStrength * 4f / 3f),
                     org.telegram.messenger.utils.RenderNodeEffects.getSaturationX3RenderEffect());
         }
-        if (glassDrawable instanceof BlurredBackgroundDrawableRenderNode) {
-            ((BlurredBackgroundDrawableRenderNode) glassDrawable).invalidateDisplayList();
+        if (glassDrawable instanceof BlurredBackgroundDrawable) {
+            ((BlurredBackgroundDrawable) glassDrawable).invalidateDisplayList();
         }
     }
 
@@ -189,8 +188,8 @@ public class GlassPreviewCell extends View implements NotificationCenter.Notific
         }
         refreshRenderNodeBlur();
 
-        if (glassDrawable instanceof BlurredBackgroundDrawableRenderNode) {
-            ((BlurredBackgroundDrawableRenderNode) glassDrawable).invalidateDisplayList();
+        if (glassDrawable instanceof BlurredBackgroundDrawable) {
+            ((BlurredBackgroundDrawable) glassDrawable).invalidateDisplayList();
         }
         invalidate();
     }
@@ -230,7 +229,7 @@ public class GlassPreviewCell extends View implements NotificationCenter.Notific
         super.onDraw(canvas);
         if (previewSourceDirty) {
             previewSourceDirty = false;
-            renderNodeSource = new BlurredBackgroundSourceRenderNode(null);
+            renderNodeSource = new GlassSourceRenderNode(null);
             rebuildGlass();
             wallpaperDirty = true;
         }

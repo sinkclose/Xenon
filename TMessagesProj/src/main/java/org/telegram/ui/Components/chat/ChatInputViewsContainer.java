@@ -17,6 +17,7 @@ import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 
+import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.ChatActivityEnterView;
 import org.telegram.ui.Components.chat.layouts.ChatActivityActionsButtonsLayout;
@@ -32,7 +33,7 @@ import org.telegram.messenger.FileLog;
 import org.telegram.ui.Components.inset.InAppKeyboardInsetView;
 import org.telegram.ui.Components.inset.WindowInsetsProvider;
 
-public class ChatInputViewsContainer extends FrameLayout implements LiquidTouchDispatcher.Target {
+public class ChatInputViewsContainer extends FrameLayout implements LiquidTouchDispatcher.Target, Theme.Colorable {
     public static final int INPUT_BUBBLE_RADIUS = 22;
     public static final int INPUT_KEYBOARD_RADIUS = 29;
 
@@ -253,9 +254,15 @@ public class ChatInputViewsContainer extends FrameLayout implements LiquidTouchD
         underKeyboardBackgroundDrawable.setIntensity(0.4f);
     }
 
+    /** also called on every theme update (Theme.Colorable) */
+    @Override
     public void updateColors() {
-        blurredBackgroundDrawable.updateColors();
-        underKeyboardBackgroundDrawable.updateColors();
+        if (blurredBackgroundDrawable != null) {
+            blurredBackgroundDrawable.updateColors();
+        }
+        if (underKeyboardBackgroundDrawable != null) {
+            underKeyboardBackgroundDrawable.updateColors();
+        }
         for (BlurredBackgroundDrawable drawable : iosSideDrawables) if (drawable != null) drawable.updateColors();
         invalidate();
     }
@@ -628,13 +635,13 @@ public class ChatInputViewsContainer extends FrameLayout implements LiquidTouchD
             return;
         }
 
-        final int oldBound = backgroundWithFadeDrawable.getBounds().top;
-        final int newBound = getMeasuredHeight() - Math.round(blurredBottomHeight);
-
-        if (oldBound != newBound) {
-            backgroundWithFadeDrawable.setBounds(0, newBound, getMeasuredWidth(), getMeasuredHeight());
-            fadeView.invalidate(0, Math.max(0, Math.min(oldBound, newBound)), getMeasuredWidth(), getMeasuredHeight());
-            invalidate(0, Math.max(0, Math.min(oldBound, newBound)), getMeasuredWidth(), getMeasuredHeight());
+        final int width = getMeasuredWidth();
+        final int height = getMeasuredHeight();
+        final int top = Math.max(0, height - Math.round(blurredBottomHeight));
+        final Rect oldBounds = backgroundWithFadeDrawable.getBounds();
+        if (oldBounds.top != top || oldBounds.right != width || oldBounds.bottom != height) {
+            backgroundWithFadeDrawable.setBounds(0, top, width, height);
+            fadeView.invalidate();
         }
     }
 
