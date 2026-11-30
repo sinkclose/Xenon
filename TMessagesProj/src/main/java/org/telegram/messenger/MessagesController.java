@@ -1444,7 +1444,7 @@ public class MessagesController extends BaseController implements NotificationCe
         if (dialogs == null) {
             return;
         }
-        Collections.sort(dialogs, dialogComparator);
+        sortDialogsWithUnreadSnapshot(dialogs, dialogComparator);
     }
 
     private Comparator<TLRPC.Dialog> dialogComparator = (dialog1, dialog2) -> {
@@ -1482,8 +1482,38 @@ public class MessagesController extends BaseController implements NotificationCe
         return 0;
     };
 
-private boolean hasImportantUnread(TLRPC.Dialog dialog) {
+    private final ThreadLocal<java.util.IdentityHashMap<TLRPC.Dialog, Boolean>> sortingUnreadSnapshot = new ThreadLocal<>();
+
+    private void sortDialogsWithUnreadSnapshot(List<TLRPC.Dialog> dialogs, Comparator<TLRPC.Dialog> comparator) {
+        if (!NekoConfig.keepUnreadChatsOnTop || dialogs.size() < 2) {
+            Collections.sort(dialogs, comparator);
+            return;
+        }
+        // Comparators revisit each dialog many times. Notification preferences
+        // and forum unread counters only need resolving once in this sort.
+        final java.util.IdentityHashMap<TLRPC.Dialog, Boolean> previous = sortingUnreadSnapshot.get();
+        sortingUnreadSnapshot.set(new java.util.IdentityHashMap<>());
+        try {
+            Collections.sort(dialogs, comparator);
+        } finally {
+            if (previous == null) sortingUnreadSnapshot.remove();
+            else sortingUnreadSnapshot.set(previous);
+        }
+    }
+
+    private boolean hasImportantUnread(TLRPC.Dialog dialog) {
         if (dialog == null) return false;
+        final java.util.IdentityHashMap<TLRPC.Dialog, Boolean> snapshot = sortingUnreadSnapshot.get();
+        if (snapshot == null) return resolveImportantUnread(dialog);
+        Boolean unread = snapshot.get(dialog);
+        if (unread == null) {
+            unread = resolveImportantUnread(dialog);
+            snapshot.put(dialog, unread);
+        }
+        return unread;
+    }
+
+    private boolean resolveImportantUnread(TLRPC.Dialog dialog) {
         if (dialog.unread_mentions_count > 0) return true;
         if (dialog.unread_mark) return true;
         if (getDialogUnreadCount(dialog) > 0 && !isDialogMuted(dialog.id, 0)) return true;
@@ -22375,7 +22405,7 @@ private boolean hasImportantUnread(TLRPC.Dialog dialog) {
         dialogsForward.clear();
         sortingDialogFilter = filter;
         try {
-            Collections.sort(allDialogs, dialogDateComparator);
+            sortDialogsWithUnreadSnapshot(allDialogs, dialogDateComparator);
         } catch (Exception e) {
             FileLog.e(e);
         }
@@ -22405,7 +22435,7 @@ private boolean hasImportantUnread(TLRPC.Dialog dialog) {
             }
         }
         try {
-            Collections.sort(allDialogs, dialogComparator);
+            sortDialogsWithUnreadSnapshot(allDialogs, dialogComparator);
         } catch (Exception e) {}
     }
 
@@ -22588,7 +22618,7 @@ private boolean hasImportantUnread(TLRPC.Dialog dialog) {
                 dialogs.clear();
                 dialogsForward.clear();
                 try {
-                    Collections.sort(allDialogs, dialogDateComparator);
+                    sortDialogsWithUnreadSnapshot(allDialogs, dialogDateComparator);
                 } catch (Exception e) {
                     FileLog.e(e);
                 }
@@ -22622,7 +22652,7 @@ private boolean hasImportantUnread(TLRPC.Dialog dialog) {
         }
 
         try {
-            Collections.sort(allDialogs, dialogComparator);
+            sortDialogsWithUnreadSnapshot(allDialogs, dialogComparator);
         } catch (Exception e) {}
         isLeftPromoChannel = true;
         if (promoDialog != null && promoDialog.id < 0) {

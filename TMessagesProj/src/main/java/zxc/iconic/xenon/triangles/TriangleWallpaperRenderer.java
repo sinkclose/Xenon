@@ -46,6 +46,8 @@ public final class TriangleWallpaperRenderer {
     public void setGradientColors(int top,int bottom){if(paletteTop==top&&paletteBottom==bottom)return;paletteTop=top;paletteBottom=bottom;shaderRevision=-1;}
     private Shader shader;
     private boolean legacyFade;
+    private RenderNode particleNode;
+    private boolean particleNodeDirty = true;
 
     public TriangleWallpaperRenderer() {this(TriangleSettings.get(),0);}
     public TriangleWallpaperRenderer(TriangleSettings settings,float densityOverride) {
@@ -96,6 +98,7 @@ public final class TriangleWallpaperRenderer {
     }
 
     private void advance(float dt) {
+        particleNodeDirty = true;
         float density = (densityOverride>0?densityOverride:AndroidUtilities.density);
         float direction = (float) Math.toRadians(settings.value(DIRECTION));
         float vx = (float) Math.cos(direction) * settings.value(SPEED) * density;
@@ -129,6 +132,7 @@ public final class TriangleWallpaperRenderer {
         int target = TriangleMath.count(w / density, settings.value(DENSITY));
         if (width != w || height != h) {
             width = w; height = h; count = 0; shaderRevision = -1;
+            particleNodeDirty = true;
         }
         for (int i = count; i < target; i++) {
             x[i] = random.nextFloat() * w;
@@ -151,6 +155,7 @@ public final class TriangleWallpaperRenderer {
             lastFallbackColor = fallbackColor;
         }
         if (shaderRevision != settings.revision || lastSampleColor != wallpaperColor || lastThemeColor != themeColor) {
+            particleNodeDirty = true;
             rebuildShader(automatic, custom, mainThemeColor, themeColor);
             if(paletteTop!=0)shader=new LinearGradient(0,0,0,height,paletteTop,paletteBottom,Shader.TileMode.CLAMP);
             shaderRevision = settings.revision;
@@ -158,6 +163,31 @@ public final class TriangleWallpaperRenderer {
             lastThemeColor = themeColor;
         }
         if (!snapshot) updateAnimation(host, active);
+        drawParticlesCached(canvas, w, h, density);
+    }
+
+    private void drawParticlesCached(Canvas canvas, int w, int h, float density) {
+        if (Build.VERSION.SDK_INT >= 29 && canvas.isHardwareAccelerated()) {
+            if (particleNode == null) particleNode = new RenderNode("Wallpaper triangles");
+            if (particleNodeDirty || !particleNode.hasDisplayList()) {
+                particleNode.setPosition(0, 0, w, h);
+                Canvas recording = particleNode.beginRecording(w, h);
+                try {
+                    drawParticles(recording, w, h, density);
+                } finally {
+                    particleNode.endRecording();
+                }
+                particleNodeDirty = false;
+            }
+            // Wallpaper and several glass captures share the same particle frame.
+            // Replay its node instead of rebuilding every path and shader matrix.
+            canvas.drawRenderNode(particleNode);
+        } else {
+            drawParticles(canvas, w, h, density);
+        }
+    }
+
+    private void drawParticles(Canvas canvas, int w, int h, float density) {
         float baseSize = settings.value(SIZE) * density;
         boolean filled = settings.flag(FILLED);
         float thickness = settings.value(THICKNESS) * density / 10f;
