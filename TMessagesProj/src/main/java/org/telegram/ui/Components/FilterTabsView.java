@@ -289,6 +289,7 @@ public class FilterTabsView extends FrameLayout {
         private float md3ShapeVelocity;
         private SpringAnimation md3ShapeAnimation;
         private RippleDrawable md3Ripple;
+        private int md3RippleColor;
 
         private float getMd3InnerRadius(boolean checked) {
             // ButtonGroupDefaults + ToggleButton.shapeByInteraction, with the
@@ -335,12 +336,18 @@ public class FilterTabsView extends FrameLayout {
         }
 
         private void updateMd3Ripple(int contentColor) {
+            final int rippleColor = ColorUtils.setAlphaComponent(contentColor, 26);
             if (md3Ripple == null) {
-                md3Ripple = new RippleDrawable(ColorStateList.valueOf(contentColor), null,
+                md3RippleColor = rippleColor;
+                md3Ripple = new RippleDrawable(ColorStateList.valueOf(rippleColor), null,
                         new ColorDrawable(0xffffffff));
                 md3Ripple.setCallback(this);
+            } else if (md3RippleColor != rippleColor) {
+                // setColor invalidates even when the color is unchanged. Calling
+                // it on every draw keeps the entire blur capture pipeline alive.
+                md3RippleColor = rippleColor;
+                md3Ripple.setColor(ColorStateList.valueOf(rippleColor));
             }
-            md3Ripple.setColor(ColorStateList.valueOf(ColorUtils.setAlphaComponent(contentColor, 26)));
             md3Ripple.setBounds(dp(1), dp(1), getMeasuredWidth() - dp(1), getMeasuredHeight() - dp(1));
             md3Ripple.setState(isPressed() && !isEditing
                     ? new int[]{android.R.attr.state_enabled, android.R.attr.state_pressed}

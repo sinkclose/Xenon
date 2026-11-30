@@ -575,6 +575,7 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
         private float md3ShapeVelocity;
         private SpringAnimation md3ShapeAnimation;
         private RippleDrawable md3Ripple;
+        private int md3RippleColor;
 
         private float getMd3InnerRadius(boolean checked) {
             float full = Math.min(getMeasuredWidth() - dp(2), getMeasuredHeight() - dp(2)) / 2f;
@@ -624,11 +625,18 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
             int surface = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
             int content = Md3FilterTabsHelper.getContentColor(checked, active, inactive, surface);
             setTextColor(content);
+            final int rippleColor = ColorUtils.setAlphaComponent(content, 26);
             if (md3Ripple == null) {
-                md3Ripple = new RippleDrawable(ColorStateList.valueOf(content), null, new ColorDrawable(Color.WHITE));
+                md3RippleColor = rippleColor;
+                md3Ripple = new RippleDrawable(ColorStateList.valueOf(rippleColor), null,
+                        new ColorDrawable(0xffffffff));
                 md3Ripple.setCallback(this);
+            } else if (md3RippleColor != rippleColor) {
+                // setColor invalidates even when the color is unchanged. Calling
+                // it on every draw keeps the entire blur capture pipeline alive.
+                md3RippleColor = rippleColor;
+                md3Ripple.setColor(ColorStateList.valueOf(rippleColor));
             }
-            md3Ripple.setColor(ColorStateList.valueOf(ColorUtils.setAlphaComponent(content, 26)));
             md3Ripple.setBounds(dp(1), dp(1), getWidth() - dp(1), getHeight() - dp(1));
             md3Ripple.setState(isPressed() && !reordering
                     ? new int[]{android.R.attr.state_enabled, android.R.attr.state_pressed}
