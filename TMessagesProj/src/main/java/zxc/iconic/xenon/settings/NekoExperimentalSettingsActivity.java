@@ -109,6 +109,7 @@ public class NekoExperimentalSettingsActivity extends BaseNekoSettingsActivity {
 
     private final int useCamera2ApiRow = rowId++;
     private final int experimentalMediaPickerRow = rowId++;
+    private final int installBetaVersionsRow = rowId++;
 
     private final int downloadSpeedBoostRow = rowId++;
     private final int localCustomEmojiRow = rowId++;
@@ -159,6 +160,8 @@ public class NekoExperimentalSettingsActivity extends BaseNekoSettingsActivity {
                 .slug("osuClearLocalFiles").red().setEnabled(!osuCacheBusy));
         items.add(UItem.asShadow(LocaleController.getString(R.string.OsuClearLocalFilesHint)));
         items.add(UItem.asHeader(LocaleController.getString(R.string.Experiment)));
+        items.add(UItem.asCheck(installBetaVersionsRow, LocaleController.getString(R.string.InstallBetaVersions))
+                .slug("installBetaVersions").setChecked(NekoConfig.installBetaVersions));
         items.add(UItem.asCheck(experimentalMediaPickerRow, LocaleController.getString(R.string.ExperimentalMediaPicker), LocaleController.getString(R.string.ExperimentalMediaPickerHint))
                 .slug("experimentalMediaPicker").setChecked(NekoConfig.experimentalMediaPicker));
         items.add(UItem.asCheck(disableTypingRow, LocaleController.getString(R.string.DisableTypingIndicator), LocaleController.getString(R.string.DisableTypingIndicatorDesc)).slug("disableTyping").setChecked(NekoConfig.disableTypingIndicator));
@@ -250,6 +253,11 @@ public class NekoExperimentalSettingsActivity extends BaseNekoSettingsActivity {
             NekoConfig.toggleDisableOpeningFailureBottomsheet();
             if (view instanceof TextCheckCell) {
                 ((TextCheckCell) view).setChecked(NekoConfig.disableOpeningFailureBottomsheet);
+            }
+        } else if (id == installBetaVersionsRow) {
+            NekoConfig.toggleInstallBetaVersions();
+            if (view instanceof TextCheckCell) {
+                ((TextCheckCell) view).setChecked(NekoConfig.installBetaVersions);
             }
         } else if (id == experimentalMediaPickerRow) {
             NekoConfig.toggleExperimentalMediaPicker();

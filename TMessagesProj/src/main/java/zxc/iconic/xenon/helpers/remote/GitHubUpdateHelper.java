@@ -11,6 +11,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BuildConfig;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.SharedConfig;
+import zxc.iconic.xenon.NekoConfig;
 import zxc.iconic.xenon.proxy.XrayTelegramProxyBridge;
 
 import java.io.BufferedReader;
@@ -22,9 +23,10 @@ import java.util.List;
 /**
  * Checks for app updates against GitHub Releases for sinkclose/Xenon.
  *
- * <p>Polls {@code /releases/latest}. Release scheme:
+ * <p>Polls {@code /releases/latest}, or the paginated release list when beta
+ * updates are enabled. Release scheme:
  * <ul>
- *   <li>tag_name = (optional posral-) + short commit hash of the build</li>
+ *   <li>tag_name = (optional beta- or posral-) + short commit hash of the build</li>
  *   <li>name     = first line of the commit message</li>
  *   <li>body     = structured release notes (commit hash, checksums, etc.)</li>
  *   <li>assets   = APK files (Xenon-{version}-{code}-{abi}.apk)</li>
@@ -51,6 +53,7 @@ public class GitHubUpdateHelper {
      * while the <i>tag</i> uses this dash form.
      */
     public static final String POSRAL_TAG_PREFIX = "posral-";
+    public static final String BETA_TAG_PREFIX = "beta-";
     /**
      * Value of {@link org.telegram.messenger.BuildConfig#BUILD_CHANNEL} that selects the posral stream.
      */
@@ -67,7 +70,8 @@ public class GitHubUpdateHelper {
             if (match.find()) return match.group(1);
         }
         String tag = release.tagName == null ? "" : release.tagName;
-        return tag.startsWith(POSRAL_TAG_PREFIX) ? tag.substring(POSRAL_TAG_PREFIX.length()) : tag;
+        if (tag.startsWith(POSRAL_TAG_PREFIX)) return tag.substring(POSRAL_TAG_PREFIX.length());
+        return tag.startsWith(BETA_TAG_PREFIX) ? tag.substring(BETA_TAG_PREFIX.length()) : tag;
     }
 
     public static String getChangelogFallback(GitHubRelease release) {
@@ -278,7 +282,8 @@ public class GitHubUpdateHelper {
             try {
                 boolean posral = CHANNEL_POSRAL.equalsIgnoreCase(BuildConfig.BUILD_CHANNEL);
                 FileLog.d(TAG + (force ? ": force checking for updates..." : ": checking for updates...") + " (channel=" + BuildConfig.BUILD_CHANNEL + ", posral=" + posral + ")");
-                GitHubRelease release = posral ? fetchLatestPrefixedRelease(POSRAL_TAG_PREFIX) : fetchLatestRelease();
+                GitHubRelease release = posral ? fetchLatestPrefixedRelease(POSRAL_TAG_PREFIX)
+                        : fetchLatestMainRelease(NekoConfig.installBetaVersions);
                 if (release == null || TextUtils.isEmpty(release.tagName)) {
                     FileLog.d(TAG + ": release is null or has no tag");
                     AndroidUtilities.runOnUIThread(callback::onNoUpdate);
@@ -307,7 +312,14 @@ public class GitHubUpdateHelper {
 
                 // Commit history is fetched separately so a failure cannot block the update.
                 FileLog.d(TAG + ": update available, apk=" + apkUrl);
-                AndroidUtilities.runOnUIThread(() -> callback.onUpdateAvailable(release));
+                AndroidUtilities.runOnUIThread(() -> {
+                    // The preference may change while the HTTP request is running.
+                    if (!posral && !isMainReleaseAllowed(release, NekoConfig.installBetaVersions)) {
+                        checkForUpdates(callback, force);
+                    } else {
+                        callback.onUpdateAvailable(release);
+                    }
+                });
             } catch (Exception e) {
                 FileLog.e(TAG, e);
                 String msg = e.getMessage();
@@ -410,7 +422,8 @@ public class GitHubUpdateHelper {
             }
             reader.close();
 
-            return GSON.fromJson(sb.toString(), GitHubRelease.class);
+            GitHubRelease release = GSON.fromJson(sb.toString(), GitHubRelease.class);
+            return isMainReleaseAllowed(release, false) ? release : null;
         } finally {
             if (connection != null) {
                 connection.disconnect();
@@ -418,25 +431,61 @@ public class GitHubUpdateHelper {
         }
     }
 
-    /**
-     * Lists recent releases and returns the newest one whose {@code tag_name}
-     * starts with {@code prefix}. Used by the posral channel, whose releases
-     * are published as GitHub <i>prereleases</i> and therefore never appear at
-     * {@code /releases/latest}. The list endpoint returns releases sorted by
-     * {@code created_at} descending, so the first matching tag is the newest.
-     *
-     * <p>Unlike {@link #fetchLatestRelease()} this needs the unauthenticated
-     * list endpoint to see prereleases; {@code per_page=100} covers far more
-     * history than the posral stream is ever expected to accumulate.
-     *
-     * @param prefix tag prefix to match (case-insensitive), e.g. {@code "posral-"}
-     * @return the newest matching release, or {@code null} if none matched
-     */
+    /** Stable checks never request prereleases. Beta checks compare both main streams. */
+    @Nullable
+    private static GitHubRelease fetchLatestMainRelease(boolean includeBeta) throws Exception {
+        return includeBeta ? fetchLatestMatchingRelease(null) : fetchLatestRelease();
+    }
+
+    private static boolean isMainReleaseAllowed(GitHubRelease release, boolean includeBeta) {
+        if (release == null || release.draft || TextUtils.isEmpty(release.tagName)
+                || release.tagName.startsWith(POSRAL_TAG_PREFIX)) return false;
+        boolean beta = release.tagName.startsWith(BETA_TAG_PREFIX);
+        return (!release.prerelease && !beta) || (includeBeta && beta);
+    }
+
+    private static long releaseDateMillis(GitHubRelease release) {
+        long buildDate = parseBodyBuildDateMillis(release.body);
+        return buildDate > 0 ? buildDate : parseDateMillis(release.publishedAt);
+    }
+
+    private static GitHubRelease selectLatestRelease(GitHubRelease best, GitHubRelease candidate) {
+        if (best == null) return candidate;
+        long date = releaseDateMillis(candidate), bestDate = releaseDateMillis(best);
+        if (date > bestDate || (date == bestDate && best.prerelease && !candidate.prerelease)) {
+            return candidate;
+        }
+        return best;
+    }
+
     @Nullable
     private static GitHubRelease fetchLatestPrefixedRelease(String prefix) throws Exception {
+        return fetchLatestMatchingRelease(prefix);
+    }
+
+    /** Inspect every page: release publication order can differ from build order. */
+    @Nullable
+    private static GitHubRelease fetchLatestMatchingRelease(String prefix) throws Exception {
+        GitHubRelease best = null;
+        for (int page = 1; ; page++) {
+            GitHubRelease[] releases = fetchReleasesPage(page);
+            if (releases == null || releases.length == 0) return best;
+            for (GitHubRelease release : releases) {
+                boolean allowed = prefix == null ? isMainReleaseAllowed(release, true)
+                        : release != null && !release.draft && release.tagName != null
+                        && release.tagName.startsWith(prefix);
+                if (allowed && findApkDownloadUrl(release) != null) {
+                    best = selectLatestRelease(best, release);
+                }
+            }
+            if (releases.length < 100) return best;
+        }
+    }
+
+    private static GitHubRelease[] fetchReleasesPage(int page) throws Exception {
         HttpURLConnection connection = null;
         try {
-            connection = openConnection(GITHUB_API_RELEASES_URL);
+            connection = openConnection(GITHUB_API_RELEASES_URL + "&page=" + page);
             connection.setRequestMethod("GET");
             connection.setRequestProperty("Accept", "application/vnd.github+json");
             connection.setRequestProperty("User-Agent", "Xenon-Updater/" + BuildConfig.VERSION_NAME);
@@ -457,23 +506,7 @@ public class GitHubUpdateHelper {
             }
             reader.close();
 
-            GitHubRelease[] releases = GSON.fromJson(sb.toString(), GitHubRelease[].class);
-            if (releases == null) {
-                return null;
-            }
-            GitHubRelease best = null;
-            for (GitHubRelease release : releases) {
-                if (release != null && release.tagName != null
-                        && release.tagName.toLowerCase().startsWith(prefix)) {
-                    if (best == null) {
-                        best = release;
-                    } else if (release.publishedAt != null && best.publishedAt != null
-                            && release.publishedAt.compareTo(best.publishedAt) > 0) {
-                        best = release;
-                    }
-                }
-            }
-            return best;
+            return GSON.fromJson(sb.toString(), GitHubRelease[].class);
         } finally {
             if (connection != null) {
                 connection.disconnect();
@@ -549,6 +582,9 @@ public class GitHubUpdateHelper {
 
         @SerializedName("prerelease")
         public boolean prerelease;
+
+        @SerializedName("draft")
+        public boolean draft;
 
         @SerializedName("published_at")
         public String publishedAt;

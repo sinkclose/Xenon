@@ -148,6 +148,7 @@ public class NekoConfig {
     public static boolean disableInstantCamera = false;
     public static boolean hideCameraInMediaPicker = false;
     public static boolean experimentalMediaPicker = false;
+    public static volatile boolean installBetaVersions = false;
     public static boolean tryToOpenAllLinksInIV = false;
     public static boolean formatTimeWithSeconds = false;
     public static boolean accentAsNotificationColor = false;
@@ -465,6 +466,7 @@ public class NekoConfig {
             disableInstantCamera = preferences.getBoolean("disableInstantCamera", false);
             hideCameraInMediaPicker = preferences.getBoolean("hideCameraInMediaPicker", false);
             experimentalMediaPicker = preferences.getBoolean("experimentalMediaPicker", false);
+            installBetaVersions = preferences.getBoolean("installBetaVersions", false);
             tryToOpenAllLinksInIV = preferences.getBoolean("tryToOpenAllLinksInIV", false);
             formatTimeWithSeconds = preferences.getBoolean("formatTimeWithSeconds", false);
             accentAsNotificationColor = preferences.getBoolean("accentAsNotificationColor", false);
@@ -1977,6 +1979,12 @@ public class NekoConfig {
         experimentalMediaPicker = !experimentalMediaPicker;
         ApplicationLoader.applicationContext.getSharedPreferences("nekoconfig", Activity.MODE_PRIVATE)
                 .edit().putBoolean("experimentalMediaPicker", experimentalMediaPicker).apply();
+    }
+
+    public static void toggleInstallBetaVersions() {
+        installBetaVersions = !installBetaVersions;
+        ApplicationLoader.applicationContext.getSharedPreferences("nekoconfig", Activity.MODE_PRIVATE)
+                .edit().putBoolean("installBetaVersions", installBetaVersions).apply();
     }
 
     public static void toggleVoiceEnhancements() {

@@ -17,7 +17,13 @@ class UpdateChangelogTest(unittest.TestCase):
         harness = r'''
 import java.util.*;
 public class UpdateChangelogHarness {
+    static class TextUtils {
+        static String join(String separator, Iterable<? extends CharSequence> entries) {
+            return String.join(separator, entries);
+        }
+    }
     static final String POSRAL_TAG_PREFIX = "posral-";
+    static final String BETA_TAG_PREFIX = "beta-";
     static final String BASE = "a".repeat(40), HEAD = "b".repeat(40);
     static final String API = "https://api.github.com/repos/sinkclose/Xenon/";
     static class GitHubRelease { String body, tagName; }
@@ -71,12 +77,14 @@ public class UpdateChangelogHarness {
         check(getReleaseCommit(release).equals("v12.10.1"));
         release.tagName = "posral-bbbbbbb";
         check(getReleaseCommit(release).equals("bbbbbbb"));
+        release.tagName = "beta-bbbbbbb";
+        check(getReleaseCommit(release).equals("bbbbbbb"));
         replies.put(endpoint(1), page(1, 100, 205));
         replies.put(endpoint(2), page(101, 200, 205));
         replies.put(endpoint(3), page(201, 205, 205));
         String text = fetchChangelog(BASE, HEAD);
         check(text.split("\n\n").length == 205);
-        check(text.contains("Change 1\n\n") && text.endsWith("Change 205"));
+        check(text.startsWith("0000000: Change 205\n\n") && text.endsWith("Change 1"));
         check(!text.contains("Details"));
         check(requests.size() == 3);
         for (String request : requests) check(request.contains(BASE + "..." + HEAD));

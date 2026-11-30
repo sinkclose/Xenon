@@ -218,6 +218,7 @@ jobs:
     outputs:
       assets: ${{ steps.publish.outputs.assets }}
       previous_commit: ${{ steps.previous_release.outputs.previous_commit }}
+      is_beta: ${{ steps.channel.outputs.is_beta }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -269,24 +270,33 @@ jobs:
           echo "hash_short=$COMMIT_HASH" >> $GITHUB_OUTPUT
           echo "hash_full=$COMMIT_FULL" >> $GITHUB_OUTPUT
 
-      # ayu-features publishes to its own posral- prerelease stream so it never
-      # shadows the main /releases/latest. main keeps the original bare-hash tag.
+      # Main beta builds use beta- tags and never replace /releases/latest.
       - name: Release channel parameters
         id: channel
         run: |
-          if [ "${{ github.ref }}" = "refs/heads/ayu-features" ]; then
+          message=$(git log -1 --format=%B)
+          is_beta=false
+          if [ "$GITHUB_REF" = "refs/heads/main" ] && grep -qiE '(^|[^[:alnum:]_])beta([^[:alnum:]_]|$)' <<< "$message"; then
+            is_beta=true
+          fi
+          echo "is_beta=$is_beta" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF" = "refs/heads/ayu-features" ]; then
             echo "tag_prefix=posral-" >> $GITHUB_OUTPUT
             echo "name_prefix=[posral] " >> $GITHUB_OUTPUT
-            echo "is_posral=true" >> $GITHUB_OUTPUT
+            echo "prerelease=true" >> $GITHUB_OUTPUT
+          elif [ "$is_beta" = "true" ]; then
+            echo "tag_prefix=beta-" >> $GITHUB_OUTPUT
+            echo "name_prefix=[beta] " >> $GITHUB_OUTPUT
+            echo "prerelease=true" >> $GITHUB_OUTPUT
           else
             echo "tag_prefix=" >> $GITHUB_OUTPUT
             echo "name_prefix=" >> $GITHUB_OUTPUT
-            echo "is_posral=false" >> $GITHUB_OUTPUT
+            echo "prerelease=false" >> $GITHUB_OUTPUT
           fi
 
       - name: Find previous published release
         id: previous_release
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && steps.channel.outputs.is_beta != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 .github/scripts/previous_release.py
@@ -297,7 +307,8 @@ jobs:
         with:
           name: "${{ steps.channel.outputs.name_prefix }}${{ steps.commit_info.outputs.title }}"
           tag_name: "${{ steps.channel.outputs.tag_prefix }}${{ steps.commit_info.outputs.hash_short }}"
-          prerelease: ${{ steps.channel.outputs.is_posral }}
+          prerelease: ${{ steps.channel.outputs.prerelease }}
+          make_latest: ${{ steps.channel.outputs.prerelease == 'true' && 'false' || 'true' }}
           target_commitish: ${{ github.sha }}
           body: |
             ## Build Info
@@ -318,7 +329,7 @@ jobs:
     needs: release
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release.outputs.is_beta != 'true'
     permissions:
       contents: read
     steps:

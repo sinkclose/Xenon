@@ -15,6 +15,7 @@ import java.net.HttpURLConnection;
 import java.util.ArrayList;
 import java.util.List;
 import zxc.iconic.xenon.Extra;
+import zxc.iconic.xenon.NekoConfig;
 import zxc.iconic.xenon.helpers.ApkInstaller;
 import zxc.iconic.xenon.helpers.remote.GitHubUpdateHelper;
 
@@ -64,7 +65,14 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
     @Override protected boolean isStandalone() { return Extra.isDirectApp(); }
     @Override public boolean isCustomUpdate() { return true; }
 
+    private static boolean isDisabledBeta(GitHubUpdateHelper.GitHubRelease release) {
+        return !NekoConfig.installBetaVersions && release != null && release.tagName != null
+                && (release.tagName.startsWith(GitHubUpdateHelper.BETA_TAG_PREFIX)
+                || (release.prerelease && !release.tagName.startsWith(GitHubUpdateHelper.POSRAL_TAG_PREFIX)));
+    }
+
     @Override public void setGitHubUpdate(GitHubUpdateHelper.GitHubRelease release) {
+        if (isDisabledBeta(release)) return;
         synchronized (downloadLock) {
             // A check finishing late must not replace the release being downloaded.
             if (downloadWorker != null) return;
@@ -127,12 +135,15 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
         }, false);
     }
 
-    @Override public BetaUpdate getUpdate() { return pendingUpdate; }
+    @Override public BetaUpdate getUpdate() { return isDisabledBeta(pendingRelease) ? null : pendingUpdate; }
     @Override public String getUpdateCheckError() { return updateCheckError; }
     @Override public void downloadUpdate() { downloadUpdate((Runnable) null); }
     @Override public void downloadUpdate(Runnable complete) { downloadUpdate(pendingApkUrl, complete); }
     @Override public void downloadUpdate(String url, Runnable complete) {
         if (TextUtils.isEmpty(url)) return;
+        // Recheck at download time, including a beta selected before opting out.
+        if (isDisabledBeta(pendingRelease)
+                || (!NekoConfig.installBetaVersions && url.contains("/beta-"))) return;
         synchronized (downloadLock) {
             if (downloadWorker != null) {
                 if (!cancelled && complete != null) downloadCompletions.add(complete);
@@ -170,6 +181,10 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
         String error = null;
         boolean success = false;
         for (int attempt = 0; attempt <= MAX_DOWNLOAD_RETRIES && !cancelled; attempt++) {
+            if (isDisabledBeta(pendingRelease)) {
+                cancelled = true;
+                break;
+            }
             retryingUpdate = attempt > 0;
             downloadProgress = 0;
             downloadBytesDownloaded = 0;
@@ -251,6 +266,7 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
                 byte[] buffer = new byte[32768];
                 int read;
                 while ((read = input.read(buffer)) != -1) {
+                    if (isDisabledBeta(pendingRelease)) cancelled = true;
                     if (cancelled) throw new IOException("Cancelled");
                     output.write(buffer, 0, read);
                     downloadBytesDownloaded += read;
@@ -323,6 +339,7 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
     @Override public long getDownloadTotalSize() { return downloadTotalSize; }
     @Override public long getDownloadBytesDownloaded() { return downloadBytesDownloaded; }
     @Override public File getDownloadedUpdateFile() {
+        if (isDisabledBeta(pendingRelease)) return null;
         File file = downloadedApkFile;
         return !downloading && file != null && file.exists() ? file : null;
     }
