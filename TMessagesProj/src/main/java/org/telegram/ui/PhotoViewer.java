@@ -9677,7 +9677,19 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         }
     }
 
+    private ChatActivity wallpaperPausedChat;
+
+    private void setChatWallpaperPaused(boolean visible) {
+        ChatActivity chat = visible && !isInline && parentFragment instanceof ChatActivity
+                ? (ChatActivity) parentFragment : null;
+        if (wallpaperPausedChat == chat) return;
+        if (wallpaperPausedChat != null) wallpaperPausedChat.setPhotoViewerBackdropVisible(false);
+        wallpaperPausedChat = chat;
+        if (chat != null) chat.setPhotoViewerBackdropVisible(true);
+    }
+
     private void onShowView() {
+        setChatWallpaperPaused(true);
         if (parentActivity instanceof LaunchActivity) {
             LaunchActivity launchActivity = (LaunchActivity) parentActivity;
             launchActivity.addOnUserLeaveHintListener(onUserLeaveHintListener);
@@ -9685,6 +9697,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     private void onHideView() {
+        setChatWallpaperPaused(false);
         unregisterPhotoBackCallback();
         resetPredictiveBack();
         if (parentActivity instanceof LaunchActivity) {

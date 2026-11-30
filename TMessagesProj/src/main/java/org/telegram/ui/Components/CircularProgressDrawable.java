@@ -51,6 +51,24 @@ public class CircularProgressDrawable extends Drawable {
     private int lastSpecIndicatorSize = -1;
     private int lastSpecColor = 0;
 
+    private static boolean loadingIndicatorWarmupStarted;
+    private static volatile boolean loadingIndicatorShapesReady;
+
+    public static synchronized void prewarmLoadingIndicator() {
+        if (loadingIndicatorWarmupStarted) return;
+        loadingIndicatorWarmupStarted = true;
+        org.telegram.messenger.Utilities.globalQueue.postRunnable(() -> {
+            try {
+                Context themedContext = new ContextThemeWrapper(ApplicationLoader.applicationContext,
+                        com.google.android.material.R.style.Theme_Material3_DayNight);
+                LoadingIndicatorSpecHelper.warmUpShapes(themedContext);
+                loadingIndicatorShapesReady = true;
+            } catch (Throwable error) {
+                org.telegram.messenger.FileLog.e(error);
+            }
+        });
+    }
+
     public static final FastOutSlowInInterpolator interpolator = new FastOutSlowInInterpolator();
 
     public static void getSegments(float t, float[] segments) {
@@ -135,6 +153,12 @@ public class CircularProgressDrawable extends Drawable {
     private LoadingIndicatorDrawable getOrCreateLoadingIndicatorDrawable() {
         if (loadingIndicatorDrawable != null) {
             return loadingIndicatorDrawable;
+        }
+        // First use initializes Material's shared morph geometry. Never wait
+        // for its class initialization inside a chat's first draw traversal.
+        if (!loadingIndicatorShapesReady) {
+            prewarmLoadingIndicator();
+            return null;
         }
         Context context = resolveContext();
         if (context == null) {

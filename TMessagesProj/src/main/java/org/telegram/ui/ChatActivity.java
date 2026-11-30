@@ -19290,6 +19290,15 @@ if (feedIntegration != null) {
     }
 
     private boolean triangleBackdropTransition;
+    private boolean photoViewerBackdropVisible;
+
+    public void setPhotoViewerBackdropVisible(boolean visible) {
+        if (photoViewerBackdropVisible == visible) return;
+        photoViewerBackdropVisible = visible;
+        if (contentView == null) return;
+        contentView.triangleWallpaperRenderer.suspend();
+        if (contentView.backgroundView != null) contentView.backgroundView.invalidate();
+    }
 
     private void setTriangleBackdropTransition(boolean transitioning) {
         if (triangleBackdropTransition == transitioning) return;
@@ -19321,7 +19330,8 @@ if (feedIntegration != null) {
             } else {
                 triangleWallpaperRenderer.draw(canvas, host, wallpaper,
                         getThemedColor(Theme.key_chat_wallpaper), width, height,
-                        !triangleBackdropTransition && !ChatActivity.this.paused && isAttachedToWindow());
+                        !triangleBackdropTransition && !ChatActivity.this.paused
+                                && !photoViewerBackdropVisible && isAttachedToWindow());
             }
         }
 
