@@ -20825,7 +20825,7 @@ if (feedIntegration != null) {
             wallpaperBitmapProvider.setParentSize(widthSize, heightSize, 0);
             if (lastWidth != widthSize) {
                 globalIgnoreLayout = false;
-                lastWidth = widthMeasureSpec;
+                lastWidth = widthSize;
                 if (!inPreviewMode && currentUser != null && currentUser.self) {
                     SimpleTextView textView = avatarContainer.getTitleTextView();
                     int textWidth = (int) textView.getPaint().measureText(textView.getText(), 0, textView.getText().length());

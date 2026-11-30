@@ -14261,7 +14261,12 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     @Override
     public void onSizeChanged(int height, boolean isWidthGreater) {
-        if (iosInputLayout) requestLayout();
+        // SizeNotifier reports after every layout, including unchanged bounds.
+        // Requesting another layout unconditionally feeds that notification
+        // back into itself and keeps the whole chat measuring every frame.
+        if (iosInputLayout && (lastSizeChangeValue1 != height || lastSizeChangeValue2 != isWidthGreater)) {
+            requestLayout();
+        }
         if (iosInputKeyboardTarget != null && iosInputKeyboardTarget == (height > 0)) iosInputKeyboardTarget = null;
         if (searchingType != 0) {
             lastSizeChangeValue1 = height;
@@ -14364,7 +14369,6 @@ public class ChatActivityEnterView extends FrameLayout implements
 
         boolean oldValue = keyboardVisible;
         keyboardVisible = height > 0;
-        if (iosInputLayout) requestLayout();
         checkBotMenu();
         if (keyboardVisible && isPopupShowing() && stickersExpansionAnim == null) {
             showPopup(0, currentPopupContentType);
