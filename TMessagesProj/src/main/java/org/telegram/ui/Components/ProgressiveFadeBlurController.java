@@ -80,9 +80,12 @@ public class ProgressiveFadeBlurController {
     private boolean captureOnDraw;
     private boolean lastCaptureHadEdgeEffects;
     private long lastCaptureSettings = Long.MIN_VALUE;
+    private long drawTraversal;
+    private long lastCapturedTraversal = -1;
     private final ViewTreeObserver.OnPreDrawListener drawCountListener = new ViewTreeObserver.OnPreDrawListener() {
         @Override
         public boolean onPreDraw() {
+            drawTraversal++;
             if (continuousUpdating) {
                 // HWUI can refresh child display lists without calling the
                 // parent's dispatchDraw. Preserve changes before that draw
@@ -387,6 +390,11 @@ public class ProgressiveFadeBlurController {
         return hash;
     }
 
+    private boolean capturedInCurrentTraversal(long transform, long settings) {
+        return captureOnDraw && lastCapturedTraversal == drawTraversal
+                && transform == lastCaptureTransform && settings == lastCaptureSettings;
+    }
+
     public void invalidate() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || source.inRecording() || SizeNotifierFrameLayout.drawingBlur) {
             return;
@@ -400,6 +408,9 @@ public class ProgressiveFadeBlurController {
         final long transform = captureTransform();
         final int color = backgroundColorProvider != null ? backgroundColorProvider.getAsInt() : background;
         final long settings = captureSettings(color);
+        // Pre-draw and the host's dispatchDraw can both request this source.
+        // Dirty flags can remain set between them: do not record the same scene twice.
+        if (capturedInCurrentTraversal(transform, settings)) return;
         final boolean activeEdgeEffects = hasActiveEdgeEffects();
         boolean contentDirty = captureView.isDirty();
         for (int i = 0; i < additionalCaptureViews.size(); i++) {
@@ -462,6 +473,7 @@ public class ProgressiveFadeBlurController {
         lastCaptureTransform = transform;
         lastCaptureHadEdgeEffects = activeEdgeEffects;
         lastCaptureSettings = settings;
+        lastCapturedTraversal = drawTraversal;
         fadeView.invalidate();
         if (activeEdgeEffects && continuousUpdating) {
             // Stretch runs in HWUI without changing View translation/scale.

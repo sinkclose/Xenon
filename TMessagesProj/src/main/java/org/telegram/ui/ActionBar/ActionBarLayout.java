@@ -37,6 +37,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.text.TextUtils;
+import android.view.Choreographer;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
@@ -884,7 +885,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
     private boolean useAlphaAnimations;
     private View backgroundView;
     private boolean removeActionBarExtraHeight;
-    private Runnable animationRunnable;
+    private Choreographer.FrameCallback animationRunnable;
 
     private float animationProgress;
     private float layoutAnimationDuration;
@@ -2055,8 +2056,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             currentAnimation = null;
         }
         if (animationRunnable != null) {
-            AndroidUtilities.cancelRunOnUIThread(animationRunnable);
-            removeCallbacks(animationRunnable);
+            Choreographer.getInstance().removeFrameCallback(animationRunnable);
             animationRunnable = null;
         }
         setAlpha(1.0f);
@@ -2293,7 +2293,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             layoutAnimationDuration = preview && open ? 190f
                     : (open ? styledOpen : styledClose) && !preview ? NavigationTransition.duration(style) : 150f;
             animationProgress = 0.0f;
-            lastFrameTime = System.nanoTime() / 1000000;
+            lastFrameTime = 0;
             if (aosp) {
                 aospTransitionActive = true;
             }
@@ -2305,9 +2305,9 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                 }
             }
         }
-        postOnAnimation(animationRunnable = new Runnable() {
+        Choreographer.getInstance().postFrameCallback(animationRunnable = new Choreographer.FrameCallback() {
             @Override
-            public void run() {
+            public void doFrame(long frameTimeNanos) {
                 if (animationRunnable != this) {
                     return;
                 }
@@ -2315,8 +2315,10 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                 if (first) {
                     transitionAnimationStartTime = System.currentTimeMillis();
                 }
-                long newTime = System.nanoTime() / 1000000;
-                long dt = newTime - lastFrameTime;
+                // VSync time is stable even when UI work delays this callback.
+                // Keep nanosecond precision on 90/120/144 Hz displays.
+                long newTime = frameTimeNanos;
+                float dt = lastFrameTime == 0 ? 0f : Math.max(0f, (newTime - lastFrameTime) / 1_000_000f);
                 if (dt > 40 && first) {
                     dt = 0;
                 } else if (dt > 18 && (preview || !(open ? styledOpen : styledClose))) {
