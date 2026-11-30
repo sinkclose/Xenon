@@ -19289,6 +19289,24 @@ if (feedIntegration != null) {
         return !tmpViewRectF.intersect(position);
     }
 
+    private boolean triangleBackdropTransition;
+
+    private void setTriangleBackdropTransition(boolean transitioning) {
+        if (triangleBackdropTransition == transitioning) return;
+        triangleBackdropTransition = transitioning;
+        if (contentView == null) return;
+        // Keep the wallpaper frame shared by the glass filters stable while
+        // navigation moves the whole screen. Reset its clock to avoid catch-up.
+        contentView.triangleWallpaperRenderer.suspend();
+        if (contentView.backgroundView != null) contentView.backgroundView.invalidate();
+    }
+
+    @Override
+    public void prepareFragmentToSlide(boolean topFragment, boolean beginSlide) {
+        super.prepareFragmentToSlide(topFragment, beginSlide);
+        setTriangleBackdropTransition(beginSlide);
+    }
+
     public class ChatActivityFragmentView extends SizeNotifierFrameLayout {
         private final zxc.iconic.xenon.triangles.TriangleWallpaperRenderer triangleWallpaperRenderer =
                 new zxc.iconic.xenon.triangles.TriangleWallpaperRenderer();
@@ -19302,7 +19320,8 @@ if (feedIntegration != null) {
                         getThemedColor(Theme.key_chat_wallpaper), width, height);
             } else {
                 triangleWallpaperRenderer.draw(canvas, host, wallpaper,
-                        getThemedColor(Theme.key_chat_wallpaper), width, height, !ChatActivity.this.paused && isAttachedToWindow());
+                        getThemedColor(Theme.key_chat_wallpaper), width, height,
+                        !triangleBackdropTransition && !ChatActivity.this.paused && isAttachedToWindow());
             }
         }
 
@@ -30182,6 +30201,7 @@ if (feedIntegration != null) {
     @Override
     public void onTransitionAnimationStart(boolean isOpen, boolean backward) {
         super.onTransitionAnimationStart(isOpen, backward);
+        setTriangleBackdropTransition(true);
         if (!isOpen) closeMessagePopupForTransition();
         startMs = System.currentTimeMillis();
         int[] alowedNotifications = null;
@@ -30224,6 +30244,7 @@ if (feedIntegration != null) {
     @Override
     public void onTransitionAnimationEnd(boolean isOpen, boolean backward) {
         super.onTransitionAnimationEnd(isOpen, backward);
+        setTriangleBackdropTransition(false);
         if (isOpen) {
             if (backward) {
                 if (showPinBulletin && pinBulletin != null) {
