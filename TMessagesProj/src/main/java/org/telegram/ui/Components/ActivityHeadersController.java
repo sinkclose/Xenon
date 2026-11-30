@@ -40,6 +40,8 @@ public final class ActivityHeadersController {
     private ProgressiveFadeBlurController blur;
     private org.telegram.utils.glass.source.GlassSourceRenderNode buttonSource;
     private FadeHeaderButtonGlass buttonGlass;
+    private boolean buttonBackdropRecorded;
+    private long buttonBackdropState;
     private boolean paused;
     private final float barTranslation;
     private final ContentCapture capture;
@@ -179,6 +181,44 @@ public final class ActivityHeadersController {
         return scrolling instanceof BlurredRecyclerView ? ((BlurredRecyclerView) scrolling).topPadding : scrolling.getPaddingTop();
     }
 
+    private void updateButtonBackdrop(int color) {
+        if (overlay.getWidth() <= 0 || overlay.getHeight() <= 0) return;
+        ((View) scrolling.getParent()).getLocationInWindow(scrollLocation);
+        overlay.getLocationInWindow(overlayLocation);
+        final long state = buttonCaptureState(color);
+        if (buttonBackdropRecorded && buttonBackdropState == state && !scrolling.isDirty()) return;
+        android.graphics.Canvas backdrop = buttonSource.beginRecording(overlay.getWidth(), overlay.getHeight());
+        try {
+            backdrop.drawColor(color);
+            backdrop.translate(scrollLocation[0] - overlayLocation[0], scrollLocation[1] - overlayLocation[1]);
+            capture.capture(backdrop, scrolling);
+        } finally {
+            buttonSource.endRecording();
+        }
+        buttonBackdropState = state;
+        buttonBackdropRecorded = true;
+    }
+
+    private long buttonCaptureState(int color) {
+        long state = color;
+        state = state * 31 + overlay.getWidth();
+        state = state * 31 + overlay.getHeight();
+        state = state * 31 + scrolling.getLeft();
+        state = state * 31 + scrolling.getTop();
+        state = state * 31 + scrolling.getWidth();
+        state = state * 31 + scrolling.getHeight();
+        state = state * 31 + scrolling.getScrollX();
+        state = state * 31 + scrolling.getScrollY();
+        state = state * 31 + Float.floatToIntBits(scrolling.getTranslationX());
+        state = state * 31 + Float.floatToIntBits(scrolling.getTranslationY());
+        state = state * 31 + Float.floatToIntBits(scrolling.getScaleX());
+        state = state * 31 + Float.floatToIntBits(scrolling.getScaleY());
+        state = state * 31 + Float.floatToIntBits(scrolling.getAlpha());
+        state = state * 31 + scrollLocation[0] - overlayLocation[0];
+        state = state * 31 + scrollLocation[1] - overlayLocation[1];
+        return state;
+    }
+
     private float distance() {
         if (scrolling instanceof ScrollView || scrolling instanceof androidx.core.widget.NestedScrollView) return scrolling.getScrollY();
         if (!(scrolling instanceof RecyclerView)) return 0;
@@ -295,18 +335,7 @@ public final class ActivityHeadersController {
             if (org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS)) {
                 buttonSource.setGlassBlur(AndroidUtilities.dp(8));
             } else buttonSource.setPlainBlur(AndroidUtilities.dpf2(NekoConfig.blurStrength * 4f / 3f));
-            if (overlay.getWidth() > 0 && overlay.getHeight() > 0) {
-                android.graphics.Canvas backdrop = buttonSource.beginRecording(overlay.getWidth(), overlay.getHeight());
-                try {
-                    backdrop.drawColor(Theme.getColor(Theme.key_windowBackgroundGray, fragment.getResourceProvider()));
-                    ((View) scrolling.getParent()).getLocationInWindow(scrollLocation);
-                    overlay.getLocationInWindow(overlayLocation);
-                    backdrop.translate(scrollLocation[0] - overlayLocation[0], scrollLocation[1] - overlayLocation[1]);
-                    capture.capture(backdrop, scrolling);
-                } finally {
-                    buttonSource.endRecording();
-                }
-            }
+            updateButtonBackdrop(Theme.getColor(Theme.key_windowBackgroundGray, fragment.getResourceProvider()));
             bar.setFadeButtonGlass(buttonGlass);
         } else bar.setFadeButtonGlass(null);
         bar.setTranslationY(material ? AndroidUtilities.dp(4) : 0);

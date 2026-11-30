@@ -54,6 +54,8 @@ public final class SimpleActivityHeadersController {
     private ProgressiveFadeBlurController blur;
     private org.telegram.utils.glass.source.GlassSourceRenderNode buttonSource;
     private FadeHeaderButtonGlass buttonGlass;
+    private boolean buttonBackdropRecorded;
+    private long buttonBackdropState;
     private boolean paused, detached, disabled;
     private int surfaceBottom = -1, surfaceColor;
     private boolean settlePosted, atContentEnd;
@@ -258,6 +260,39 @@ public final class SimpleActivityHeadersController {
         }
     }
 
+    private void updateButtonBackdrop(int color) {
+        if (host.getWidth() <= 0 || host.getHeight() <= 0) return;
+        final long state = buttonCaptureState(color);
+        if (buttonBackdropRecorded && buttonBackdropState == state && !scrolling.isDirty()) return;
+        Canvas backdrop = buttonSource.beginRecording(host.getWidth(), host.getHeight());
+        try {
+            backdrop.drawColor(color);
+            captureScrolling(backdrop);
+        } finally {
+            buttonSource.endRecording();
+        }
+        buttonBackdropState = state;
+        buttonBackdropRecorded = true;
+    }
+
+    private long buttonCaptureState(int color) {
+        long state = color;
+        state = state * 31 + host.getWidth();
+        state = state * 31 + host.getHeight();
+        state = state * 31 + scrolling.getLeft();
+        state = state * 31 + scrolling.getTop();
+        state = state * 31 + scrolling.getWidth();
+        state = state * 31 + scrolling.getHeight();
+        state = state * 31 + scrolling.getScrollX();
+        state = state * 31 + scrolling.getScrollY();
+        state = state * 31 + Float.floatToIntBits(scrolling.getTranslationX());
+        state = state * 31 + Float.floatToIntBits(scrolling.getTranslationY());
+        state = state * 31 + Float.floatToIntBits(scrolling.getScaleX());
+        state = state * 31 + Float.floatToIntBits(scrolling.getScaleY());
+        state = state * 31 + Float.floatToIntBits(scrolling.getAlpha());
+        return state;
+    }
+
     private float distance() {
         if (scrolling instanceof ScrollView || scrolling instanceof androidx.core.widget.NestedScrollView) return scrolling.getScrollY();
         if (!(scrolling instanceof RecyclerView)) return 0;
@@ -448,15 +483,7 @@ public final class SimpleActivityHeadersController {
             } else {
                 buttonSource.setPlainBlur(AndroidUtilities.dpf2(NekoConfig.blurStrength * 4f / 3f));
             }
-            if (host.getWidth() > 0 && host.getHeight() > 0) {
-                Canvas backdrop = buttonSource.beginRecording(host.getWidth(), host.getHeight());
-                try {
-                    backdrop.drawColor(color);
-                    captureScrolling(backdrop);
-                } finally {
-                    buttonSource.endRecording();
-                }
-            }
+            updateButtonBackdrop(color);
             bar.setFadeButtonGlass(buttonGlass);
         } else {
             bar.setFadeButtonGlass(null);
