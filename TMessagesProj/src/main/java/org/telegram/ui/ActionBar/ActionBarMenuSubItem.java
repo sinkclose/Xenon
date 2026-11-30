@@ -134,6 +134,7 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        loadPendingIcon();
         zxc.iconic.xenon.helpers.RoundedUiFonts.observe(this);
     }
 
@@ -169,7 +170,8 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
         if (iosPopupStyle) {
             setPadding(dp(12), 0, dp(12), 0);
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
-            boolean hasIcon = imageView.getVisibility() == VISIBLE && imageView.getDrawable() != null;
+            boolean hasIcon = imageView.getVisibility() == VISIBLE
+                    && (imageView.getDrawable() != null || pendingIconResId != 0);
             int start = hasIcon ? dp(40) : 0;
             int end = 0;
             if (checkView != null && checkView.getVisibility() == VISIBLE) {
@@ -275,15 +277,14 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
         textView.setText(text);
         if (icon != 0 || iconDrawable != null || checkView != null) {
             if (iconDrawable != null) {
-                iconResId = 0;
-                imageView.setImageDrawable(iconDrawable);
+                setIcon(iconDrawable);
             } else {
-                iconResId = icon;
-                imageView.setImageResource(icon);
+                setIcon(icon);
             }
             imageView.setVisibility(VISIBLE);
             textView.setPadding(checkViewLeft ? (checkView != null ? dp(43) : 0) : dp(icon != 0 || iconDrawable != null ? 43 : 0), 0, checkViewLeft ? dp(icon != 0 || iconDrawable != null ? 43 : 0) : (checkView != null ? dp(43) : 0), 0);
         } else {
+            pendingIconResId = 0;
             iconResId = 0;
             imageView.setVisibility(INVISIBLE);
             textView.setPadding(0, 0, 0, 0);
@@ -397,21 +398,47 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
         enabledAnimator.start();
     }
 
+    private boolean deferIconLoading;
+    private int pendingIconResId;
     private int iconResId;
     public int getIconResId() {
         return iconResId;
     }
 
+    public void setDeferIconLoading(boolean defer) {
+        deferIconLoading = defer;
+        if (!defer || isAttachedToWindow()) {
+            loadPendingIcon();
+        }
+    }
+
+    private void loadPendingIcon() {
+        if (pendingIconResId != 0) {
+            int resId = pendingIconResId;
+            pendingIconResId = 0;
+            imageView.setImageResource(resId);
+        }
+    }
+
     public void setIcon(int resId) {
-        imageView.setImageResource(iconResId = resId);
+        iconResId = resId;
+        if (deferIconLoading && !isAttachedToWindow() && resId != 0) {
+            pendingIconResId = resId;
+            imageView.setImageDrawable(null);
+        } else {
+            pendingIconResId = 0;
+            imageView.setImageResource(resId);
+        }
     }
 
     public void setIcon(Drawable drawable) {
+        pendingIconResId = 0;
         iconResId = 0;
         imageView.setImageDrawable(drawable);
     }
 
     public void setAnimatedIcon(int resId) {
+        pendingIconResId = 0;
         iconResId = 0;
         imageView.setAnimation(resId, 24, 24);
     }

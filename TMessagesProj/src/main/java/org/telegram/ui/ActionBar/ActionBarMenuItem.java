@@ -642,6 +642,12 @@ public class ActionBarMenuItem extends FrameLayout {
         return textView;
     }
 
+    private boolean deferSubItemIconLoading;
+
+    public void setDeferSubItemIconLoading(boolean defer) {
+        deferSubItemIconLoading = defer;
+    }
+
     public ActionBarMenuSubItem addSubItem(int id, int icon, CharSequence text) {
         return addSubItem(id, icon, null, text, true, false);
     }
@@ -700,6 +706,7 @@ public class ActionBarMenuItem extends FrameLayout {
         createPopupLayout();
 
         ActionBarMenuSubItem cell = new ActionBarMenuSubItem(getContext(), needCheck, false, false, resourcesProvider);
+        cell.setDeferIconLoading(deferSubItemIconLoading);
         cell.setTextAndIcon(text, icon, iconDrawable);
         cell.setMinimumWidth(AndroidUtilities.dp(196));
         cell.setTag(id);
