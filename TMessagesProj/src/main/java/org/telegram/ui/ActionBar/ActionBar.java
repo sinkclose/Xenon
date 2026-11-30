@@ -3250,6 +3250,32 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         return true;
     }
 
+    private void setMenuGlassBounds(int menuWidth, int top, int bottom) {
+        if (!actionModeVisible && getSearchFactor() == 0f && menu != null) {
+            View onlyAction = null;
+            for (int i = 0; i < menu.getChildCount(); i++) {
+                View child = menu.getChildAt(i);
+                if (child.getVisibility() != VISIBLE) continue;
+                if (onlyAction != null) {
+                    onlyAction = null;
+                    break;
+                }
+                onlyAction = child;
+            }
+            if (onlyAction != null && isChatNavigationAvatar(onlyAction)) {
+                // The avatar's 56dp touch target is wider than its 46dp surface.
+                // Keep the glass circular and centered on the avatar anchor.
+                int diameter = bottom - top;
+                float centerX = menu.getX() + onlyAction.getX() + onlyAction.getWidth() / 2f;
+                int left = Math.round(centerX - diameter / 2f);
+                glassDrawableMenu.setBounds(left, top, left + diameter, bottom);
+                return;
+            }
+        }
+        glassDrawableMenu.setBounds(getWidth() - Math.max(dp(46), menuWidth) - dp(6) * 2,
+                top, getWidth(), bottom);
+    }
+
     private void prepareLiquidGlassSurfaces() {
         if (isCenterTitle && centerTitleFreeSpace && centeredTitleLaidOut && !centeredOverlayTitleLayoutPending) {
             updateCenteredTitle(true);
@@ -3338,7 +3364,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             glassDrawableBack.setAlpha(hasBackButton ? 255 : 0);
         }
         if (glassDrawableMenu != null) {
-            glassDrawableMenu.setBounds(getWidth() - Math.max(s, menuWidth) - p * 2, t, getWidth(), b);
+            setMenuGlassBounds(menuWidth, t, b);
             glassDrawableMenu.setAlpha(menuWidth > 0 && !doNotDrawGlassMenu
                     ? (hasForcedMenuWidth ? 255 : (int) (255 * animatorHasMenuItems.getFloatValue())) : 0);
         }
@@ -3409,7 +3435,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             if (save != -1) canvas.restoreToCount(save);
         }
         if (!chatSidebarOpen && !navigationButtonsOwned && !materialActivityHeader && !externalHeaderFade && glassDrawableMenu != null && menuWidth > 0 && !nonIsland && !glassOnlyBack && !doNotDrawGlassMenu && !avatarRightBigger && !liquidGlassGroupDrawn && !isMenuPillInOverlay()) {
-            glassDrawableMenu.setBounds(getWidth() - Math.max(s, menuWidth) - p * 2, t, getWidth(), b);
+            setMenuGlassBounds(menuWidth, t, b);
             glassDrawableMenu.setAlpha(hasForcedMenuWidth ? 255 : (int) (255 * animatorHasMenuItems.getFloatValue()));
             boolean liquidSelection = actionModeVisible && actionMode != null && liquidTouchAllowed();
             int save = liquidSelection ? actionMode.beginLiquidBackground(canvas) : beginLiquid(canvas, liquidMenu);
