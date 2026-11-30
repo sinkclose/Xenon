@@ -16,6 +16,7 @@ public class ChatTransitionWallpaperHarness {
  static class Base {void prepareFragmentToSlide(boolean top,boolean begin){}}
  static class Chat extends Base {
   boolean triangleBackdropTransition;Content contentView;
+  void setFadeBlurNavigationGesture(boolean moving) {}
   SETTER
   SLIDE
  }

@@ -2974,6 +2974,7 @@ public class ChatActivity extends BaseFragment implements
         scrimBlur3Factory.setLinkedViewsRef(new ReferenceList<>());
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            fadeBlurSnapshotWidth = fadeBlurSnapshotHeight = 0;
             fadeBlurSource = new GlassSourceRenderNode(null);
             fadeBlurSource.setOnProgressiveBlurReadyListener(this::invalidateFadeBlur);
             fadeBlurSource.setUnderSource(isChatFadeDimmingEnabled()
@@ -19314,6 +19315,7 @@ if (feedIntegration != null) {
     public void prepareFragmentToSlide(boolean topFragment, boolean beginSlide) {
         super.prepareFragmentToSlide(topFragment, beginSlide);
         setTriangleBackdropTransition(beginSlide);
+        setFadeBlurNavigationGesture(beginSlide);
     }
 
     public class ChatActivityFragmentView extends SizeNotifierFrameLayout {
@@ -52320,6 +52322,24 @@ if (feedIntegration != null) {
         }
     }
 
+    private boolean fadeBlurNavigationGesture;
+    private int fadeBlurSnapshotWidth, fadeBlurSnapshotHeight;
+
+    private void setFadeBlurNavigationGesture(boolean moving) {
+        if (fadeBlurNavigationGesture == moving) return;
+        fadeBlurNavigationGesture = moving;
+        if (!moving) {
+            // Completion and cancellation both need current messages again.
+            lastFadeBlurUpdateTime = 0;
+            invalidateFadeBlur();
+        }
+    }
+
+    private boolean shouldReuseNavigationFadeSnapshot(int width, int height) {
+        return fadeBlurNavigationGesture && width > 0 && height > 0
+                && fadeBlurSnapshotWidth == width && fadeBlurSnapshotHeight == height;
+    }
+
     private void invalidateFadeBlurImpl() {
         fadeBlurCaptureScheduled = false;
         glassSourceCaptureDepth++;
@@ -52345,6 +52365,13 @@ if (feedIntegration != null) {
         final int fh = contentView.getHeight();
         if (fw <= 0 || fh <= 0) {
             fadeBlurCapturePending = true;
+            return;
+        }
+        // The entire chat and its fade move together during back navigation.
+        // Re-recording animated captions here also rebuilds the hardware layer
+        // on every gesture frame. Keep the last local snapshot until settling.
+        // A missing snapshot or changed viewport still gets a fresh capture.
+        if (shouldReuseNavigationFadeSnapshot(fw, fh)) {
             return;
         }
         lastFadeBlurUpdateTime = SystemClock.uptimeMillis();
@@ -52424,6 +52451,8 @@ if (feedIntegration != null) {
         } finally {
             fadeBlurSource.endRecording();
         }
+        fadeBlurSnapshotWidth = fw;
+        fadeBlurSnapshotHeight = fh;
         lastFadeBlurSidebarOffset = sidebarOffset;
         chatActivityFadeView.setDimColor(wallpaperColor);
         chatActivityFadeView.setDim(isChatFadeDimmingEnabled() ? NekoConfig.blurredFadeDimStrength * 255 / 100 : 0);
