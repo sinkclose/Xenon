@@ -22892,6 +22892,12 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         if (renderNode == null) {
             renderNode = new RenderNode("pv_mat_" + hash + "_" + glass);
             renderNode.setRenderEffect(RenderEffect.createColorFilterEffect(new ColorMatrixColorFilter(colorMatrix)));
+            // Animated matrices can generate a new key each frame. Bound the cache
+            // while retaining common tints instead of allocating their nodes again.
+            if (matrixRenderNodes.size() >= 8) {
+                matrixRenderNodes.clear();
+            }
+            matrixRenderNodes.put(hash, renderNode);
         }
 
         boolean needUpdateDisplayList = !renderNode.hasDisplayList();

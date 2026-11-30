@@ -34,6 +34,10 @@ public final class ProfileBackdrop {
     private android.graphics.BitmapShader imageShader;
     private Bitmap shaderImage;
     private RenderNode node, resultNode;
+    private Bitmap recordedImage;
+    private int recordedGeneration, recordedWidth, recordedHeight;
+    private float recordedScale, recordedBottom, recordedPhotoHeight;
+    private final RectF recordedPhotoBounds = new RectF();
     private final Paint clearPaint = new Paint();
     private int viewportHeight;
     private boolean progressiveEffectApplied;
@@ -300,11 +304,7 @@ public final class ProfileBackdrop {
         final float scale = Math.max(2, NekoConfig.blurredFadePixelation);
         int w = Math.max(1, (int) Math.ceil(width / scale));
         int h = Math.max(1, (int) Math.ceil(height / scale));
-        node.setPosition(0, 0, w, h);
-        Canvas recording = node.beginRecording();
-        recording.scale(1 / scale, 1 / scale);
-        drawImage(recording, image, width, height, bottom);
-        node.endRecording();
+        recordHardwareImage(image, width, height, bottom, scale, w, h);
         boolean progressive = Build.VERSION.SDK_INT >= 33 && NekoConfig.progressiveFadeBlurEnabled() && !shaderFailed;
         if (progressive) {
             try {
@@ -330,6 +330,34 @@ public final class ProfileBackdrop {
         canvas.scale(scale, scale);
         canvas.drawRenderNode(node);
         canvas.restore();
+    }
+
+    @androidx.annotation.RequiresApi(31)
+    private void recordHardwareImage(Bitmap image, int width, int height, float bottom,
+                                     float scale, int w, int h) {
+        int generation = image.getGenerationId();
+        if (node.hasDisplayList() && recordedImage == image && recordedGeneration == generation
+                && recordedWidth == width && recordedHeight == height && recordedScale == scale
+                && recordedBottom == bottom && recordedPhotoHeight == photoHeight
+                && recordedPhotoBounds.equals(backgroundPhotoBounds)) {
+            return;
+        }
+        node.setPosition(0, 0, w, h);
+        Canvas recording = node.beginRecording();
+        try {
+            recording.scale(1 / scale, 1 / scale);
+            drawImage(recording, image, width, height, bottom);
+        } finally {
+            node.endRecording();
+        }
+        recordedImage = image;
+        recordedGeneration = generation;
+        recordedWidth = width;
+        recordedHeight = height;
+        recordedScale = scale;
+        recordedBottom = bottom;
+        recordedPhotoHeight = photoHeight;
+        recordedPhotoBounds.set(backgroundPhotoBounds);
     }
 
     @androidx.annotation.RequiresApi(33)
@@ -386,6 +414,7 @@ public final class ProfileBackdrop {
             if (resultNode != null) resultNode.discardDisplayList();
         }
         node = resultNode = null;
+        recordedImage = null;
         progressiveEffectApplied = false;
         regularRadius = Float.NaN;
         if (fallback != null) fallback.recycle();
