@@ -2,6 +2,7 @@ package org.telegram.ui.Components.blur3.drawable;
 
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.RenderEffect;
 import android.graphics.RenderNode;
@@ -46,6 +47,7 @@ public final class LiquidGlassInputGroup {
     private boolean effectDirty = true, shadowColorKnown;
     private int uploadedShadowColor;
     private int effectWidth, effectHeight;
+    private final Rect clipTmp = new Rect();
 
     private GlassSource recordedSource;
     private long recordedSourceKey = -1;
@@ -143,6 +145,17 @@ public final class LiquidGlassInputGroup {
         int x = (int) Math.floor(left) - margin, y = (int) Math.floor(top) - margin;
         int width = (int) Math.ceil(right) - x + margin, height = (int) Math.ceil(bottom) - y + margin;
         if (width <= 0 || height <= 0) return;
+        // Pixels past the visible clip (plus the sampling margin) are never seen, but the
+        // shader would still run on them, e.g. a member positioned off the screen.
+        if (canvas.getClipBounds(clipTmp)) {
+            final int clippedLeft = Math.max(x, clipTmp.left - margin), clippedTop = Math.max(y, clipTmp.top - margin);
+            final int clippedRight = Math.min(x + width, clipTmp.right + margin), clippedBottom = Math.min(y + height, clipTmp.bottom + margin);
+            if (clippedRight <= clippedLeft || clippedBottom <= clippedTop) return;
+            x = clippedLeft;
+            y = clippedTop;
+            width = clippedRight - clippedLeft;
+            height = clippedBottom - clippedTop;
+        }
         if (effectWidth != width || effectHeight != height) {
             shader.setFloatUniform("resolution", (float) width, (float) height);
             effectWidth = width;
