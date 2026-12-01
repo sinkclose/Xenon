@@ -74,7 +74,25 @@ public class GlassEngine {
     }
 
     public void registerDrawable(@NonNull View view, @NonNull GlassDrawable drawable) {
+        registerDrawable(view, drawable, false);
+    }
+
+    public void registerDrawable(@NonNull View view, @NonNull GlassDrawable drawable, boolean multiwindow) {
         viewPositionStates.add(new ViewPositionState(view, drawable));
+        if (multiwindow) {
+            // A PopupWindow has its own draw traversal; the chat's window may be idle.
+            ViewOnPostDrawListener.addListener(view, new OnPostDrawListener() {
+                @Override
+                public void onDraw() {
+                    GlassEngine.this.onDraw();
+                }
+
+                @Override
+                public void onPostDraw() {
+                    GlassEngine.this.onPostDraw();
+                }
+            });
+        }
     }
 
     private final RectF externalCapturePosition = new RectF();
@@ -293,6 +311,8 @@ public class GlassEngine {
         }
 
         if (flags == 0) {
+            // Positions also change through translation/size animations without scrolling.
+            onPostDraw();
             return;
         }
 
@@ -318,6 +338,9 @@ public class GlassEngine {
         }
 
         onDrawUpdateFlags |= flags;
+        // Prepare the capture before consumers draw. The post-draw pass still handles
+        // bounds first established by onDraw and content invalidated while drawing.
+        onPostDraw();
     }
 
     private void onPostDraw() {
@@ -369,7 +392,8 @@ public class GlassEngine {
                 Trace.endSection();
             }
 
-            final boolean invalidateAll = BitwiseUtils.hasFlag(flags, FLAG_INVALIDATED_POSITIONS);
+            final boolean invalidateAll = BitwiseUtils.hasFlag(flags,
+                FLAG_INVALIDATED_POSITIONS | FLAG_INVALIDATED_OTHER | FLAG_INVALIDATED_THEMED | FLAG_INVALIDATED_LITE_MODE);
             final boolean invalidateScroll = BitwiseUtils.hasFlag(flags, FLAG_INVALIDATED_SCROLL)
                 || BitwiseUtils.hasFlag(flags, FLAG_INVALIDATED_SCROLL_EDGES);
 
@@ -397,6 +421,24 @@ public class GlassEngine {
     private final RectF tmpPositionRect = new RectF();
     private final Rect tmpPositionRect2 = new Rect();
     private final Rect tmpReservedRect = new Rect();
+    private final int[] viewLocationOnScreen = new int[2];
+    private final int[] rootLocationOnScreen = new int[2];
+
+    private boolean computeDrawablePosition(View view, RectF position) {
+        if (ViewPositionWatcher.computeRectInParent(view, rootView, position)) {
+            return true;
+        }
+        if (!view.isAttachedToWindow() || !rootView.isAttachedToWindow()) {
+            return false;
+        }
+        // Popups live in a different window, with no common View ancestor.
+        view.getLocationOnScreen(viewLocationOnScreen);
+        rootView.getLocationOnScreen(rootLocationOnScreen);
+        final int left = viewLocationOnScreen[0] - rootLocationOnScreen[0];
+        final int top = viewLocationOnScreen[1] - rootLocationOnScreen[1];
+        position.set(left, top, left + view.getWidth(), top + view.getHeight());
+        return true;
+    }
 
     /** A glass changed inside its reserved bounds: recorded again, the capture stays. */
     private boolean hasInvalidatedDrawables;
@@ -426,7 +468,11 @@ public class GlassEngine {
 
         for (int a = 0, N = viewPositionStates.size(); a < N; a++) {
             final ViewPositionState state = viewPositionStates.get(a);
-            if (!ViewPositionWatcher.computeRectInParent(state.view, rootView, tmpPositionRect)) {
+            if (!computeDrawablePosition(state.view, tmpPositionRect)) {
+                if (state.visible) {
+                    state.visible = false;
+                    hasInvalidatedPositionsOrVisibility = true;
+                }
                 continue;
             }
 

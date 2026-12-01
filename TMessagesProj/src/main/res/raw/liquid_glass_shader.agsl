@@ -1,6 +1,7 @@
 uniform shader img;
 
 uniform float2 center;
+uniform float2 resolution;
 uniform float2 size;
 uniform float4 radius;
 uniform float thickness;

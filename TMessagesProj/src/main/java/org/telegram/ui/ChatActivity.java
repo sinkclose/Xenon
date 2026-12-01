@@ -19460,7 +19460,7 @@ if (feedIntegration != null) {
                 if (!invalidateGlassMessageRegion(target)) {
                     invalidateMergedVisibleBlurredPositionsAndSources(BLUR_INVALIDATE_FLAG_SCROLL);
                 }
-            } else if (child == messagesSearchListContainer) {
+            } else if (child == messagesSearchListContainer || child == searchViewPager) {
                 invalidateMergedVisibleBlurredPositionsAndSources(BLUR_INVALIDATE_FLAG_SCROLL);
             }
             // Only source changes request captures. Redrawing a glass surface
@@ -52136,7 +52136,7 @@ if (feedIntegration != null) {
      */
     private boolean invalidateGlassMessageRegion(View target) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || scrollableViewNoiseSuppressor == null
-                || invalidateBlurredSourcesView == null || parentChatActivity != null
+                || parentChatActivity != null
                 || chatListView == null || contentView == null
                 || chatListView.getScrollState() != RecyclerView.SCROLL_STATE_IDLE
                 || chatListView.isComputingLayout() || chatListView.isLayoutRequested()
@@ -52177,6 +52177,7 @@ if (feedIntegration != null) {
         glassMessageDirtyRect.left = 0;
         glassMessageDirtyRect.right = contentView.getWidth();
         glassMessageDirtyRect.inset(0, -dp(48));
+        scrollableViewNoiseSuppressor.invalidateSourceRegion(glassMessageDirtyRect);
         invalidateMergedVisibleBlurredPositionsAndSources(BLUR_INVALIDATE_FLAG_CONTENT_REGION);
         return true;
     }
@@ -52460,6 +52461,13 @@ if (feedIntegration != null) {
     }
 
     private void invalidateMergedVisibleBlurredPositionsAndSources(int flags) {
+        if (glassSourceCaptureDepth != 0) {
+            return;
+        }
+        // Content changes must reach the engine even when the list does not scroll.
+        if (flags != 0) {
+            getGlassEngine().invalidate();
+        }
         if (BitwiseUtils.hasFlag(flags, BLUR_INVALIDATE_FLAG_WALLPAPER)) {
             invalidateGlassSources();
         }
@@ -52468,9 +52476,6 @@ if (feedIntegration != null) {
         }
         if (BitwiseUtils.hasFlag(flags, BLUR_INVALIDATE_FLAG_SCROLL | BLUR_INVALIDATE_FLAG_CLIP | BLUR_INVALIDATE_FLAG_WALLPAPER | BLUR_INVALIDATE_FLAG_CONTENT_REGION)) {
             invalidateFadeBlur();
-        }
-        if (BitwiseUtils.hasFlag(flags, BLUR_INVALIDATE_FLAG_POSITIONS)) {
-            getGlassEngine().invalidate();
         }
     }
 

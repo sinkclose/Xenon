@@ -1,0 +1,135 @@
+"""Regressions for chat content refresh and glass in a separate popup window."""
+
+import shutil
+import unittest
+
+from test_glass_blur import ROOT, method
+from test_glass_chat_refresh import run_java
+
+
+class GlassEngineRefreshTest(unittest.TestCase):
+    def test_base_shader_declares_capture_resolution(self):
+        shader = (ROOT.parent / "res/raw/liquid_glass_shader.agsl").read_text(encoding="utf-8")
+        self.assertIn("uniform float2 resolution;", shader)
+        lens = (ROOT / "org/telegram/ui/Components/blur3/TelegramLiquidGlassEffect.java").read_text(encoding="utf-8")
+        self.assertIn('shader.setFloatUniform("resolution", (float) nodeWidth, (float) nodeHeight)', lens)
+
+    @unittest.skipUnless(shutil.which("java"), "Java 17+ is required")
+    def test_chat_content_reaches_engine_without_scrolling(self):
+        source = (ROOT / "org/telegram/ui/ChatActivity.java").read_text(encoding="utf-8")
+        invalidation = method(source, "private void invalidateMergedVisibleBlurredPositionsAndSources(int flags)")
+        run_java(self, "ChatEngineInvalidationHarness", r'''
+public class ChatEngineInvalidationHarness {
+    static void check(boolean value) { if (!value) throw new AssertionError(); }
+    static class BitwiseUtils { static boolean hasFlag(int f, int mask) { return (f & mask) != 0; } }
+    static class Chat {
+        static final int BLUR_INVALIDATE_FLAG_SCROLL=1, BLUR_INVALIDATE_FLAG_POSITIONS=2,
+            BLUR_INVALIDATE_FLAG_CLIP=4, BLUR_INVALIDATE_FLAG_WALLPAPER=8, BLUR_INVALIDATE_FLAG_CONTENT_REGION=16;
+        int glassSourceCaptureDepth, fades, wallpaperUpdates;
+        boolean fadeWallpaperDirty;
+        static class Engine { int updates; void invalidate() { updates++; } }
+        Engine engine = new Engine();
+        Engine getGlassEngine() { return engine; }
+        void invalidateGlassSources() { wallpaperUpdates++; }
+        void invalidateFadeBlur() { fades++; }
+        METHOD
+    }
+    public static void main(String[] args) {
+        for (int flag : new int[]{1, 2, 4, 8, 16}) {
+            Chat chat = new Chat();
+            chat.invalidateMergedVisibleBlurredPositionsAndSources(flag);
+            check(chat.engine.updates > 0);
+            int updates = chat.engine.updates;
+            chat.glassSourceCaptureDepth++;
+            chat.invalidateMergedVisibleBlurredPositionsAndSources(flag);
+            check(chat.engine.updates == updates); // Capturing animated rows cannot feed back.
+        }
+    }
+}
+'''.replace("METHOD", invalidation))
+
+    @unittest.skipUnless(shutil.which("java"), "Java 17+ is required")
+    def test_capture_is_ready_before_draw_and_updates_stationary_glass(self):
+        source = (ROOT / "org/telegram/utils/glass/GlassEngine.java").read_text(encoding="utf-8")
+        methods = "\n".join(method(source, signature) for signature in (
+            "private void onDraw()", "private void onPostDraw()", "private boolean computeDrawablePosition("))
+        run_java(self, "GlassEngineFrameHarness", r'''
+import java.util.*;
+public class GlassEngineFrameHarness {
+    static void check(boolean value) { if (!value) throw new AssertionError(); }
+    static class Trace { static void beginSection(String s) {} static void endSection() {} }
+    static class Build { static class VERSION { static int SDK_INT=33; } static class VERSION_CODES { static int S=31; } }
+    static class Theme { static long getThemeGenerationId() { return 0; } }
+    static class BitwiseUtils { static boolean hasFlag(int f, int mask) { return (f & mask) != 0; } }
+    static class RectF {
+        float left, top, right, bottom;
+        void set(float l, float t, float r, float b) { left=l; top=t; right=r; bottom=b; }
+    }
+    static class View {
+        int x, y, width=100, height=50; boolean attached=true;
+        void invalidate() {} boolean isAttachedToWindow() { return attached; }
+        void getLocationOnScreen(int[] out) { out[0]=x; out[1]=y; }
+        int getWidth() { return width; } int getHeight() { return height; }
+    }
+    static class ViewPositionWatcher {
+        static boolean commonAncestor;
+        static boolean computeRectInParent(View v, View root, RectF r) {
+            if (!commonAncestor) return false;
+            r.set(5, 6, 105, 56); return true;
+        }
+    }
+    static class Drawable {
+        int recordings;
+        void setGlassSettings(Object s) {} void updateColors() {} void invalidateSelf() {}
+        boolean shouldHaveDisplayList() { return true; }
+        void buildDisplayList() { recordings++; }
+    }
+    static class ViewPositionState { View view=new View(); Drawable drawable=new Drawable(); boolean visible=true, invalidated; }
+    static class ThemedSourceColorState {
+        ColorDelegate colorDelegate=new ColorDelegate(); ColorSource sourceColor=new ColorSource();
+    }
+    static class ColorDelegate { int getThemedColor() { return 0; } }
+    static class ColorSource { void setColor(int c) {} }
+    static class RecyclerListView { boolean isAnimating() { return false; } }
+    static class DownscaleScrollableNoiseSuppressor { boolean hasLostDisplayLists; }
+    interface Listener { void onGlassInvalidated(int flags); }
+    static class Engine {
+        static final int FLAG_INVALIDATED_SCROLL=1, FLAG_INVALIDATED_SCROLL_EDGES=2,
+            FLAG_INVALIDATED_POSITIONS=4, FLAG_INVALIDATED_OTHER=8, FLAG_INVALIDATED_THEMED=16, FLAG_INVALIDATED_LITE_MODE=32;
+        long lastGlassSettingsGenerationId, glassSettingsGenerationId, lastThemeGenerationId;
+        long lastOtherGenerationId, otherGenerationId, lastScrollGenerationId, scrollGenerationId;
+        long lastScrollEdgesGenerationId, scrollEdgesGenerationId;
+        int onDrawUpdateFlags, captures;
+        boolean hasInvalidatedDrawables, externalCapturePositionInvalidated, positionsDirty=true;
+        Object glassSettings;
+        View rootView=new View(); int[] viewLocationOnScreen=new int[2], rootLocationOnScreen=new int[2];
+        ArrayList<ViewPositionState> viewPositionStates=new ArrayList<>();
+        ArrayList<ThemedSourceColorState> themedSourceColorStates=new ArrayList<>();
+        ArrayList<RecyclerListView> recyclerListViews=new ArrayList<>();
+        ArrayList<DownscaleScrollableNoiseSuppressor> downscaleScrollableNoiseSuppressors=new ArrayList<>();
+        Listener glassInvalidationListener=flags -> captures++;
+        boolean checkDrawablePositionsIfNeeded() { boolean changed=positionsDirty; positionsDirty=false; return changed; }
+        METHODS
+    }
+    public static void main(String[] args) {
+        Engine e=new Engine(); ViewPositionState state=new ViewPositionState(); e.viewPositionStates.add(state);
+        e.onDraw(); check(e.captures==1 && state.drawable.recordings==1); // First visible frame.
+        e.onPostDraw(); check(e.captures==1 && state.drawable.recordings==1); // Idle pass stays cached.
+        e.otherGenerationId++; e.onDraw();
+        check(e.captures==2 && state.drawable.recordings==2); // Animated message, no scroll/geometry change.
+        e.positionsDirty=true; e.onDraw(); check(e.captures==3 && state.drawable.recordings==3);
+        View popup=new View(); popup.x=740; popup.y=300;
+        e.rootView.x=400; e.rootView.y=100;
+        RectF r=new RectF(); check(e.computeDrawablePosition(popup, r));
+        check(r.left==340 && r.top==200 && r.right==440 && r.bottom==250);
+        popup.y+=30; check(e.computeDrawablePosition(popup, r) && r.top==230);
+        popup.attached=false; check(!e.computeDrawablePosition(popup, r));
+        popup.attached=true; ViewPositionWatcher.commonAncestor=true;
+        check(e.computeDrawablePosition(popup, r) && r.left==5 && r.top==6);
+    }
+}
+'''.replace("METHODS", methods))
+
+
+if __name__ == "__main__":
+    unittest.main()

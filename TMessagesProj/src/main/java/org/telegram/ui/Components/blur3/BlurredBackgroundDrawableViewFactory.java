@@ -178,7 +178,7 @@ public class BlurredBackgroundDrawableViewFactory {
         }
 
         if (engine != null && view != null) {
-            engine.registerDrawable(view, drawable);
+            engine.registerDrawable(view, drawable, multiwindow);
         }
 
         if (viewPositionWatcher != null && parent != null && view != null) {

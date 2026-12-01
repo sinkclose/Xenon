@@ -37,6 +37,7 @@ final class TelegramLiquidGlassEffect {
 
     private int downsample;
     private float width, height;
+    private int nodeWidth, nodeHeight;
     private float radiusLeftTop;
     private float radiusRightTop;
     private float radiusRightBottom;
@@ -105,6 +106,7 @@ final class TelegramLiquidGlassEffect {
 
         if (
             this.downsample != downsample ||
+            nodeWidth != node.getWidth() || nodeHeight != node.getHeight() ||
             Math.abs(this.width - width) > 0.1f ||
             Math.abs(this.height - height) > 0.1f ||
             Math.abs(this.radiusLeftTop - radiusLeftTop) > 0.1f ||
@@ -135,6 +137,11 @@ final class TelegramLiquidGlassEffect {
             final float scale = 1f / downsample;
 
             this.downsample = downsample;
+            nodeWidth = node.getWidth();
+            nodeHeight = node.getHeight();
+            if (shader == plainShader) {
+                shader.setFloatUniform("resolution", (float) nodeWidth, (float) nodeHeight);
+            }
             this.width = width;
             this.height = height;
             this.radiusRightBottom = radiusRightBottom;
