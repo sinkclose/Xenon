@@ -52465,8 +52465,9 @@ if (feedIntegration != null) {
             return;
         }
         // Content changes must reach the engine even when the list does not scroll.
+        // A single stationary row only re-records the glass over it.
         if (flags != 0) {
-            getGlassEngine().invalidate();
+            getGlassEngine().invalidateContent(flags == BLUR_INVALIDATE_FLAG_CONTENT_REGION ? glassMessageDirtyRect : null);
         }
         if (BitwiseUtils.hasFlag(flags, BLUR_INVALIDATE_FLAG_WALLPAPER)) {
             invalidateGlassSources();
@@ -52488,7 +52489,7 @@ if (feedIntegration != null) {
             contentView.pinnedGlassDirty = true;
             if (topPanelLayout != null) topPanelLayout.invalidatePinnedGlass();
         }
-        if (BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_SCROLL | GlassEngine.FLAG_INVALIDATED_SCROLL_EDGES | GlassEngine.FLAG_INVALIDATED_OTHER)) {
+        if (BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_SCROLL | GlassEngine.FLAG_INVALIDATED_SCROLL_EDGES | GlassEngine.FLAG_INVALIDATED_OTHER | GlassEngine.FLAG_INVALIDATED_CONTENT)) {
             invalidateFadeBlur();
         }
 

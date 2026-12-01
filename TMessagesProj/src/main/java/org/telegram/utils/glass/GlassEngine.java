@@ -38,6 +38,7 @@ public class GlassEngine {
     public static final int FLAG_INVALIDATED_OTHER = 1 << 3;
     public static final int FLAG_INVALIDATED_THEMED = 1 << 4;
     public static final int FLAG_INVALIDATED_LITE_MODE = 1 << 5;
+    public static final int FLAG_INVALIDATED_CONTENT = 1 << 6;
 
 
 
@@ -278,6 +279,43 @@ public class GlassEngine {
         scrollGenerationId++;
     }
 
+    private long contentGenerationId;
+    private long lastContentGenerationId;
+    private boolean contentDirtyAll;
+    private final RectF contentDirty = new RectF();
+
+    /**
+     * What is behind the glass changed, without a scroll or a geometry change. Only the glass
+     * over {@code dirty} (in the root's coordinates, null for everywhere) is recorded again;
+     * the listener still gets the flag to refresh its capture.
+     */
+    public void invalidateContent(@Nullable RectF dirty) {
+        contentGenerationId++;
+        if (dirty == null) {
+            contentDirtyAll = true;
+        } else if (!contentDirtyAll) {
+            if (contentDirty.isEmpty()) {
+                contentDirty.set(dirty);
+            } else {
+                contentDirty.union(dirty);
+            }
+        }
+    }
+
+    private void applyContentDirty() {
+        if (!contentDirtyAll && contentDirty.isEmpty()) {
+            return;
+        }
+        for (int a = 0, N = viewPositionStates.size(); a < N; a++) {
+            final ViewPositionState state = viewPositionStates.get(a);
+            if (contentDirtyAll || RectF.intersects(state.captureBoundsRelativeRootWithOutset, contentDirty)) {
+                state.invalidated = true;
+            }
+        }
+        contentDirtyAll = false;
+        contentDirty.setEmpty();
+    }
+
     private long lastScrollGenerationId;
 
     private long lastScrollEdgesGenerationId;
@@ -372,6 +410,12 @@ public class GlassEngine {
             lastOtherGenerationId = otherGenerationId;
             flags |= FLAG_INVALIDATED_OTHER;
         }
+
+        if (lastContentGenerationId != contentGenerationId) {
+            lastContentGenerationId = contentGenerationId;
+            flags |= FLAG_INVALIDATED_CONTENT;
+        }
+        applyContentDirty();
 
         if (lastScrollEdgesGenerationId != scrollEdgesGenerationId) {
             lastScrollEdgesGenerationId = scrollEdgesGenerationId;

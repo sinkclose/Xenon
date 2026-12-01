@@ -27,7 +27,11 @@ public class ChatEngineInvalidationHarness {
             BLUR_INVALIDATE_FLAG_CLIP=4, BLUR_INVALIDATE_FLAG_WALLPAPER=8, BLUR_INVALIDATE_FLAG_CONTENT_REGION=16;
         int glassSourceCaptureDepth, fades, wallpaperUpdates;
         boolean fadeWallpaperDirty;
-        static class Engine { int updates; void invalidate() { updates++; } }
+        static class Engine {
+            int updates; Object lastDirty;
+            void invalidateContent(Object dirty) { updates++; lastDirty = dirty; }
+        }
+        Object glassMessageDirtyRect = new Object();
         Engine engine = new Engine();
         Engine getGlassEngine() { return engine; }
         void invalidateGlassSources() { wallpaperUpdates++; }
@@ -39,6 +43,8 @@ public class ChatEngineInvalidationHarness {
             Chat chat = new Chat();
             chat.invalidateMergedVisibleBlurredPositionsAndSources(flag);
             check(chat.engine.updates > 0);
+            // Only a single stationary row may be refreshed locally.
+            check((chat.engine.lastDirty != null) == (flag == 16));
             int updates = chat.engine.updates;
             chat.glassSourceCaptureDepth++;
             chat.invalidateMergedVisibleBlurredPositionsAndSources(flag);
@@ -52,6 +58,7 @@ public class ChatEngineInvalidationHarness {
     def test_capture_is_ready_before_draw_and_updates_stationary_glass(self):
         source = (ROOT / "org/telegram/utils/glass/GlassEngine.java").read_text(encoding="utf-8")
         methods = "\n".join(method(source, signature) for signature in (
+            "public void invalidateContent(", "private void applyContentDirty()",
             "private void onDraw()", "private void onPostDraw()", "private boolean computeDrawablePosition("))
         run_java(self, "GlassEngineFrameHarness", r'''
 import java.util.*;
@@ -63,7 +70,14 @@ public class GlassEngineFrameHarness {
     static class BitwiseUtils { static boolean hasFlag(int f, int mask) { return (f & mask) != 0; } }
     static class RectF {
         float left, top, right, bottom;
+        RectF() {}
+        RectF(float l, float t, float r, float b) { set(l, t, r, b); }
         void set(float l, float t, float r, float b) { left=l; top=t; right=r; bottom=b; }
+        void set(RectF o) { set(o.left, o.top, o.right, o.bottom); }
+        boolean isEmpty() { return left >= right || top >= bottom; }
+        void setEmpty() { left=top=right=bottom=0; }
+        void union(RectF o) { left=Math.min(left,o.left); top=Math.min(top,o.top); right=Math.max(right,o.right); bottom=Math.max(bottom,o.bottom); }
+        static boolean intersects(RectF a, RectF b) { return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }
     }
     static class View {
         int x, y, width=100, height=50; boolean attached=true;
@@ -84,20 +98,22 @@ public class GlassEngineFrameHarness {
         boolean shouldHaveDisplayList() { return true; }
         void buildDisplayList() { recordings++; }
     }
-    static class ViewPositionState { View view=new View(); Drawable drawable=new Drawable(); boolean visible=true, invalidated; }
+    static class ViewPositionState { View view=new View(); Drawable drawable=new Drawable(); boolean visible=true, invalidated; RectF captureBoundsRelativeRootWithOutset=new RectF(); }
     static class ThemedSourceColorState {
         ColorDelegate colorDelegate=new ColorDelegate(); ColorSource sourceColor=new ColorSource();
     }
     static class ColorDelegate { int getThemedColor() { return 0; } }
     static class ColorSource { void setColor(int c) {} }
+    @interface Nullable {}
     static class RecyclerListView { boolean isAnimating() { return false; } }
     static class DownscaleScrollableNoiseSuppressor { boolean hasLostDisplayLists; }
     interface Listener { void onGlassInvalidated(int flags); }
     static class Engine {
         static final int FLAG_INVALIDATED_SCROLL=1, FLAG_INVALIDATED_SCROLL_EDGES=2,
-            FLAG_INVALIDATED_POSITIONS=4, FLAG_INVALIDATED_OTHER=8, FLAG_INVALIDATED_THEMED=16, FLAG_INVALIDATED_LITE_MODE=32;
+            FLAG_INVALIDATED_POSITIONS=4, FLAG_INVALIDATED_OTHER=8, FLAG_INVALIDATED_THEMED=16, FLAG_INVALIDATED_LITE_MODE=32, FLAG_INVALIDATED_CONTENT=64;
         long lastGlassSettingsGenerationId, glassSettingsGenerationId, lastThemeGenerationId;
         long lastOtherGenerationId, otherGenerationId, lastScrollGenerationId, scrollGenerationId;
+        long contentGenerationId, lastContentGenerationId; boolean contentDirtyAll; RectF contentDirty=new RectF();
         long lastScrollEdgesGenerationId, scrollEdgesGenerationId;
         int onDrawUpdateFlags, captures;
         boolean hasInvalidatedDrawables, externalCapturePositionInvalidated, positionsDirty=true;
@@ -118,6 +134,15 @@ public class GlassEngineFrameHarness {
         e.otherGenerationId++; e.onDraw();
         check(e.captures==2 && state.drawable.recordings==2); // Animated message, no scroll/geometry change.
         e.positionsDirty=true; e.onDraw(); check(e.captures==3 && state.drawable.recordings==3);
+        // Content behind one glass: the listener refreshes its capture, only the covered glass records again.
+        ViewPositionState far=new ViewPositionState(); e.viewPositionStates.add(far);
+        state.captureBoundsRelativeRootWithOutset.set(0, 0, 100, 50); far.captureBoundsRelativeRootWithOutset.set(0, 500, 100, 550);
+        e.onDraw(); int before=state.drawable.recordings, farBefore=far.drawable.recordings, captures=e.captures;
+        e.invalidateContent(new RectF(0, 10, 100, 20)); e.onDraw();
+        check(e.captures==captures+1 && state.drawable.recordings==before+1 && far.drawable.recordings==farBefore);
+        e.invalidateContent(null); e.onDraw();
+        check(e.captures==captures+2 && state.drawable.recordings==before+2 && far.drawable.recordings==farBefore+1);
+        e.onDraw(); check(e.captures==captures+2 && state.drawable.recordings==before+2); // Cached again.
         View popup=new View(); popup.x=740; popup.y=300;
         e.rootView.x=400; e.rootView.y=100;
         RectF r=new RectF(); check(e.computeDrawablePosition(popup, r));
