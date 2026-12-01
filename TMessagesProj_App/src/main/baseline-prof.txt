@@ -1,0 +1,61 @@
+# Manual rules for the chat/PhotoViewer open and close paths. The generated profile
+# (src/release/generated/baselineProfiles) records startup only, so none of these
+# screens are AOT-compiled. Straight-line setup such as ChatActivity.createView runs
+# once per open and never reaches the JIT threshold, so it stays interpreted.
+
+# Navigation and transitions
+HPLorg/telegram/ui/ActionBar/ActionBarLayout;->**(**)**
+HPLorg/telegram/ui/ActionBar/ActionBarLayout$**;->**(**)**
+HPLorg/telegram/ui/ActionBar/BaseFragment;->**(**)**
+HPLorg/telegram/ui/ActionBar/BaseFragment$**;->**(**)**
+HPLorg/telegram/ui/ActionBar/ActionBar;->**(**)**
+HPLorg/telegram/ui/ActionBar/ActionBar$**;->**(**)**
+HPLorg/telegram/ui/ActionBar/ActionBarMenu;->**(**)**
+HPLorg/telegram/ui/ActionBar/ActionBarMenu$**;->**(**)**
+HPLorg/telegram/ui/ActionBar/ActionBarMenuItem;->**(**)**
+HPLorg/telegram/ui/ActionBar/ActionBarMenuItem$**;->**(**)**
+HPLorg/telegram/ui/Components/NavigationHeaderButtons;->**(**)**
+HPLorg/telegram/ui/Components/NavigationHeaderButtons$**;->**(**)**
+HPLorg/telegram/ui/Components/LiquidTouchEffect;->**(**)**
+HPLorg/telegram/ui/Components/LiquidTouchEffect$**;->**(**)**
+HPLzxc/iconic/xenon/helpers/NavigationTransition;->**(**)**
+HPLzxc/iconic/xenon/helpers/NavigationTransition$**;->**(**)**
+
+# Chat
+HPLorg/telegram/ui/ChatActivity;->**(**)**
+HPLorg/telegram/ui/ChatActivity$**;->**(**)**
+HPLorg/telegram/ui/Cells/ChatMessageCell;->**(**)**
+HPLorg/telegram/ui/Cells/ChatMessageCell$**;->**(**)**
+HPLorg/telegram/ui/Cells/ChatActionCell;->**(**)**
+HPLorg/telegram/ui/Cells/ChatActionCell$**;->**(**)**
+HPLorg/telegram/ui/Components/ChatActivityEnterView;->**(**)**
+HPLorg/telegram/ui/Components/ChatActivityEnterView$**;->**(**)**
+HPLorg/telegram/ui/Components/ChatAvatarContainer;->**(**)**
+HPLorg/telegram/ui/Components/ChatAvatarContainer$**;->**(**)**
+HPLorg/telegram/ui/Components/SizeNotifierFrameLayout;->**(**)**
+HPLorg/telegram/ui/Components/SizeNotifierFrameLayout$**;->**(**)**
+HPLorg/telegram/ui/Components/RecyclerListView;->**(**)**
+HPLorg/telegram/ui/Components/RecyclerListView$**;->**(**)**
+HPLorg/telegram/ui/Components/chat/**;->**(**)**
+HPLorg/telegram/messenger/MessageObject;->**(**)**
+HPLorg/telegram/messenger/MessageObject$**;->**(**)**
+HPLorg/telegram/messenger/ImageReceiver;->**(**)**
+HPLorg/telegram/messenger/ImageReceiver$**;->**(**)**
+
+# PhotoViewer
+HPLorg/telegram/ui/PhotoViewer;->**(**)**
+HPLorg/telegram/ui/PhotoViewer$**;->**(**)**
+HPLorg/telegram/ui/Components/ClippingImageView;->**(**)**
+HPLorg/telegram/ui/Components/GroupedPhotosListView;->**(**)**
+HPLorg/telegram/ui/Components/GroupedPhotosListView$**;->**(**)**
+HPLorg/telegram/ui/Components/PhotoViewerCaptionEnterView;->**(**)**
+HPLorg/telegram/ui/Components/PhotoViewerCaptionEnterView$**;->**(**)**
+
+# Glass capture used by both screens
+HPLorg/telegram/utils/glass/**;->**(**)**
+HPLorg/telegram/ui/Components/blur3/**;->**(**)**
+
+Lorg/telegram/ui/ChatActivity;
+Lorg/telegram/ui/ChatActivity$**;
+Lorg/telegram/ui/PhotoViewer;
+Lorg/telegram/ui/PhotoViewer$**;

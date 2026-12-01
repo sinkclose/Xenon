@@ -104,3 +104,17 @@ Release-сборка `assembleRelease --offline` прошла; подпись AP
 с текущими настройками пользователя, затем отдельно Fade / progressive,
 AOSP transition и плагины. В Perfetto различать задержку main thread,
 RenderThread и GPU; отчёт и стенды не заменяют эти измерения.
+
+## Baseline profile (2026-12-01)
+
+Сгенерированный профиль `TMessagesProj_App/src/release/generated/baselineProfiles`
+(последний раз обновлялся 2026-10-06) записан по сценарию запуска приложения
+(`BaselineProfileGenerator` только `startActivityAndWait`): в нём нет методов
+`ChatActivity`, `ChatMessageCell`, `PhotoViewer`, `ActionBarLayout`,
+`NavigationHeaderButtons`, `GlassSourceRenderNode`, `NavigationTransition`.
+Последовательный код вроде `ChatActivity.createView` выполняется один раз за
+открытие и не достигает порога JIT, поэтому остаётся в интерпретаторе при каждом
+входе. Добавлен ручной `TMessagesProj_App/src/main/baseline-prof.txt` с wildcard-правилами
+для путей открытия/закрытия чата и PhotoViewer, стеклянного захвата и навигации.
+Синтаксис проверен по разбору `profgen`; сборка APK и замеры на телефоне не
+выполнялись, эффект не измерен.
