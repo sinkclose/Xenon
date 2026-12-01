@@ -3727,8 +3727,6 @@ if (feedIntegration != null) {
             feedIntegration = null;
         }
         stopFadeBlurContinuousUpdates();
-        if (contentView != null) contentView.removeCallbacks(glassRegionFlushRunnable);
-        glassRegionFlushScheduled = false;
         if (messageMetricsView != null) {
             messageMetricsView.finish();
         }
@@ -52179,42 +52177,9 @@ if (feedIntegration != null) {
         glassMessageDirtyRect.left = 0;
         glassMessageDirtyRect.right = contentView.getWidth();
         glassMessageDirtyRect.inset(0, -dp(48));
-        // A row that animates every frame, e.g. a video, only needs the glass behind it a few
-        // times per frame interval: collect the rows and refresh them together.
-        if (glassRegionPending.isEmpty()) {
-            glassRegionPending.set(glassMessageDirtyRect);
-        } else {
-            glassRegionPending.union(glassMessageDirtyRect);
-        }
-        final long elapsed = SystemClock.uptimeMillis() - glassRegionLastRefresh;
-        if (elapsed >= GLASS_REGION_REFRESH_INTERVAL) {
-            flushGlassRegion();
-        } else if (!glassRegionFlushScheduled) {
-            glassRegionFlushScheduled = true;
-            contentView.postDelayed(glassRegionFlushRunnable, GLASS_REGION_REFRESH_INTERVAL - elapsed);
-        }
-        return true;
-    }
-
-    private static final long GLASS_REGION_REFRESH_INTERVAL = 32;
-    private final RectF glassRegionPending = new RectF();
-    private boolean glassRegionFlushScheduled;
-    private long glassRegionLastRefresh;
-    private final Runnable glassRegionFlushRunnable = () -> {
-        glassRegionFlushScheduled = false;
-        flushGlassRegion();
-    };
-
-    private void flushGlassRegion() {
-        if (glassRegionPending.isEmpty() || contentView == null || scrollableViewNoiseSuppressor == null) {
-            glassRegionPending.setEmpty();
-            return;
-        }
-        glassRegionLastRefresh = SystemClock.uptimeMillis();
-        glassMessageDirtyRect.set(glassRegionPending);
-        glassRegionPending.setEmpty();
         scrollableViewNoiseSuppressor.invalidateSourceRegion(glassMessageDirtyRect);
         invalidateMergedVisibleBlurredPositionsAndSources(BLUR_INVALIDATE_FLAG_CONTENT_REGION);
+        return true;
     }
 
     public void invalidatePhotoViewerTransition() {

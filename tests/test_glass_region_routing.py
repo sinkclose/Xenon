@@ -9,7 +9,6 @@ class GlassRegionRoutingTest(unittest.TestCase):
     def test_stable_rows_and_unknown_footprints(self):
         source = (ROOT / "org/telegram/ui/ChatActivity.java").read_text()
         routing = method(source, "private boolean invalidateGlassMessageRegion(View target)")
-        routing += method(source, "private void flushGlassRegion()")
         harness = r"""
 public class RegionRoutingHarness {
     static void check(boolean value) { if (!value) throw new AssertionError(); }
@@ -28,11 +27,7 @@ public class RegionRoutingHarness {
             return left == r.left && top == r.top && right == r.right && bottom == r.bottom;
         }
         void inset(float x, float y) { left += x; top += y; right -= x; bottom -= y; }
-        boolean isEmpty() { return left >= right || top >= bottom; }
-        void setEmpty() { left = top = right = bottom = 0; }
-        void union(RectF o) { left = Math.min(left, o.left); top = Math.min(top, o.top); right = Math.max(right, o.right); bottom = Math.max(bottom, o.bottom); }
     }
-    static class SystemClock { static long now, step = 100; static long uptimeMillis() { return now += step; } }
     static class Matrix { boolean identity = true; boolean isIdentity() { return identity; } }
     static class View {
         static final int VISIBLE = 0;
@@ -45,7 +40,6 @@ public class RegionRoutingHarness {
         int getVisibility() { return visibility; }
         int getWidth() { return width; } int getHeight() { return height; }
         Matrix getMatrix() { return matrix; }
-        boolean postDelayed(Runnable r, long delay) { return true; }
         Object getAnimation() { return animation; }
         float getAlpha() { return alpha; }
     }
@@ -91,11 +85,6 @@ public class RegionRoutingHarness {
         RectF glassMessageDirtyRect = new RectF();
         java.util.WeakHashMap<View, RectF> glassMessageBounds = new java.util.WeakHashMap<>();
         int flags;
-        static final long GLASS_REGION_REFRESH_INTERVAL = 32;
-        RectF glassRegionPending = new RectF();
-        boolean glassRegionFlushScheduled;
-        long glassRegionLastRefresh;
-        Runnable glassRegionFlushRunnable = () -> { glassRegionFlushScheduled = false; flushGlassRegion(); };
         int dp(int value) { return value * 2; }
         void invalidateMergedVisibleBlurredPositionsAndSources(int value) { flags |= value; }
         ROUTING
@@ -141,14 +130,6 @@ public class RegionRoutingHarness {
         ViewPositionWatcher.top = 400;
         check(!chat.invalidateGlassMessageRegion(cell)); // Returning to the old position is also a move.
         check(chat.invalidateGlassMessageRegion(cell));
-        // Rows that animate every frame are collected and refreshed once per interval.
-        SystemClock.step = 0;
-        int updates = chat.scrollableViewNoiseSuppressor.updates;
-        check(chat.invalidateGlassMessageRegion(cell) && chat.invalidateGlassMessageRegion(cell));
-        check(chat.scrollableViewNoiseSuppressor.updates == updates && chat.glassRegionFlushScheduled);
-        chat.glassRegionFlushRunnable.run();
-        check(chat.scrollableViewNoiseSuppressor.updates == updates + 1 && !chat.glassRegionFlushScheduled
-                && chat.glassRegionPending.isEmpty());
     }
 }
 """.replace("ROUTING", routing)

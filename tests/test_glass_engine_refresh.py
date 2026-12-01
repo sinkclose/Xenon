@@ -55,48 +55,6 @@ public class ChatEngineInvalidationHarness {
 '''.replace("METHOD", invalidation))
 
     @unittest.skipUnless(shutil.which("java"), "Java 17+ is required")
-    def test_animated_row_glass_refresh_is_collected_and_flushed(self):
-        source = (ROOT / "org/telegram/ui/ChatActivity.java").read_text(encoding="utf-8")
-        flush = method(source, "private void flushGlassRegion()")
-        run_java(self, "GlassRegionFlushHarness", r'''
-public class GlassRegionFlushHarness {
-    static void check(boolean value) { if (!value) throw new AssertionError(); }
-    static class SystemClock { static long now = 1000; static long uptimeMillis() { return now; } }
-    static class RectF {
-        float left, top, right, bottom;
-        RectF() {}
-        RectF(float l, float t, float r, float b) { left=l; top=t; right=r; bottom=b; }
-        boolean isEmpty() { return left >= right || top >= bottom; }
-        void set(RectF o) { left=o.left; top=o.top; right=o.right; bottom=o.bottom; }
-        void setEmpty() { left=top=right=bottom=0; }
-        void union(RectF o) { left=Math.min(left,o.left); top=Math.min(top,o.top); right=Math.max(right,o.right); bottom=Math.max(bottom,o.bottom); }
-    }
-    static class Suppressor { RectF last; int calls; void invalidateSourceRegion(RectF r) { last = new RectF(r.left, r.top, r.right, r.bottom); calls++; } }
-    static class Chat {
-        RectF glassRegionPending = new RectF(), glassMessageDirtyRect = new RectF();
-        long glassRegionLastRefresh; int merged;
-        Object contentView = new Object(); Suppressor scrollableViewNoiseSuppressor = new Suppressor();
-        static final int BLUR_INVALIDATE_FLAG_CONTENT_REGION = 16;
-        void invalidateMergedVisibleBlurredPositionsAndSources(int flags) { merged += flags; }
-        METHOD
-    }
-    public static void main(String[] args) {
-        Chat chat = new Chat();
-        chat.flushGlassRegion();
-        check(chat.scrollableViewNoiseSuppressor.calls == 0 && chat.merged == 0); // Nothing pending.
-        chat.glassRegionPending.set(new RectF(0, 10, 100, 20));
-        chat.glassRegionPending.union(new RectF(0, 50, 100, 60));
-        chat.flushGlassRegion();
-        RectF r = chat.scrollableViewNoiseSuppressor.last;
-        check(chat.scrollableViewNoiseSuppressor.calls == 1 && r.top == 10 && r.bottom == 60);
-        check(chat.merged == 16 && chat.glassRegionPending.isEmpty() && chat.glassRegionLastRefresh == 1000);
-        chat.flushGlassRegion();
-        check(chat.scrollableViewNoiseSuppressor.calls == 1); // Collected rows are not refreshed twice.
-    }
-}
-'''.replace("METHOD", flush))
-
-    @unittest.skipUnless(shutil.which("java"), "Java 17+ is required")
     def test_capture_is_ready_before_draw_and_updates_stationary_glass(self):
         source = (ROOT / "org/telegram/utils/glass/GlassEngine.java").read_text(encoding="utf-8")
         methods = "\n".join(method(source, signature) for signature in (
