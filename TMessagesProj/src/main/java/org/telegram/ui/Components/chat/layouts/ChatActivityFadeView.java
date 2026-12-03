@@ -120,9 +120,19 @@ public class ChatActivityFadeView extends View implements Theme.Colorable {
     }
 
     public void setup(BlurredBackgroundDrawableViewFactory factory, BlurredBackgroundDrawableViewFactory dimFactory, BlurredBackgroundColorProvider colorProvider) {
+        if (fadeDrawableTop != null) fadeDrawableTop.setCallback(null);
+        if (fadeDrawableBottom != null) fadeDrawableBottom.setCallback(null);
         fadeDrawableTop = createEdgeDrawable(factory, dimFactory, colorProvider, true);
         fadeDrawableBottom = createEdgeDrawable(factory, dimFactory, colorProvider, false);
+        fadeDrawableTop.setCallback(this);
+        fadeDrawableBottom.setCallback(this);
         checkBounds();
+        invalidate();
+    }
+
+    @Override
+    protected boolean verifyDrawable(@NonNull Drawable who) {
+        return who == fadeDrawableTop || who == fadeDrawableBottom || super.verifyDrawable(who);
     }
 
     private Drawable createEdgeDrawable(BlurredBackgroundDrawableViewFactory factory, BlurredBackgroundDrawableViewFactory dimFactory, BlurredBackgroundColorProvider colorProvider, boolean top) {

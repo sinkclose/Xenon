@@ -14641,6 +14641,18 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     public void updateButtonState(boolean ifSame, boolean animated, boolean fromSet) {
+        final String hook = "org.telegram.ui.Cells.ChatMessageCell#updateButtonState";
+        if (!zxc.iconic.xenon.plugins.PluginMethodHooks.hasHooks(hook)) {
+            updateButtonStateHost(ifSame, animated, fromSet);
+            return;
+        }
+        zxc.iconic.xenon.plugins.PluginMethodHooks.invoke(hook, this, new Object[]{ifSame, animated, fromSet}, () -> {
+            updateButtonStateHost(ifSame, animated, fromSet);
+            return null;
+        });
+    }
+
+    private void updateButtonStateHost(boolean ifSame, boolean animated, boolean fromSet) {
         if (currentMessageObject == null) {
             return;
         }
@@ -15675,6 +15687,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             return LocaleController.formatSmallDateChat(current.realDate) + ", " + LocaleController.getInstance().getFormatterDay().format((long) (current.realDate) * 1000);
         } else if (current.isRepostPreview) {
             return LocaleController.formatSmallDateChat(message.messageOwner.date) + ", " + LocaleController.getInstance().getFormatterDay().format((long) (message.messageOwner.date) * 1000);
+        } else if (current.isAyuDeleted()) {
+            return MessageHelper.createDeletedString(current);
         } else if (current.shouldBlockMessage()) {
             return MessageHelper.createBlockedString(current);
         } else if (current.translated && AccConfig.showTranslatedLanguage) {
@@ -15839,8 +15853,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         } else if (currentMessageObject.translated && AccConfig.showTranslatedLanguage) {
             customDrawableWidth = timeString instanceof SpannableStringBuilder ? Theme.chat_arrowDrawable.getIntrinsicWidth() : 0;
         } else if (ayuDeleted) {
-            timeString = MessageHelper.createDeletedString(currentMessageObject);
-            customDrawableWidth = 1;
+            // The deleted icon is already a span in currentTimeString and is
+            // measured with it; reserving a second icon would widen the bubble.
+            customDrawableWidth = 0;
         } else if (edited) {
             if (!AppGlobalConfig.getInstance(currentAccount).messagePrimaryEditedDate.get()) {
                 customDrawableWidth = Theme.chat_editDrawable.getIntrinsicWidth();

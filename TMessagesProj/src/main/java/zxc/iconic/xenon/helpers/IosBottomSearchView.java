@@ -2,7 +2,6 @@ package zxc.iconic.xenon.helpers;
 
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.Paint;
 import android.graphics.RectF;
 import android.os.Build;
 import android.view.Gravity;
@@ -33,7 +32,6 @@ public final class IosBottomSearchView extends FrameLayout {
     private final ImageView closeButton;
     private final android.graphics.drawable.Drawable loupe;
     private final BlurredBackgroundDrawable fieldGlass, closeGlass;
-    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF fieldBounds = new RectF(), closeBounds = new RectF();
     private org.telegram.ui.Components.blur3.drawable.LiquidGlassInputGroup glassGroup;
     private final BlurredBackgroundDrawable[] glassMembers;
@@ -52,7 +50,7 @@ public final class IosBottomSearchView extends FrameLayout {
 
     public IosBottomSearchView(Context context, Theme.ResourcesProvider provider,
             FragmentSearchField field, BlurredBackgroundDrawableViewFactory factory,
-            Runnable open, Runnable close, ProgressListener listener) {
+            Runnable open, Runnable close, ProgressListener listener, java.util.function.BooleanSupplier neutralTint) {
         super(context);
         this.provider = provider;
         this.field = field;
@@ -62,8 +60,8 @@ public final class IosBottomSearchView extends FrameLayout {
         setClipChildren(false);
         setClipToPadding(false);
         loupe = context.getDrawable(R.drawable.outline_search_1_24).mutate();
-        fieldGlass = factory.create(this, BlurredBackgroundProviderImpl.mainTabs(provider));
-        closeGlass = factory.create(this, BlurredBackgroundProviderImpl.mainTabs(provider));
+        fieldGlass = factory.create(this, BlurredBackgroundProviderImpl.mainTabs(provider, neutralTint));
+        closeGlass = factory.create(this, BlurredBackgroundProviderImpl.mainTabs(provider, neutralTint));
         glassMembers = new BlurredBackgroundDrawable[]{fieldGlass, closeGlass};
         fieldGlass.setPadding(0);
         closeGlass.setPadding(0);
@@ -209,16 +207,16 @@ public final class IosBottomSearchView extends FrameLayout {
 
     private void drawSurface(Canvas canvas, RectF bounds, BlurredBackgroundDrawable glass, float alpha) {
         if (alpha <= 0f) return;
-        if (LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS)) {
-            glass.setRadius(bounds.height() / 2f);
-            glass.setBounds(Math.round(bounds.left), Math.round(bounds.top), Math.round(bounds.right), Math.round(bounds.bottom));
-            glass.setAlpha(Math.round(255f * alpha));
-            glass.draw(canvas);
-        } else {
-            paint.setColor(Theme.getColor(Theme.key_windowBackgroundWhite, provider));
-            paint.setAlpha(Math.round(255f * alpha));
-            canvas.drawRoundRect(bounds, bounds.height() / 2f, bounds.height() / 2f, paint);
-        }
+        glass.setRadius(bounds.height() / 2f);
+        glass.setBounds(Math.round(bounds.left), Math.round(bounds.top), Math.round(bounds.right), Math.round(bounds.bottom));
+        glass.setAlpha(Math.round(255f * alpha));
+        glass.draw(canvas);
+    }
+
+    public void updateSurfaceColors() {
+        fieldGlass.updateColors();
+        closeGlass.updateColors();
+        invalidate();
     }
 
     private final Runnable onGlassGroupReady = this::postInvalidateOnAnimation;

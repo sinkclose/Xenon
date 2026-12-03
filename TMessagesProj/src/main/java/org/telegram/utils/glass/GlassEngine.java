@@ -328,6 +328,7 @@ public class GlassEngine {
     private int onDrawUpdateFlags;
 
     private void onDraw() {
+        checkGlassSettings();
         int flags = 0;
         if (lastGlassSettingsGenerationId != glassSettingsGenerationId) {
             lastGlassSettingsGenerationId = glassSettingsGenerationId;
@@ -712,6 +713,7 @@ public class GlassEngine {
 
     /** Changes with the glass settings (LiteMode reports its changes here): a cheap check for drawables drawn by hand. */
     public static int getGlassSettingsGenerationId() {
+        checkGlassSettings();
         return glassSettingsGenerationId;
     }
 }

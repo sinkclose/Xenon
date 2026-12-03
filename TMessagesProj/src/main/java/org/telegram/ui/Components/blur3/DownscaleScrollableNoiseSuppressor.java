@@ -271,8 +271,8 @@ public class DownscaleScrollableNoiseSuppressor {
                     renderNodeDownsampled[a].setPivotX(0);
                     renderNodeDownsampled[a].setPivotY(0);
                 } else {
-                    renderNodeRestored[a].setPosition(0, 0, originalWidth, originalHeight);
-                    canvas = renderNodeRestored[a].beginRecording(originalWidth, originalHeight);
+                    renderNodeRestored[a].setPosition(0, 0, originalWidth * k, originalHeight * k);
+                    canvas = renderNodeRestored[a].beginRecording(originalWidth * k, originalHeight * k);
                     canvas.scale(scaleRevX, scaleRevY);
                     canvas.drawRenderNode(renderNodeDownsampled[a]);
                     renderNodeRestored[a].endRecording();

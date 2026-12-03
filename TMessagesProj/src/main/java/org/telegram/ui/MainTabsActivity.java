@@ -1011,6 +1011,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         if (settingsTabSelected != settings) {
             settingsTabSelected = settings;
             if (tabsViewBackground != null) tabsViewBackground.updateColors();
+            if (iosBottomSearch != null) iosBottomSearch.updateSurfaceColors();
         }
         if (tabsView != null && position >= 0 && position < tabs.length) {
             tabsView.setTabSelected(tabs[position], animated);
@@ -1461,7 +1462,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                         if (owner == null) pendingIosSearchOpen = true;
                         if (chats >= 0 && getCurrentVisibleFragment() != owner) viewPager.setPosition(chats);
                         if (owner != null) open.run();
-                    }, close, progress -> checkUi_tabsPosition());
+                    }, close, progress -> checkUi_tabsPosition(), MainTabsActivity.this::isSettingsTabSelected);
             contentView.addView(iosBottomSearch, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 72,
                     Gravity.BOTTOM, 20, 0, 20, 0));
             checkUi_tabsPosition();

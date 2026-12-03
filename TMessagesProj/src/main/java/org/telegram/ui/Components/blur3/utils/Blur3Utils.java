@@ -42,7 +42,6 @@ public class Blur3Utils {
         return true;
     }
 
-    private static final RectF captureTmpRectF = new RectF();
     private static final RectF captureTmpChildPos = new RectF();
 
     public static void captureRelativeParent(IBlur3Capture capture, Canvas canvas, RectF position, View view, ViewGroup parent) {
@@ -56,25 +55,26 @@ public class Blur3Utils {
         if (ViewPositionWatcher.computeRectInParent(view, parent, captureTmpChildPos)) {
             final float oX = captureTmpChildPos.left;
             final float oY = captureTmpChildPos.top;
-            captureTmpRectF.set(position);
-            captureTmpRectF.offset(-oX, -oY);
+            // Captures can recurse (pinned glass, nested search chats). Never pass
+            // shared scratch geometry to a callback: a nested capture would move
+            // the outer capture's bounds and crop the remaining source layers.
+            final RectF captureBounds = new RectF(position);
+            captureBounds.offset(-oX, -oY);
 
             final boolean needSaveTranslation = oX != 0 || oY != 0;
             final boolean needSaveAlpha = alpha != 255;
 
-            if (needSaveTranslation) {
-                canvas.save();
-                canvas.translate(oX, oY);
-            }
-            if (needSaveAlpha) {
-                canvas.saveLayerAlpha(captureTmpRectF, alpha);
-            }
-            capture.capture(canvas, captureTmpRectF);
-            if (needSaveAlpha) {
-                canvas.restore();
-            }
-            if (needSaveTranslation) {
-                canvas.restore();
+            final int save = canvas.save();
+            try {
+                if (needSaveTranslation) {
+                    canvas.translate(oX, oY);
+                }
+                if (needSaveAlpha) {
+                    canvas.saveLayerAlpha(captureBounds, alpha);
+                }
+                capture.capture(canvas, captureBounds);
+            } finally {
+                canvas.restoreToCount(save);
             }
         }
     }

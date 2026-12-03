@@ -44,21 +44,12 @@ public final class PredictiveBackReturn implements OnBackAnimationCallback {
     @Override
     public void onBackProgressed(BackEvent event) {
         if (cancelling) return;
-        BackEvent previous = latest;
         latest = event;
-
-        // During Android's rollback the touch position stays at the last reported coordinates.
-        // If a stationary finger only moves the spring toward a nonzero target, keep that target.
-        boolean sameTouch = previous != null && previous.getTouchX() == event.getTouchX()
-                && previous.getTouchY() == event.getTouchY();
-        if (!NekoConfig.predictiveBackDecelerate || !sameTouch
-                || event.getProgress() > previous.getProgress()) {
-            stopAnimator();
-            publish(event);
-        } else if (returning == null) {
-            if (event.getProgress() < displayedProgress) startReturn();
-            else publish(event);
-        }
+        // Android already sends spring rollback frames. Treating stationary
+        // coordinates as cancellation started a second animator, then restarted
+        // it at release. Forward the actual frames; only an instant cancellation
+        // without rollback frames needs our local fallback below.
+        publish(event);
     }
 
     @Override
@@ -69,8 +60,7 @@ public final class PredictiveBackReturn implements OnBackAnimationCallback {
             return;
         }
         cancelling = true;
-        if (returning == null || returnProgress < displayedProgress) {
-            stopAnimator();
+        if (returning == null) {
             startReturn();
         }
     }

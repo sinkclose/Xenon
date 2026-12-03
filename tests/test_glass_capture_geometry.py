@@ -90,6 +90,8 @@ public class CaptureGeometryHarness {
             RenderNode original=new RenderNode("source"); original.setPosition(0,0,width,height);
             filter.invalidateRenderNodes(original);
             check(filter.renderNodeDownsampled[0].width>=1&&filter.renderNodeDownsampled[0].height>=1,"Zero filter size");
+            check(filter.renderNodeRestored[0].width==width*k&&filter.renderNodeRestored[0].height==height*k,
+                "Restored viewport crops the full-size capture");
             int recordings=filter.renderNodeDownsampled[0].recordings;
             filter.invalidateRenderNodes(original);
             check(filter.renderNodeDownsampled[0].recordings==recordings,"Idle filter re-recorded");

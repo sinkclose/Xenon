@@ -2906,7 +2906,8 @@ public class ChatActivity extends BaseFragment implements
             final GlassSourceCrossfade menuSource = new GlassSourceCrossfade(
                 glassBackgroundSourceRenderNode != null ? glassBackgroundSourceRenderNode : glassBackgroundSourceFrostedRenderNode,
                 glassBackgroundSourceFrostedRenderNode);
-            final BlurredBackgroundDrawableViewFactory menuFactory = new BlurredBackgroundDrawableViewFactory(menuSource);
+            final BlurredBackgroundDrawableViewFactory menuFactory = new BlurredBackgroundDrawableViewFactory(
+                menuSource, glassBackgroundSourceFrostedRenderNode, navbarContentSourceWallpaper);
             menuFactory.setLiquidGlassEffectAllowed(true);
             menuFactory.setGlassEngine(getGlassEngine());
             menuFactory.setSourceRootView(viewPositionWatcher, parentView);
@@ -2942,7 +2943,8 @@ public class ChatActivity extends BaseFragment implements
             // crossfade, dimming and motion instead of a bitmap snapshot.
             glassBackgroundSourceFrostedRenderNode.setUnderSource(glassWallpaperSource);
 
-            glassBackgroundDrawableFactoryFrosted = new BlurredBackgroundDrawableViewFactory(glassBackgroundSourceFrostedRenderNode);
+            glassBackgroundDrawableFactoryFrosted = new BlurredBackgroundDrawableViewFactory(
+                glassBackgroundSourceFrostedRenderNode, glassBackgroundSourceFrostedRenderNode, navbarContentSourceWallpaper);
             glassBackgroundDrawableFactoryFrosted.setLiquidGlassEffectAllowed(!NonIslandHelper.chatElements() && !NekoConfig.materialChatElements);
 
             if (!NonIslandHelper.chatElements() && !NekoConfig.materialChatElements && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS)) {
@@ -2950,7 +2952,8 @@ public class ChatActivity extends BaseFragment implements
                 glassBackgroundSourceRenderNode.setScrollableNoiseSuppressor(scrollableViewNoiseSuppressor, DownscaleScrollableNoiseSuppressor.DRAW_GLASS);
                 glassBackgroundSourceRenderNode.setUnderSource(glassWallpaperSource);
                 glassBackgroundSourceRenderNode.shareWallpaperWith(glassBackgroundSourceFrostedRenderNode);
-                glassBackgroundDrawableFactory = new BlurredBackgroundDrawableViewFactory(glassBackgroundSourceRenderNode);
+                glassBackgroundDrawableFactory = new BlurredBackgroundDrawableViewFactory(
+                    glassBackgroundSourceRenderNode, glassBackgroundSourceFrostedRenderNode, navbarContentSourceWallpaper);
                 glassBackgroundDrawableFactory.setLiquidGlassEffectAllowed(!NonIslandHelper.chatElements() && !NekoConfig.materialChatElements);
             } else {
                 glassBackgroundSourceRenderNode = null;
@@ -5999,12 +6002,22 @@ if (feedIntegration != null) {
             private boolean processTopicsPanelSwipe(MotionEvent e) {
                 if (e == null) {
                     if (topicsPanelSwiping) endTopicsPanelSwipe(false);
-                    topicsPanelMaybeSwipe = false;
+                    clearTopicsPanelSwipeCandidate();
                     return false;
                 }
                 final int action = e.getActionMasked();
+                if (e.getPointerCount() > 1 || action == MotionEvent.ACTION_POINTER_UP) {
+                    if (topicsPanelSwiping) endTopicsPanelSwipe(false);
+                    clearTopicsPanelSwipeCandidate();
+                    return false;
+                }
                 if (action == MotionEvent.ACTION_DOWN) {
-                    topicsPanelMaybeSwipe = !inPreviewMode && !hasTextSelection() && e.getX() >= getMeasuredWidth() * 0.55f;
+                    clearTopicsPanelSwipeCandidate();
+                    // Reserve only the physical right edge, not the right half
+                    // of every message. The DOWN location owns the whole gesture.
+                    topicsPanelMaybeSwipe = !inPreviewMode && !hasTextSelection()
+                            && e.getX() >= Math.max(0, getMeasuredWidth() - dp(24))
+                            && e.getX() <= getMeasuredWidth();
                     if (!topicsPanelMaybeSwipe) {
                         topicsPanelSwiping = false;
                         return false;
@@ -6021,6 +6034,11 @@ if (feedIntegration != null) {
                     if (topicsPanelVelocityTracker != null) topicsPanelVelocityTracker.addMovement(e);
                     final float dx = e.getX() - topicsPanelSwipeX;
                     final float dy = Math.abs(e.getY() - topicsPanelSwipeY);
+                    final int touchSlop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+                    if (!topicsPanelSwiping && (dx > touchSlop || dy > touchSlop && dy >= Math.abs(dx))) {
+                        clearTopicsPanelSwipeCandidate();
+                        return false;
+                    }
                     if (topicsPanelMaybeSwipe && !topicsPanelSwiping && getScrollState() == SCROLL_STATE_IDLE && dx <= -AndroidUtilities.getPixelsInCM(0.4f, true) && Math.abs(dx) / 3 > dy && ensureTopicsPanel() != null) {
                         final MotionEvent cancel = MotionEvent.obtain(0, 0, MotionEvent.ACTION_CANCEL, 0, 0, 0);
                         super.onInterceptTouchEvent(cancel);
@@ -6042,9 +6060,17 @@ if (feedIntegration != null) {
                         if (topicsPanelVelocityTracker != null) topicsPanelVelocityTracker.addMovement(e);
                         endTopicsPanelSwipe(action == MotionEvent.ACTION_UP);
                     }
-                    topicsPanelMaybeSwipe = false;
+                    clearTopicsPanelSwipeCandidate();
                 }
                 return true;
+            }
+
+            private void clearTopicsPanelSwipeCandidate() {
+                topicsPanelMaybeSwipe = false;
+                if (topicsPanelVelocityTracker != null) {
+                    topicsPanelVelocityTracker.recycle();
+                    topicsPanelVelocityTracker = null;
+                }
             }
 
             private void endTopicsPanelSwipe(boolean byVelocity) {
@@ -20302,6 +20328,7 @@ if (feedIntegration != null) {
         @Override
         protected void dispatchDraw(Canvas canvas) {
             headerGlassPrepared = false;
+            prepareChatFadeForDraw();
             if (!isPaused() && glassSourceCaptureDepth == 0) {
                 syncFadeBlurEnabledState();
             }
@@ -23378,6 +23405,18 @@ if (feedIntegration != null) {
     }
 
     private void didReceivedNotification_messagesDidLoad(int id, int account, final Object... args) {
+        final String hook = "org.telegram.ui.ChatActivity#didReceivedNotification_messagesDidLoad";
+        if (!zxc.iconic.xenon.plugins.PluginMethodHooks.hasHooks(hook)) {
+            didReceivedNotification_messagesDidLoadHost(id, account, args);
+            return;
+        }
+        zxc.iconic.xenon.plugins.PluginMethodHooks.invoke(hook, this, new Object[]{id, account, args}, () -> {
+            didReceivedNotification_messagesDidLoadHost(id, account, args);
+            return null;
+        });
+    }
+
+    private void didReceivedNotification_messagesDidLoadHost(int id, int account, final Object... args) {
         int guid = (Integer) args[10];
         if (guid != classGuid) {
             return;
@@ -25013,6 +25052,18 @@ if (feedIntegration != null) {
     }
 
     private void didReceivedNotification3(int id, int account, final Object... args) {
+        final String hook = "org.telegram.ui.ChatActivity#didReceivedNotification3";
+        if (!zxc.iconic.xenon.plugins.PluginMethodHooks.hasHooks(hook)) {
+            didReceivedNotification3Host(id, account, args);
+            return;
+        }
+        zxc.iconic.xenon.plugins.PluginMethodHooks.invoke(hook, this, new Object[]{id, account, args}, () -> {
+            didReceivedNotification3Host(id, account, args);
+            return null;
+        });
+    }
+
+    private void didReceivedNotification3Host(int id, int account, final Object... args) {
         if (id == NotificationCenter.messagesRead) {
             if (chatMode == MODE_SCHEDULED || chatMode == MODE_SAVED) {
                 return;
@@ -30214,6 +30265,7 @@ if (feedIntegration != null) {
     public void onTransitionAnimationStart(boolean isOpen, boolean backward) {
         super.onTransitionAnimationStart(isOpen, backward);
         setTriangleBackdropTransition(true);
+        requestChatFadePreparation();
         if (!isOpen) closeMessagePopupForTransition();
         startMs = System.currentTimeMillis();
         int[] alowedNotifications = null;
@@ -32837,6 +32889,7 @@ if (feedIntegration != null) {
     public void onResume() {
         super.onResume();
         // Wallpaper render nodes may need recording again after a long pause.
+        requestChatFadePreparation();
         fadeWallpaperDirty = true;
         if (fadeWallpaperSource != null) {
             fadeWallpaperSource.invalidateDisplayListForDrawables();
@@ -37283,6 +37336,18 @@ if (feedIntegration != null) {
     }
 
     private void processSelectedOption(int option) {
+        final String hook = "org.telegram.ui.ChatActivity#processSelectedOption";
+        if (!zxc.iconic.xenon.plugins.PluginMethodHooks.hasHooks(hook)) {
+            processSelectedOptionHost(option);
+            return;
+        }
+        zxc.iconic.xenon.plugins.PluginMethodHooks.invoke(hook, this, new Object[]{option}, () -> {
+            processSelectedOptionHost(option);
+            return null;
+        });
+    }
+
+    private void processSelectedOptionHost(int option) {
         if (selectedObject == null || getParentActivity() == null) {
             return;
         }
@@ -50480,6 +50545,19 @@ if (feedIntegration != null) {
         ArrayList<CharSequence> items,
         ArrayList<Integer> options
     ) {
+        final String hook = "org.telegram.ui.ChatActivity#fillMessageMenu";
+        if (!zxc.iconic.xenon.plugins.PluginMethodHooks.hasHooks(hook)) {
+            fillMessageMenuHost(primaryMessage, icons, items, options);
+            return;
+        }
+        zxc.iconic.xenon.plugins.PluginMethodHooks.invoke(hook, this, new Object[]{primaryMessage, icons, items, options}, () -> {
+            fillMessageMenuHost(primaryMessage, icons, items, options);
+            return null;
+        });
+    }
+
+    private void fillMessageMenuHost(MessageObject primaryMessage, ArrayList<Integer> icons,
+                                     ArrayList<CharSequence> items, ArrayList<Integer> options) {
         final MessageObject message = selectedObject;
         final MessageObject.GroupedMessages groupedMessages = selectedObjectGroup;
         final int type = getMessageType(message);
@@ -52204,6 +52282,37 @@ if (feedIntegration != null) {
 
 
     private long lastFadeBlurUpdateTime;
+    private boolean chatFadePreparationPending;
+
+    private void requestChatFadePreparation() {
+        chatFadePreparationPending = true;
+        // A resumed screen needs its first capture even at a low refresh rate.
+        lastFadeBlurUpdateTime = 0;
+        fadeBlurSnapshotWidth = fadeBlurSnapshotHeight = 0;
+        if (contentView != null) contentView.invalidate();
+    }
+
+    /** After layout, before any child is drawn, for incoming and outgoing chats alike. */
+    private void prepareChatFadeForDraw() {
+        if (!chatFadePreparationPending || glassSourceCaptureDepth != 0
+                || contentView == null || chatActivityFadeView == null || actionBar == null
+                || chatInputViewsContainer == null || contentView.getWidth() <= 0 || contentView.getHeight() <= 0) {
+            return;
+        }
+        chatFadePreparationPending = false;
+        syncFadeBlurEnabledState();
+        checkUi_topFade();
+        checkUi_BlurHeight();
+        checkUi_fadeViewVisible();
+        invalidateClipRectForBackgroundAndChatList();
+        if (!fadeBlurStockApplied) {
+            // Pre-draw scheduling may have belonged to the old window, or run
+            // before this chat's layout. Never wait for transition-end to fill it.
+            fadeWallpaperDirty = true;
+            invalidateFadeBlurImpl();
+        }
+        chatActivityFadeView.invalidate();
+    }
     private float lastFadeBlurSidebarOffset;
     private boolean fadeWallpaperDirty = true;
     private int fadeWallpaperWidth, fadeWallpaperHeight;

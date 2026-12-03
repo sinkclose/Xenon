@@ -165,7 +165,7 @@ public class ChatActivitySideControlsButtonsLayout extends FrameLayout implement
                         float gap = Math.max(0f, high - low - restingBounds[i].height() / 2f - restingBounds[j].height() / 2f);
                         float mergeInset = (i == BUTTON_PAGE_DOWN || i == BUTTON_MENTION
                                 || j == BUTTON_PAGE_DOWN || j == BUTTON_MENTION) ? dp(5.5f) : dp(1.5f);
-                        liquidGroup.setPairMergeDistance(i, j, adjacent ? Math.max(dp(6), (gap - mergeInset) * 2f) : dp(6));
+                        liquidGroup.setPairMergeDistance(i, j, (adjacent ? Math.max(dp(6), (gap - mergeInset) * 2f) : dp(6)) * .5f);
                     }
                 }
                 liquidGroup.draw(canvas, groupMembers, groupBounds, groupAlpha, groupEffects, groupOrigins, groupSourceOrigins);

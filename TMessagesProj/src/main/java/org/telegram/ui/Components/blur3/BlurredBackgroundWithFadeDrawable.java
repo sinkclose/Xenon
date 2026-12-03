@@ -77,7 +77,9 @@ public class BlurredBackgroundWithFadeDrawable extends Drawable implements Theme
     }
 
     public void setDimDrawable(BlurredBackgroundDrawable dimDrawable) {
+        if (this.dimDrawable != null) this.dimDrawable.setCallback(null);
         this.dimDrawable = dimDrawable;
+        if (dimDrawable != null) dimDrawable.setCallback(callback);
         if (dimDrawable != null && !getBounds().isEmpty()) {
             dimDrawable.setBounds(getBounds());
         }

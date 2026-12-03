@@ -76,8 +76,12 @@ public class BlurredBackgroundProviderImpl {
         }
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> {
+                if (!SharedConfig.chatBlurEnabled()) {
+                    return ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhite, r), 255);
+                }
                 final float alpha = glassTintAlpha(LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.86f : 0.82f);
-                if (neutralTint.getAsBoolean() || usesStyledListSurface() || useBlackWhiteTint()) {
+                if ((LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS)
+                        && (neutralTint.getAsBoolean() || usesStyledListSurface())) || useBlackWhiteTint()) {
                     return blackWhiteBase(isDark, alpha);
                 }
                 final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
@@ -95,8 +99,11 @@ public class BlurredBackgroundProviderImpl {
     public static BlurredBackgroundProvider topPanel(Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> {
+                if (!SharedConfig.chatBlurEnabled()) {
+                    return ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhite, r), 255);
+                }
                 final float alpha = glassTintAlpha(LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.86f : 0.82f);
-                if (usesStyledListSurface() || useBlackWhiteTint()) {
+                if ((LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) && usesStyledListSurface()) || useBlackWhiteTint()) {
                     return blackWhiteBase(isDark, alpha);
                 }
                 final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);

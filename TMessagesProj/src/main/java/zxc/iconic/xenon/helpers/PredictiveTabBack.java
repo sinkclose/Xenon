@@ -81,7 +81,9 @@ public final class PredictiveTabBack implements OnBackAnimationCallback {
         }
         settle = ValueAnimator.ofFloat(progress, end);
         settle.setDuration(Math.max(80, Math.round(240 * Math.abs(end - progress))));
-        settle.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+        settle.setInterpolator(commit && zxc.iconic.xenon.NekoConfig.predictiveBackDecelerate
+                ? PredictiveBackProgress.continuation(CubicBezierInterpolator.StandardDecelerate, progress)
+                : CubicBezierInterpolator.EASE_OUT_QUINT);
         settle.addUpdateListener(animation -> {
             progress = (float) animation.getAnimatedValue();
             if (target != null) target.update(progress);

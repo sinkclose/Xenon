@@ -24,12 +24,15 @@ public class PluginScreenActivity extends BaseFragment {
     private static final CopyOnWriteArrayList<PluginScreenActivity> screens = new CopyOnWriteArrayList<>();
     private final String owner;
     private final LuaTable options;
+    private final PluginLuaRuntime runtime;
     private boolean failed;
+    private String failureMessage;
     private final java.util.List<RecyclerView> lists = new java.util.ArrayList<>();
 
     public PluginScreenActivity(String owner, LuaTable options) {
         this.owner = owner;
         this.options = options;
+        this.runtime = PluginManager.getRuntime(owner);
         setCurrentAccount(options.get("account").optint(org.telegram.messenger.UserConfig.selectedAccount));
     }
 
@@ -57,6 +60,9 @@ public class PluginScreenActivity extends BaseFragment {
 
     private LuaValue call(LuaTable callbacks, String name, LuaValue... args) {
         if (failed) return LuaValue.NIL;
+        if (!PluginManager.isRuntimeCurrent(owner, runtime)
+                || !PluginManager.hasScope(owner, PluginManager.SCOPE_UI)
+                || !PluginManager.hasScope(owner, PluginManager.SCOPE_JAVA)) return LuaValue.NIL;
         LuaValue callback = callbacks.get(name);
         if (!callback.isfunction()) return LuaValue.NIL;
         PluginManager.markHookStart("screen_" + name);
@@ -64,6 +70,7 @@ public class PluginScreenActivity extends BaseFragment {
             return PluginManager.invokeCallback(owner, callback, LuaValue.varargsOf(args)).arg1();
         } catch (Throwable error) {
             failed = true;
+            failureMessage = error.toString();
             PluginManager.getInstance().quarantineFile(owner, "screen " + name, error);
             return LuaValue.NIL;
         } finally {
@@ -105,7 +112,8 @@ public class PluginScreenActivity extends BaseFragment {
         if (content.isuserdata(View.class)) fragmentView = (View) CoerceLuaToJava.coerce(content, View.class);
         else {
             TextView empty = new TextView(context);
-            empty.setText(failed ? "Plugin screen failed. See plugin diagnostics." : "createView must return an Android View.");
+            empty.setText(failed ? "Plugin screen failed: " + failureMessage
+                    : "createView returned " + content.typename() + "; expected an Android View. Check that the plugin is still enabled.");
             empty.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
             fragmentView = empty;
         }

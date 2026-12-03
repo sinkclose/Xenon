@@ -109,6 +109,7 @@ public class GlassEngineFrameHarness {
     static class DownscaleScrollableNoiseSuppressor { boolean hasLostDisplayLists; }
     interface Listener { void onGlassInvalidated(int flags); }
     static class Engine {
+        void checkGlassSettings() {}
         static final int FLAG_INVALIDATED_SCROLL=1, FLAG_INVALIDATED_SCROLL_EDGES=2,
             FLAG_INVALIDATED_POSITIONS=4, FLAG_INVALIDATED_OTHER=8, FLAG_INVALIDATED_THEMED=16, FLAG_INVALIDATED_LITE_MODE=32, FLAG_INVALIDATED_CONTENT=64;
         long lastGlassSettingsGenerationId, glassSettingsGenerationId, lastThemeGenerationId;

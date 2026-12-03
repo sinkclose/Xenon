@@ -380,6 +380,7 @@ public class PluginApi {
 
     static void stopAllForPlugin(String pluginFileName) {
         if (pluginFileName == null) return;
+        PluginMethodHooks.removeOwner(pluginFileName);
         PluginManager.stopRuntime(pluginFileName);
         PluginScreenActivity.closeForPlugin(pluginFileName);
         timers.entrySet().removeIf(e -> {
@@ -419,6 +420,7 @@ public class PluginApi {
     }
 
     static void stopAll() {
+        PluginMethodHooks.clear();
         PluginManager.stopAllRuntimes();
         PluginScreenActivity.closeAll();
         timers.values().forEach(e -> timerHandler.removeCallbacks(e.runnable));
@@ -818,12 +820,21 @@ public class PluginApi {
                 return LuaValue.NIL;
             }
         });
+        api.set("supportsManagedMethodHooks", new ZeroArgFunction() {
+            @Override public LuaValue call() { return LuaValue.TRUE; }
+        });
         api.set("hookMethod", new VarArgFunction() {
             @Override
             public LuaValue invoke(Varargs args) {
                 if (!zxc.iconic.xenon.NekoConfig.pluginGodMode) {
                     Log.e("XenonPlugin", "hookMethod requires God Mode!");
                     return LuaValue.NIL;
+                }
+                String className = args.arg(1).checkjstring();
+                String methodName = args.arg(2).checkjstring();
+                LuaTable callbackTable = args.arg(3).checktable();
+                if (PluginMethodHooks.supports(className, methodName)) {
+                    return registerHostMethodHook(pluginFileName, apiRuntime, className, methodName, callbackTable);
                 }
                 // Native ARM translation does not turn x86 ART into ARM ART.
                 // Pine supports ARM only; installing its trampoline in WSA
@@ -833,9 +844,6 @@ public class PluginApi {
                     Log.e("XenonPlugin", "hookMethod: Pine does not support runtime architecture " + runtimeArch);
                     return LuaValue.NIL;
                 }
-                String className = args.arg(1).checkjstring();
-                String methodName = args.arg(2).checkjstring();
-                LuaTable callbackTable = args.arg(3).checktable();
                 try {
                     Class<?> clazz = Class.forName(className);
                     Method targetMethod = null;
@@ -1020,13 +1028,55 @@ public class PluginApi {
                     if (!allowsApi(pluginFileName, apiName)) throw new org.luaj.vm2.LuaError("Permission denied: " + apiName);
                     LuaValue[] values = new LuaValue[args.narg()];
                     java.util.IdentityHashMap<LuaValue, LuaValue> copied = new java.util.IdentityHashMap<>();
-                    for (int i = 0; i < values.length; i++) values[i] = guardCallbacks(pluginFileName, apiRuntime,
-                            apiName, args.arg(i + 1), copied, 0);
+                    // The screen owns generation/permission checks and preserves
+                    // createView failures instead of a wrapper swallowing them as nil.
+                    for (int i = 0; i < values.length; i++) values[i] = apiName.equals("openScreen")
+                            ? args.arg(i + 1) : guardCallbacks(pluginFileName, apiRuntime, apiName, args.arg(i + 1), copied, 0);
                     return function.invoke(LuaValue.varargsOf(values));
                 }
             });
         }
         return new LuaTable[]{scopedApi, hooks};
+    }
+
+    private static LuaValue registerHostMethodHook(String owner, PluginLuaRuntime runtime,
+            String className, String method, LuaTable callbacks) {
+        String key = className + "#" + method;
+        Runnable remove = PluginMethodHooks.add(owner, key, new PluginMethodHooks.Callback() {
+            private Object invoke(String phase, Object receiver, LuaValue argument) {
+                if (!PluginManager.hasScope(owner, PluginManager.SCOPE_HOOKS)
+                        || !PluginManager.isRuntimeCurrent(owner, runtime)) return PluginMethodHooks.UNCHANGED;
+                LuaValue callback = callbacks.get(phase);
+                if (!callback.isfunction()) return PluginMethodHooks.UNCHANGED;
+                PluginManager.markHookStart("host_" + phase + "_" + method);
+                try {
+                    LuaValue result = PluginManager.invokeCallback(owner, callback, LuaValue.varargsOf(new LuaValue[]{
+                            receiver == null ? LuaValue.NIL : CoerceJavaToLua.coerce(receiver), argument})).arg1();
+                    if (result.isnil()) return PluginMethodHooks.UNCHANGED;
+                    // A non-nil before value consumes a void call as in the Pine API.
+                    return method.equals("sendMessageInternal")
+                            ? CoerceLuaToJava.coerce(result, boolean.class) : null;
+                } catch (Throwable error) {
+                    PluginManager.getInstance().quarantineFile(owner, "host " + phase + ": " + method, error);
+                    return PluginMethodHooks.UNCHANGED;
+                } finally {
+                    PluginManager.markHookEnd();
+                }
+            }
+            @Override public Object before(Object receiver, Object[] args) {
+                LuaTable values = new LuaTable();
+                for (int i = 0; i < args.length; i++) {
+                    values.set(i + 1, args[i] == null ? LuaValue.NIL : CoerceJavaToLua.coerce(args[i]));
+                }
+                return invoke("before", receiver, values);
+            }
+            @Override public Object after(Object receiver, Object result) {
+                return invoke("after", receiver, result == null ? LuaValue.NIL : CoerceJavaToLua.coerce(result));
+            }
+        });
+        return new ZeroArgFunction() {
+            @Override public LuaValue call() { remove.run(); return LuaValue.NIL; }
+        };
     }
 
     private static LuaValue guardCallbacks(String owner, PluginLuaRuntime runtime, String api, LuaValue value,

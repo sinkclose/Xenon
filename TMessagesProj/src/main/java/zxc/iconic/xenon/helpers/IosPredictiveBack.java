@@ -27,7 +27,6 @@ import zxc.iconic.xenon.NekoConfig;
 @RequiresApi(api = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 public final class IosPredictiveBack {
 
-    private static final float LAZY_START = 0.015f;
     private static final long CANCEL_DURATION = 200L;
     private static final int PARALLAX_DP = 96;
 
@@ -105,7 +104,7 @@ public final class IosPredictiveBack {
             }
             float rawP = backEvent.getProgress();
             if (!attached) {
-                if (rawP <= LAZY_START) {
+                if (rawP <= 0f) {
                     return;
                 }
                 attached = true;
@@ -128,7 +127,6 @@ public final class IosPredictiveBack {
             }
             float p = clamp(rawP, 0f, 1f);
             if (NekoConfig.predictiveBackDecelerate) {
-                p = clamp((p - LAZY_START) / (1f - LAZY_START), 0f, 1f);
                 p = usesGuidelineFadeThrough() ? PredictiveBackProgress.FULL_SCREEN.getInterpolation(p)
                         : PredictiveBackProgress.interpolate(p);
             }
@@ -250,6 +248,8 @@ public final class IosPredictiveBack {
             set.playTogether(frames);
             set.setDuration(cancel ? CANCEL_DURATION : Math.max(1L, (long) (NavigationTransition.duration(style) * (1f - progress))));
             set.setInterpolator(cancel ? CubicBezierInterpolator.EmphasizedDecelerate
+                    : NekoConfig.predictiveBackDecelerate ? PredictiveBackProgress.continuation(
+                        usesGuidelineFadeThrough() ? PredictiveBackProgress.FULL_SCREEN : CubicBezierInterpolator.StandardDecelerate, progress)
                     : aosp || style == NekoConfig.ANIMATION_STYLE_FADE ? new LinearInterpolator()
                     : NavigationTransition.interpolator(style));
             set.addListener(new AnimatorListenerAdapter() {

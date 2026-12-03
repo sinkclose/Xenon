@@ -90,8 +90,6 @@ public final class Material3PredictiveBack {
     private static final float CANCEL_SPRING_STIFFNESS = 1500f;
     /** Safety cap for the fallback cancel spring. */
     private static final long CANCEL_SPRING_MAX_DURATION = 600L;
-    /** Client-only: the stock prep (attach previous fragment) runs under this progress. */
-    private static final float LAZY_START = 0.015f;
 
     /** Interpolators.BACK_GESTURE — android.view.animation.BackGestureInterpolator. */
     private static final Interpolator BACK_GESTURE = PredictiveBackProgress.FULL_SCREEN;
@@ -266,7 +264,7 @@ public final class Material3PredictiveBack {
                 deviceCornerPx = AndroidUtilities.dp(24);
             }
             // Run stock's heavy prep (attach previous fragment, relayout, onResume, HW layer) during the
-            // pre-LAZY_START invisible phase so the first visible frame is just a transform.
+            // initial zero-progress phase so the first visible frame is just a transform.
             layout.onBackStarted(backEvent.getTouchX(), backEvent.getTouchY());
         }
 
@@ -302,7 +300,7 @@ public final class Material3PredictiveBack {
             lastRawProgress = rawP;
             lastTouchY = backEvent.getTouchY();
             if (!attached) {
-                if (rawP <= LAZY_START) {
+                if (rawP <= 0f) {
                     return;
                 }
                 attached = true;
@@ -342,7 +340,7 @@ public final class Material3PredictiveBack {
             runFinishAnim(false);
         }
 
-        // Quick swipe that never crossed LAZY_START: stock's onBackStarted attached the previous
+        // A gesture with no positive progress: stock's onBackStarted attached the previous
         // fragment off-screen. Undo that without running stock's commit animator, so plainBack can play
         // the regular cross-fragment transition instead.
         private void undoStockPrep() {

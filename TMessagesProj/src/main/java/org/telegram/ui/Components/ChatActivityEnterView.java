@@ -8211,6 +8211,16 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     protected boolean sendMessageInternal(boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars, boolean allowConfirm) {
+        final String hook = "org.telegram.ui.Components.ChatActivityEnterView#sendMessageInternal";
+        if (!zxc.iconic.xenon.plugins.PluginMethodHooks.hasHooks(hook)) {
+            return sendMessageInternalHost(notify, scheduleDate, scheduleRepeatPeriod, payStars, allowConfirm);
+        }
+        return (Boolean) zxc.iconic.xenon.plugins.PluginMethodHooks.invoke(hook, this,
+                new Object[]{notify, scheduleDate, scheduleRepeatPeriod, payStars, allowConfirm},
+                () -> sendMessageInternalHost(notify, scheduleDate, scheduleRepeatPeriod, payStars, allowConfirm));
+    }
+
+    private boolean sendMessageInternalHost(boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars, boolean allowConfirm) {
         final boolean allowConfirmFinal = allowConfirm && !animatorEphemeralMessageVisibility.getValue();
 
         final Runnable send = () -> {
