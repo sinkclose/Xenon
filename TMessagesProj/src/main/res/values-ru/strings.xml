@@ -465,4 +465,7 @@
     <string name="Ios27LiquidGlassInfo">Стекло по мотивам UI-кита Apple iOS 27 с отдельными настройками. После смены стиля перезапустите приложение для обновления всех поверхностей.</string>
     <string name="Ios27GlassSettingsInfo">Эти настройки применяются только к iOS 27 Liquid Glass. Сброс возвращает исходные значения, не затрагивая другие стили стекла.</string>
     <string name="Ios27GlassLightIntensity">Яркость бликов</string>
+    <string name="SlowModeMessageQueue">Очередь сообщений в медленном режиме</string>
+    <string name="SlowModeMessageQueueDescription">Оставлять кнопку отправки доступной и автоматически отправлять сообщения из очереди, когда закончится таймер.</string>
+    <string name="ClearMessagesQueue">Очистить очередь сообщений</string>
 </resources>

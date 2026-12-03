@@ -144,6 +144,156 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     private final SparseArray<TLRPC.Message> editingMessages = new SparseArray<>();
     private final SparseArray<TLRPC.Message> uploadMessages = new SparseArray<>();
     private final LongSparseArray<Integer> sendingMessagesIdDialogs = new LongSparseArray<>();
+    private static class SlowModeQueuedSend {
+        final ArrayList<MessageObject> messages;
+        final Runnable send;
+
+        SlowModeQueuedSend(ArrayList<MessageObject> messages, Runnable send) {
+            this.messages = new ArrayList<>(messages);
+            this.send = send;
+        }
+    }
+
+    private static class SlowModeQueue {
+        final ArrayList<SlowModeQueuedSend> pending = new ArrayList<>();
+        volatile SlowModeQueuedSend active;
+        int nextSendTime;
+        int deadlineDate;
+        long deadlineRealtime;
+    }
+
+    private final java.util.concurrent.ConcurrentHashMap<Long, SlowModeQueue> slowModeQueues = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Runnable slowModeQueueTick = this::sendNextSlowModeMessage;
+
+    public boolean hasSlowModeQueuedMessages(long dialogId) {
+        SlowModeQueue queue = slowModeQueues.get(dialogId);
+        return queue != null && !queue.pending.isEmpty();
+    }
+
+    public boolean isSlowModeQueuedMessage(MessageObject message) {
+        if (message == null || !message.isSending()) return false;
+        SlowModeQueue queue = slowModeQueues.get(message.getDialogId());
+        if (queue == null) return false;
+        for (SlowModeQueuedSend entry : queue.pending) {
+            for (MessageObject queued : entry.messages) {
+                if (queued.getId() == message.getId()) return true;
+            }
+        }
+        return false;
+    }
+
+    public void clearSlowModeQueuedMessages(long dialogId) {
+        SlowModeQueue queue = slowModeQueues.get(dialogId);
+        if (queue == null) return;
+        ArrayList<MessageObject> messages = new ArrayList<>();
+        for (SlowModeQueuedSend entry : queue.pending) messages.addAll(entry.messages);
+        queue.pending.clear();
+        if (!messages.isEmpty()) cancelSendingMessage(messages);
+        getNotificationCenter().postNotificationName(NotificationCenter.sendingMessagesChanged);
+    }
+
+    private boolean deferSlowModeSend(ArrayList<MessageObject> messages, boolean scheduled, Runnable send) {
+        if (scheduled || messages.isEmpty() || messages.get(0).getId() >= 0
+                || messages.get(0).isQuickReply() || MessageObject.isEphemeral(messages.get(0).messageOwner)) return false;
+        long dialogId = messages.get(0).getDialogId();
+        if (!DialogObject.isChatDialog(dialogId)
+                || !zxc.iconic.xenon.NekoConfig.slowModeMessageQueue && !slowModeQueues.containsKey(dialogId)) return false;
+        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
+            AndroidUtilities.runOnUIThread(() -> {
+                if (!deferSlowModeSend(messages, scheduled, send)) send.run();
+            });
+            return true;
+        }
+        TLRPC.Chat chat = getMessagesController().getChat(-dialogId);
+        TLRPC.ChatFull full = getMessagesController().getChatFull(-dialogId);
+        if (chat == null || !chat.slowmode_enabled || full == null || full.slowmode_seconds <= 0
+                || ChatObject.hasAdminRights(chat) || ChatObject.isIgnoredChatRestrictionsForBoosters(full)) return false;
+        SlowModeQueue queue = slowModeQueues.get(dialogId);
+        if (queue != null) {
+            if (queue.active != null && queue.active.messages.get(0) == messages.get(0)) return false;
+            for (SlowModeQueuedSend entry : queue.pending) {
+                if (entry.messages.get(0).getId() == messages.get(0).getId()) return true;
+            }
+        }
+        // Already queued messages keep their order even after the setting is turned off.
+        if (!zxc.iconic.xenon.NekoConfig.slowModeMessageQueue && queue == null) return false;
+        if (queue == null) {
+            queue = new SlowModeQueue();
+            slowModeQueues.put(dialogId, queue);
+        }
+        queue.pending.add(new SlowModeQueuedSend(messages, send));
+        // Uploading/queued messages must not count as an in-flight network send.
+        for (MessageObject message : messages) {
+            removeFromSendingMessages(message.getId(), false);
+            removeFromUploadingMessages(message.getId(), false);
+        }
+        AndroidUtilities.cancelRunOnUIThread(slowModeQueueTick);
+        AndroidUtilities.runOnUIThread(slowModeQueueTick);
+        getNotificationCenter().postNotificationName(NotificationCenter.sendingMessagesChanged);
+        return true;
+    }
+
+    private boolean retrySlowModeQueuedSend(ArrayList<MessageObject> messages, TLRPC.TL_error error) {
+        if (error == null || error.text == null || !error.text.startsWith("SLOWMODE_WAIT_")) return false;
+        SlowModeQueue queue = slowModeQueues.get(messages.get(0).getDialogId());
+        SlowModeQueuedSend active = queue == null ? null : queue.active;
+        if (active == null || active.messages.get(0) != messages.get(0)) return false;
+        AndroidUtilities.runOnUIThread(() -> {
+            if (queue.active != active) return;
+            queue.nextSendTime = getConnectionsManager().getCurrentTime() + Math.max(1, Utilities.parseInt(error.text));
+            queue.deadlineDate = 0;
+            TLRPC.ChatFull full = getMessagesController().getChatFull(-messages.get(0).getDialogId());
+            if (full != null) full.slowmode_next_send_date = queue.nextSendTime;
+            queue.pending.add(0, queue.active);
+            queue.active = null;
+            for (MessageObject message : messages) removeFromSendingMessages(message.getId(), false);
+        });
+        return true;
+    }
+
+    private void sendNextSlowModeMessage() {
+        int now = getConnectionsManager().getCurrentTime();
+        for (java.util.Map.Entry<Long, SlowModeQueue> queueEntry : slowModeQueues.entrySet()) {
+            long dialogId = queueEntry.getKey();
+            SlowModeQueue queue = queueEntry.getValue();
+            TLRPC.ChatFull full = getMessagesController().getChatFull(-dialogId);
+            TLRPC.Chat chat = getMessagesController().getChat(-dialogId);
+            int interval = full != null && chat != null && chat.slowmode_enabled
+                    && !ChatObject.hasAdminRights(chat) && !ChatObject.isIgnoredChatRestrictionsForBoosters(full)
+                    ? full.slowmode_seconds : 0;
+            if (queue.active != null) {
+                boolean sending = false;
+                boolean sent = false;
+                for (MessageObject message : queue.active.messages) {
+                    sending |= message.messageOwner.send_state == MessageObject.MESSAGE_SEND_STATE_SENDING;
+                    sent |= message.messageOwner.send_state == MessageObject.MESSAGE_SEND_STATE_SENT;
+                }
+                if (sending) continue;
+                if (sent && interval > 0) {
+                    queue.nextSendTime = Math.max(queue.nextSendTime, now + interval);
+                    queue.deadlineDate = 0;
+                    full.slowmode_next_send_date = Math.max(full.slowmode_next_send_date, queue.nextSendTime);
+                }
+                queue.active = null;
+            }
+            int nextSendTime = interval > 0 ? Math.max(queue.nextSendTime, full.slowmode_next_send_date) : 0;
+            if (queue.deadlineDate != nextSendTime) {
+                queue.deadlineDate = nextSendTime;
+                queue.deadlineRealtime = android.os.SystemClock.elapsedRealtime()
+                        + Math.max(0L, (long) nextSendTime - now) * 1000;
+            }
+            boolean waiting = now < nextSendTime && android.os.SystemClock.elapsedRealtime() < queue.deadlineRealtime;
+            if (queue.pending.isEmpty()) {
+                if (!waiting) slowModeQueues.remove(dialogId);
+                continue;
+            }
+            if (waiting || isSendingMessageIdDialog(dialogId)
+                    || getConnectionsManager().getConnectionState() != ConnectionsManager.ConnectionStateConnected) continue;
+            queue.active = queue.pending.remove(0);
+            queue.active.send.run();
+        }
+        if (slowModeQueues.size() > 0) AndroidUtilities.runOnUIThread(slowModeQueueTick, 250);
+    }
     private final LongSparseArray<Integer> uploadingMessagesIdDialogs = new LongSparseArray<>();
     private final HashMap<String, MessageObject> waitingForLocation = new HashMap<>();
     private final HashMap<String, Boolean> waitingForCallback = new HashMap<>();
@@ -998,6 +1148,8 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     }
 
     public void cleanup() {
+        AndroidUtilities.cancelRunOnUIThread(slowModeQueueTick);
+        slowModeQueues.clear();
         FileDownloadService.finishAccountUploads(currentAccount);
         delayedMessages.clear();
         unsentMessages.clear();
@@ -1602,6 +1754,25 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         int topicId = 0;
         for (int c = 0; c < objects.size(); c++) {
             MessageObject object = objects.get(c);
+            SlowModeQueue queue = slowModeQueues.get(object.getDialogId());
+            if (queue != null) {
+                if (queue.active != null) {
+                    for (MessageObject message : queue.active.messages) {
+                        if (message.getId() == object.getId()) {
+                            TLRPC.ChatFull full = getMessagesController().getChatFull(-object.getDialogId());
+                            queue.nextSendTime = getConnectionsManager().getCurrentTime() + (full == null ? 0 : full.slowmode_seconds);
+                            queue.active = null;
+                            break;
+                        }
+                    }
+                }
+                queue.pending.removeIf(entry -> {
+                    for (MessageObject message : entry.messages) {
+                        if (message.getId() == object.getId()) return true;
+                    }
+                    return false;
+                });
+            }
             if (object.scheduled) {
                 scheduled = true;
             }
@@ -2814,6 +2985,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     final boolean scheduledOnline = scheduleDate == 0x7FFFFFFE;
                     final Runnable send = () -> {
                         getConnectionsManager().sendRequest(req, (response, error) -> {
+                            if (retrySlowModeQueuedSend(newMsgArr, error)) return;
                             if (error == null) {
                                 SparseLongArray newMessagesByIds = new SparseLongArray();
                                 TLRPC.Updates updates = (TLRPC.Updates) response;
@@ -2995,9 +3167,13 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                         }
                     };
 
-                    if (StarsController.getInstance(currentAccount).beforeSendingFinalRequest(req, newMsgArr, send2)) {
-                        send2.run();
-                    }
+                    final Runnable queuedForward = () -> {
+                        for (MessageObject message : newMsgArr) putToSendingMessages(message.messageOwner, scheduleDate != 0);
+                        if (StarsController.getInstance(currentAccount).beforeSendingFinalRequest(req, newMsgArr, send2)) {
+                            send2.run();
+                        }
+                    };
+                    if (!deferSlowModeSend(newMsgArr, scheduleDate != 0, queuedForward)) queuedForward.run();
 
                     if (a != messages.size() - 1) {
                         objArr = new ArrayList<>();
@@ -7837,6 +8013,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     }
 
     protected void performSendMessageRequestMulti(final TLObject request, final ArrayList<MessageObject> msgObjs, final ArrayList<String> originalPaths, final ArrayList<Object> parentObjects, DelayedMessage delayedMessage, boolean scheduled) {
+        if (deferSlowModeSend(msgObjs, scheduled, () -> performSendMessageRequestMulti(request, msgObjs, originalPaths, parentObjects, delayedMessage, scheduled))) {
+            return;
+        }
         for (int a = 0, size = msgObjs.size(); a < size; a++) {
             putToSendingMessages(msgObjs.get(a).messageOwner, scheduled);
         }
@@ -7851,6 +8030,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         }
 
         getConnectionsManager().sendRequest(request, (response, error) -> {
+            if (retrySlowModeQueuedSend(msgObjs, error)) return;
             if (error != null && FileRefController.isFileRefError(error.text)) {
                 final int fileRefIndex = FileRefController.getFileRefErrorIndex(error.text);
                 if (parentObjects != null) {
@@ -8230,6 +8410,11 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             }
         }
         final TLRPC.Message newMsgObj = msgObj.messageOwner;
+        if (!(req instanceof TLRPC.TL_messages_editMessage) && !(req instanceof TLRPC.TL_messages_addPollAnswer)
+                && deferSlowModeSend(new ArrayList<>(Collections.singletonList(msgObj)), scheduled,
+                () -> performSendMessageRequest(req, msgObj, originalPath, parentMessage, false, delayedMessage, parentObject, params, scheduled))) {
+            return;
+        }
         putToSendingMessages(newMsgObj, scheduled);
         if (!StarsController.getInstance(currentAccount).beforeSendingFinalRequest(req, msgObj, () -> performSendMessageRequest(req, msgObj, originalPath, parentMessage, check, delayedMessage, parentObject, params, scheduled))) {
             return;
@@ -8242,6 +8427,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         }
 
         newMsgObj.reqId = getConnectionsManager().sendRequest(req, (response, error) -> {
+            if (retrySlowModeQueuedSend(new ArrayList<>(Collections.singletonList(msgObj)), error)) return;
             if (error != null && (req instanceof TLRPC.TL_messages_sendMedia || req instanceof TL_ephemeral.TL_sendMessage || req instanceof TLRPC.TL_messages_editMessage || req instanceof TLRPC.TL_messages_addPollAnswer) && FileRefController.isFileRefError(error.text)) {
                 if (FileRefController.isFileRefErrorCover(error.text)) {
                     if (removeCoverFromRequest(req)) {

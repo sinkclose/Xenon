@@ -59,6 +59,7 @@ public class NekoChatSettingsActivity extends BaseNekoSettingsActivity implement
     private final int liquidChatElementsRow = rowId++;
     private final int iosLikeInputFieldRow = rowId++;
     private final int disableRecordButtonRow = rowId++;
+    private final int slowModeMessageQueueRow = rowId++;
     private final int ignoreBlockedRow = rowId++;
     private final int quickForwardRow = rowId++;
     private final int otherSwipeActionsRow = rowId++;
@@ -178,6 +179,7 @@ public class NekoChatSettingsActivity extends BaseNekoSettingsActivity implement
         items.add(UItem.asHeader(LocaleController.getString(R.string.Chat)));
         items.add(UItem.asCheck(iosLikeInputFieldRow, LocaleController.getString(R.string.IosLikeInputField)).slug("iosLikeInputField").setChecked(NekoConfig.iosLikeInputField));
         items.add(UItem.asCheck(disableRecordButtonRow, LocaleController.getString(R.string.DisableRecordButton)).slug("hideRecordButton").setChecked(NekoConfig.hideRecordButton));
+        items.add(UItem.asCheck(slowModeMessageQueueRow, LocaleController.getString(R.string.SlowModeMessageQueue), LocaleController.getString(R.string.SlowModeMessageQueueDescription)).slug("slowModeMessageQueue").setChecked(NekoConfig.slowModeMessageQueue));
         items.add(UItem.asCheck(liquidChatElementsRow, LocaleController.getString(R.string.LiquidChatElements)).slug("liquidChatElements").setChecked(NekoConfig.liquidChatElements));
         items.add(UItem.asCheck(ignoreBlockedRow, LocaleController.getString(R.string.IgnoreBlocked), LocaleController.getString(R.string.IgnoreBlockedAbout)).slug("ignoreBlocked").setChecked(NekoConfig.ignoreBlocked));
         items.add(UItem.asCheck(quickForwardRow, LocaleController.getString(R.string.QuickForward)).slug("quickForward").setChecked(NekoConfig.quickForward));
@@ -293,6 +295,11 @@ public class NekoChatSettingsActivity extends BaseNekoSettingsActivity implement
             NekoConfig.toggleHideRecordButton();
             if (view instanceof TextCheckCell) {
                 ((TextCheckCell) view).setChecked(NekoConfig.hideRecordButton);
+            }
+        } else if (id == slowModeMessageQueueRow) {
+            NekoConfig.toggleSlowModeMessageQueue();
+            if (view instanceof TextCheckCell) {
+                ((TextCheckCell) view).setChecked(NekoConfig.slowModeMessageQueue);
             }
         } else if (id == liquidChatElementsRow) {
             NekoConfig.toggleLiquidChatElements();

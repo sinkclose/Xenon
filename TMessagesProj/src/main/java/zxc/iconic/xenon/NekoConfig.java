@@ -140,6 +140,7 @@ public class NekoConfig {
     public static int nameOrder = 1;
     public static boolean disableAppBarShadow = false;
     public static boolean hideRecordButton = false;
+    public static boolean slowModeMessageQueue = false;
     public static boolean mediaPreview = true;
     public static boolean autoPauseVideo = true;
     public static boolean disableProximityEvents = false;
@@ -456,6 +457,7 @@ public class NekoConfig {
             disableNumberRounding = preferences.getBoolean("disableNumberRounding", false);
             disableAppBarShadow = preferences.getBoolean("disableAppBarShadow", false);
             hideRecordButton = preferences.getBoolean("hideRecordButton", false);
+            slowModeMessageQueue = preferences.getBoolean("slowModeMessageQueue", false);
             mediaPreview = preferences.getBoolean("mediaPreview", true);
             idType = preferences.getInt("idType", ID_TYPE_API);
             autoPauseVideo = preferences.getBoolean("autoPauseVideo", true);
@@ -1807,6 +1809,12 @@ public class NekoConfig {
         SharedPreferences.Editor editor = preferences.edit();
         editor.putBoolean("hideRecordButton", hideRecordButton);
         editor.apply();
+    }
+
+    public static void toggleSlowModeMessageQueue() {
+        slowModeMessageQueue = !slowModeMessageQueue;
+        ApplicationLoader.applicationContext.getSharedPreferences("nekoconfig", Activity.MODE_PRIVATE)
+                .edit().putBoolean("slowModeMessageQueue", slowModeMessageQueue).apply();
     }
 
     public static void toggleForceBlurLiquidGlass() {

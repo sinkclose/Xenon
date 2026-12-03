@@ -34025,12 +34025,13 @@ if (feedIntegration != null) {
             return;
         }
         final View content = popupWindow.getContentView();
+        if (content == null) return;
         final View root = content.getRootView();
         final boolean[] waitingInsets = new boolean[1];
         final Runnable fit = () -> {
             final WindowInsets insets = root.getRootWindowInsets();
             final int imeBottom = insets == null ? 0 : insets.getInsets(WindowInsets.Type.ime()).bottom;
-            if (imeBottom <= 0 || waitingInsets[0] || popupWindow != scrimPopupWindow || !popupWindow.isShowing() || !content.isLaidOut()) {
+            if (imeBottom <= 0 || waitingInsets[0] || popupWindow != scrimPopupWindow || !popupWindow.canUpdatePosition() || !content.isLaidOut()) {
                 return;
             }
             final int[] location = new int[2];
@@ -34039,7 +34040,8 @@ if (feedIntegration != null) {
             final int popupY = Math.max(AndroidUtilities.statusBarHeight, scrimPopupY - (overlap > 0 ? overlap + dp(8) : 0));
             if (popupY != scrimPopupY) {
                 waitingInsets[0] = true;
-                popupWindow.update(scrimPopupX, scrimPopupY = popupY, -1, -1);
+                popupWindow.update(scrimPopupX, popupY, -1, -1);
+                scrimPopupY = popupY;
             }
         };
         root.setOnApplyWindowInsetsListener((view, insets) -> {

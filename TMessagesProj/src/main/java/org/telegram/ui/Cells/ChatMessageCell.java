@@ -15812,7 +15812,27 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 currentTimeString = currentTimeString.insert(0, TextUtils.concat(formatString(R.string.MessageScheduledRepeatSeconds, period), ", "));
             }
         }
-        timeTextWidth = timeWidth = (int) Math.ceil(Theme.chat_timePaint.measureText(currentTimeString, 0, currentTimeString == null ? 0 : currentTimeString.length()));
+        TLRPC.Chat queueChat = messageObject.getDialogId() < 0
+                ? MessagesController.getInstance(currentAccount).getChat(-messageObject.getDialogId()) : null;
+        if (messageObject.isSending() && queueChat != null && queueChat.slowmode_enabled
+                && (NekoConfig.slowModeMessageQueue || SendMessagesHelper.getInstance(currentAccount).isSlowModeQueuedMessage(messageObject))) {
+            // Reserve room next to the sending clock before the network queue is registered.
+            // The span follows the timestamp's paint color on plain and media messages.
+            int start = currentTimeString.length();
+            currentTimeString.append("  \uFFFC");
+            ColoredImageSpan queueIcon = new ColoredImageSpan(R.drawable.msg_list, ColoredImageSpan.ALIGN_CENTER) {
+                @Override
+                public void draw(Canvas canvas, CharSequence text, int start, int end, float x,
+                                 int top, int y, int bottom, Paint paint) {
+                    if (SendMessagesHelper.getInstance(currentAccount).isSlowModeQueuedMessage(messageObject)) {
+                        super.draw(canvas, text, start, end, x, top, y, bottom, paint);
+                    }
+                }
+            };
+            queueIcon.setSize(dp(12));
+            currentTimeString.setSpan(queueIcon, start + 2, start + 3, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        timeTextWidth = timeWidth = (int) Math.ceil(Layout.getDesiredWidth(currentTimeString, Theme.chat_timePaint));
         var customDrawableWidth = 0;
         if (currentMessageObject.shouldBlockMessage()) {
             customDrawableWidth = Theme.chat_blockDrawable.getIntrinsicWidth();

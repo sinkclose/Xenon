@@ -1416,6 +1416,16 @@ public class ActionBarPopupWindow extends PopupWindow {
         return p[1];
     }
 
+    public boolean canUpdatePosition() {
+        if (isClosingAnimated) return false;
+        if (iosSurface != null) return iosSurface.isAttachedToWindow();
+        View content = getContentView();
+        // Android may still report isShowing() while the decor window is being removed.
+        return isShowing() && content != null && content.isAttachedToWindow()
+                && content.getRootView() != content
+                && content.getRootView().getLayoutParams() instanceof android.view.WindowManager.LayoutParams;
+    }
+
     @Override public void update(int x, int y, int width, int height) {
         if (iosSurface != null) {
             View source = animationSource == null ? null : animationSource.get();
@@ -1424,7 +1434,15 @@ public class ActionBarPopupWindow extends PopupWindow {
             iosSurface.updateTarget(point[0] + x, point[1] + y, width, height);
             return;
         }
-        super.update(x, y, width, height);
+        if (canUpdatePosition()) {
+            try {
+                super.update(x, y, width, height);
+            } catch (NullPointerException e) {
+                // Some Android versions clear PopupWindow.mDecorView before the
+                // content is detached. A posted IME/layout update can hit that gap.
+                FileLog.e(e);
+            }
+        }
     }
 
     @Override

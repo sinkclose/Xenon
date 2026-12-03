@@ -605,6 +605,8 @@ public class ChatActivityEnterView extends FrameLayout implements
     public EditTextCaption messageEditText;
     private SlowModeBtn slowModeButton;
     private int slowModeTimer;
+    private int slowModeDeadlineDate;
+    private long slowModeDeadlineRealtime;
     private Runnable updateSlowModeRunnable;
     private SendButtonBlockedByTypingView sendButtonBlockedByTypingView;
     private SendButton sendButton;
@@ -4279,7 +4281,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
             @Override
             public boolean isInactive() {
-                return !isInScheduleMode() && slowModeTimer == Integer.MAX_VALUE;
+                return !isSlowModeIgnored() && slowModeTimer == Integer.MAX_VALUE;
             }
 
             @Override
@@ -5607,13 +5609,14 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     private ActionBarMenuSubItem actionScheduleButton;
+    private ActionBarMenuSubItem clearMessagesQueueButton;
     private boolean onSendLongClick(View view) {
         if (isInScheduleMode() || parentFragment != null && parentFragment.getChatMode() == ChatActivity.MODE_QUICK_REPLIES || animatorEphemeralMessageVisibility.getValue()) {
             return false;
         }
 
         boolean hasText = messageEditText != null && messageEditText.getText().length() > 0;
-
+        boolean hasQueue = SendMessagesHelper.getInstance(currentAccount).hasSlowModeQueuedMessages(dialog_id);
         if ((isStories || (messageEditText == null || TextUtils.isEmpty(messageEditText.getText())) && parentFragment != null && parentFragment.messagePreviewParams != null && parentFragment.messagePreviewParams.forwardMessages != null && parentFragment.messagePreviewParams.forwardMessages.messages != null && !parentFragment.messagePreviewParams.forwardMessages.messages.isEmpty())
                 || hasText) {
 
@@ -5647,7 +5650,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 sendPopupLayout.setShownFromBottom(false);
 
                 boolean scheduleButtonValue = parentFragment != null && parentFragment.canScheduleMessage();
-                boolean sendWithoutSoundButtonValue = !(self || slowModeTimer > 0 && !isInScheduleMode());
+                boolean sendWithoutSoundButtonValue = !(self || slowModeTimer > 0 && !isSlowModeIgnored());
                 if (scheduleButtonValue) {
                     actionScheduleButton = new ActionBarMenuSubItem(getContext(), true, !sendWithoutSoundButtonValue, resourcesProvider);
                     if (self) {
@@ -5694,6 +5697,14 @@ public class ChatActivityEnterView extends FrameLayout implements
                     });
                     sendPopupLayout.addView(sendWithoutSoundButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, DEFAULT_HEIGHT));
                 }
+                clearMessagesQueueButton = new ActionBarMenuSubItem(getContext(), false, true, resourcesProvider);
+                clearMessagesQueueButton.setTextAndIcon(getString(R.string.ClearMessagesQueue), R.drawable.msg_delete);
+                clearMessagesQueueButton.setOnClickListener(v -> {
+                    sendPopupWindow.dismiss();
+                    SendMessagesHelper.getInstance(currentAccount).clearSlowModeQueuedMessages(dialog_id);
+                    checkSendButton(true);
+                });
+                sendPopupLayout.addView(clearMessagesQueueButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, DEFAULT_HEIGHT));
                 sendPopupWindow = new ActionBarPopupWindow(sendPopupLayout, LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT) {
                     @Override
                     public void dismiss() {
@@ -5716,6 +5727,9 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
             if (actionScheduleButton != null) {
                 actionScheduleButton.setVisibility(voiceOnce ? View.GONE : View.VISIBLE);
+            }
+            if (clearMessagesQueueButton != null) {
+                clearMessagesQueueButton.setVisibility(hasQueue ? View.VISIBLE : View.GONE);
             }
 
             if (sendWhenOnlineButton != null) {
@@ -5897,10 +5911,17 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
 
         ItemOptions options = ItemOptions.makeOptions(this, resourcesProvider, sendButton);
+        if (hasQueue) {
+            options.add(R.drawable.msg_delete, getString(R.string.ClearMessagesQueue), () -> {
+                SendMessagesHelper.getInstance(currentAccount).clearSlowModeQueuedMessages(dialog_id);
+                if (messageSendPreview != null) messageSendPreview.dismiss(false);
+                checkSendButton(true);
+            });
+        }
 
         final boolean self = parentFragment != null && UserObject.isUserSelf(parentFragment.getCurrentUser());
         boolean scheduleButtonValue = parentFragment != null && parentFragment.canScheduleMessage();
-        boolean sendWithoutSoundButtonValue = !(self || slowModeTimer > 0 && !isInScheduleMode());
+        boolean sendWithoutSoundButtonValue = !(self || slowModeTimer > 0 && !isSlowModeIgnored());
         if (scheduleButtonValue) {
             options.add(R.drawable.msg_calendar2, getString(self ? R.string.SetReminder : R.string.ScheduleMessage), () -> {
                 AlertsCreator.createScheduleDatePickerDialog(parentActivity, parentFragment.getDialogId(), new AlertsCreator.ScheduleDatePickerDelegate() {
@@ -7088,14 +7109,27 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     public void setSlowModeTimer(int time) {
         slowModeTimer = time;
+        updateSlowModeDeadline();
         updateSlowModeText();
     }
 
     public CharSequence getSlowModeTimer() {
-        return slowModeTimer > 0 ? slowModeButton.getText() : null;
+        return slowModeTimer > 0 && !isSlowModeIgnored() ? slowModeButton.getText() : null;
+    }
+
+    private void updateSlowModeDeadline() {
+        if (slowModeTimer > 0 && slowModeTimer < Integer.MAX_VALUE - 1 && slowModeDeadlineDate != slowModeTimer) {
+            slowModeDeadlineDate = slowModeTimer;
+            slowModeDeadlineRealtime = android.os.SystemClock.elapsedRealtime()
+                    + Math.max(0L, (long) slowModeTimer - ConnectionsManager.getInstance(currentAccount).getCurrentTime()) * 1000;
+        } else if (slowModeTimer <= 0) {
+            slowModeDeadlineDate = 0;
+            slowModeDeadlineRealtime = 0;
+        }
     }
 
     private void updateSlowModeText() {
+        if (destroyed) return;
         int serverTime = ConnectionsManager.getInstance(currentAccount).getCurrentTime();
         AndroidUtilities.cancelRunOnUIThread(updateSlowModeRunnable);
         updateSlowModeRunnable = null;
@@ -7113,21 +7147,29 @@ public class ChatActivityEnterView extends FrameLayout implements
                 currentTime = 0;
             }
         } else if (slowModeTimer >= Integer.MAX_VALUE - 1) {
-            currentTime = 0;
+            // An upload/send finished: restore the real deadline instead of dropping the ticker.
+            slowModeTimer = info == null ? 0 : info.slowmode_next_send_date;
+            updateSlowModeDeadline();
+            currentTime = Math.max(0, slowModeTimer - serverTime);
             if (info != null) {
                 accountInstance.getMessagesController().loadFullChat(info.id, 0, true);
             }
         } else {
-            currentTime = slowModeTimer - serverTime;
+            updateSlowModeDeadline();
+            // ConnectionsManager's clock may stop advancing during reconnect/background transitions.
+            // Keep counting down against elapsedRealtime, which also includes device sleep.
+            currentTime = (int) Math.min((long) slowModeTimer - serverTime,
+                    Math.max(0L, slowModeDeadlineRealtime - android.os.SystemClock.elapsedRealtime() + 999) / 1000);
         }
         if (slowModeTimer != 0 && currentTime > 0) {
             slowModeButton.setText(AndroidUtilities.formatDurationNoHours(Math.max(1, currentTime), false));
             if (delegate != null) {
                 delegate.onUpdateSlowModeButton(slowModeButton, false, slowModeButton.getText());
             }
-            AndroidUtilities.runOnUIThread(updateSlowModeRunnable = this::updateSlowModeText, 100);
+            AndroidUtilities.runOnUIThread(updateSlowModeRunnable = this::updateSlowModeText, 250);
         } else {
             slowModeTimer = 0;
+            updateSlowModeDeadline();
         }
         if (!isInScheduleMode()) {
             checkSendButton(true);
@@ -7509,6 +7551,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     public void onResume() {
         isPaused = false;
+        updateSlowModeText();
         configureIosInputLayout();
         requestLayout();
         if (hideKeyboardRunnable != null) {
@@ -8171,7 +8214,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         final boolean allowConfirmFinal = allowConfirm && !animatorEphemeralMessageVisibility.getValue();
 
         final Runnable send = () -> {
-            if (slowModeTimer == Integer.MAX_VALUE && !isInScheduleMode()) {
+            if (slowModeTimer == Integer.MAX_VALUE && !isSlowModeIgnored()) {
                 if (delegate != null) {
                     delegate.scrollToSendingMessage();
                 }
@@ -8273,7 +8316,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             CharSequence message = messageEditText == null ? "" : messageEditText.getTextToUse();
             if (parentFragment != null) {
                 TLRPC.Chat chat = parentFragment.getSendingChat();
-                if (chat != null && chat.slowmode_enabled && !ChatObject.hasAdminRights(chat)) {
+                if (chat != null && chat.slowmode_enabled && !ChatObject.hasAdminRights(chat) && !canQueueSlowModeMessages()) {
                     if (message.length() > accountInstance.getMessagesController().getMaxMessageLength()) {
                         AlertsCreator.showSimpleAlert(parentFragment, getString("Slowmode", R.string.Slowmode), getString("SlowmodeSendErrorTooLong", R.string.SlowmodeSendErrorTooLong), resourcesProvider);
                         return;
@@ -8805,7 +8848,15 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     private boolean isSlowModeIgnored() {
-        return isInScheduleMode() || animatorEphemeralMessageVisibility.getValue();
+        return isInScheduleMode() || animatorEphemeralMessageVisibility.getValue() || canQueueSlowModeMessages();
+    }
+
+    private boolean canQueueSlowModeMessages() {
+        return (NekoConfig.slowModeMessageQueue || SendMessagesHelper.getInstance(currentAccount).hasSlowModeQueuedMessages(dialog_id))
+                && info != null && info.slowmode_seconds > 0
+                && dialog_id < 0 && !isInScheduleMode()
+                && parentFragment != null && parentFragment.getChatMode() != ChatActivity.MODE_QUICK_REPLIES
+                && !animatorEphemeralMessageVisibility.getValue();
     }
 
     public void checkSendButton(boolean animated) {
@@ -10754,7 +10805,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 openKeyboard();
             }
         } else {
-            if (slowModeTimer > 0 && !isInScheduleMode()) {
+            if (slowModeTimer > 0 && !isSlowModeIgnored()) {
                 if (delegate != null) {
                     delegate.onUpdateSlowModeButton(slowModeButton, true, slowModeButton.getText());
                 }
@@ -11052,7 +11103,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             cancelBotButton.setScaleY(0.1f);
             cancelBotButton.setAlpha(0.0f);
             cancelBotButton.setVisibility(GONE);
-            if (slowModeTimer > 0 && !isInScheduleMode()) {
+            if (slowModeTimer > 0 && !isSlowModeIgnored()) {
                 if (slowModeTimer == Integer.MAX_VALUE) {
                     getSendButtonInternal().setScaleX(1.0f);
                     getSendButtonInternal().setScaleY(1.0f);
@@ -12987,7 +13038,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     trendingStickersAlert.dismiss();
                     trendingStickersAlert = null;
                 }
-                if (slowModeTimer > 0 && !isInScheduleMode()) {
+                if (slowModeTimer > 0 && !isSlowModeIgnored()) {
                     if (delegate != null) {
                         delegate.onUpdateSlowModeButton(view != null ? view : slowModeButton, true, slowModeButton.getText());
                     }
@@ -13281,7 +13332,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 if (isInScheduleMode() && scheduleDate == 0) {
                     AlertsCreator.createScheduleDatePickerDialog(parentActivity, parentFragment.getDialogId(), (n, s, r) -> onGifSelected(view, gif, query, parent, n, s, r, entry, invertMedia), resourcesProvider);
                 } else {
-                    if (slowModeTimer > 0 && !isInScheduleMode()) {
+                    if (slowModeTimer > 0 && !isSlowModeIgnored()) {
                         if (delegate != null) {
                             delegate.onUpdateSlowModeButton(view != null ? view : slowModeButton, true, slowModeButton.getText());
                         }
@@ -13632,7 +13683,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         } else {
             AlertsCreator.ensurePaidMessageConfirmation(currentAccount, dialog_id, 1, stars -> {
                 final Runnable runnable = () -> {
-                    if (slowModeTimer > 0 && !isInScheduleMode()) {
+                    if (slowModeTimer > 0 && !isSlowModeIgnored()) {
                         if (delegate != null) {
                             delegate.onUpdateSlowModeButton(slowModeButton, true, slowModeButton.getText());
                         }
