@@ -152,7 +152,7 @@ class GlasmioPopupRenderer {
         RuntimeShader optics = ios27 ? optics27 : optics26;
         boolean optical = glassEnabled && optics != null;
         float blur = glassEnabled ? AndroidUtilities.dpf2(NekoConfig.getGlassBlurRadiusDp())
-                : blurEnabled ? AndroidUtilities.dpf2(NekoConfig.blurStrength * 4f / 3f) : 0f;
+                : blurEnabled ? AndroidUtilities.dpf2(NekoConfig.getElementBlurRadiusDp()) : 0f;
         float blurOpacity = ios27 ? NekoConfig.getIos27GlassBlurOpacity() : 1f;
         boolean blurPlane = optical && ios27 && blur > .01f;
         if (blur > .01f) prepareFilteredSample(w, h, blur, blurPlane ? 1f : blurOpacity);

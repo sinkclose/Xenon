@@ -481,25 +481,30 @@ public class ChatActivity extends BaseFragment implements
     private @NonNull BlurredBackgroundDrawableViewFactory navbarContentDrawableFactory;
 
     private final @NonNull GlassSourceWrapped navbarContentSourceWallpaperSharp;
-    private final GlassSource glassWallpaperSource = new GlassSource() {
-        @Override
-        public void draw(Canvas canvas, float left, float top, float right, float bottom) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && canvas.isHardwareAccelerated()
-                    && contentView != null && contentView.drawBlurredWallpaperForGlass(canvas, left, top, right, bottom)) {
-                return;
-            }
-            drawUnblurred(canvas, left, top, right, bottom);
-        }
+    private final GlassSource glassWallpaperSource = createGlassWallpaperSource(true);
+    private final GlassSource elementWallpaperSource = createGlassWallpaperSource(false);
 
-        @Override
-        public void drawUnblurred(Canvas canvas, float left, float top, float right, float bottom) {
-            if (contentView != null && contentView.backgroundView != null) {
-                contentView.drawWallpaperForGlass(canvas, left, top, right, bottom);
-            } else {
-                navbarContentSourceWallpaperSharp.draw(canvas, left, top, right, bottom);
+    private GlassSource createGlassWallpaperSource(boolean glass) {
+        return new GlassSource() {
+            @Override
+            public void draw(Canvas canvas, float left, float top, float right, float bottom) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && canvas.isHardwareAccelerated()
+                        && contentView != null && contentView.drawBlurredWallpaperForGlass(canvas, left, top, right, bottom, glass)) {
+                    return;
+                }
+                drawUnblurred(canvas, left, top, right, bottom);
             }
-        }
-    };
+
+            @Override
+            public void drawUnblurred(Canvas canvas, float left, float top, float right, float bottom) {
+                if (contentView != null && contentView.backgroundView != null) {
+                    contentView.drawWallpaperForGlass(canvas, left, top, right, bottom);
+                } else {
+                    navbarContentSourceWallpaperSharp.draw(canvas, left, top, right, bottom);
+                }
+            }
+        };
+    }
     private final @Nullable GlassSourceRenderNode fadeWallpaperSource;
     private final @NonNull BlurredBackgroundDrawableViewFactory dimWallpaperDrawableFactory;
 
@@ -2942,7 +2947,7 @@ public class ChatActivity extends BaseFragment implements
             glassBackgroundSourceFrostedRenderNode.setScrollableNoiseSuppressor(scrollableViewNoiseSuppressor, DownscaleScrollableNoiseSuppressor.DRAW_FROSTED_GLASS);
             // Replay the actual background view so glass shares its wallpaper,
             // crossfade, dimming and motion instead of a bitmap snapshot.
-            glassBackgroundSourceFrostedRenderNode.setUnderSource(glassWallpaperSource);
+            glassBackgroundSourceFrostedRenderNode.setUnderSource(elementWallpaperSource);
 
             glassBackgroundDrawableFactoryFrosted = new BlurredBackgroundDrawableViewFactory(
                 glassBackgroundSourceFrostedRenderNode, glassBackgroundSourceFrostedRenderNode, navbarContentSourceWallpaper);
@@ -2956,6 +2961,9 @@ public class ChatActivity extends BaseFragment implements
                 glassBackgroundDrawableFactory = new BlurredBackgroundDrawableViewFactory(
                     glassBackgroundSourceRenderNode, glassBackgroundSourceFrostedRenderNode, navbarContentSourceWallpaper);
                 glassBackgroundDrawableFactory.setLiquidGlassEffectAllowed(!NonIslandHelper.chatElements() && !NekoConfig.materialChatElements);
+                glassBackgroundDrawableFactoryFrosted = new BlurredBackgroundDrawableViewFactory(
+                    glassBackgroundSourceRenderNode, glassBackgroundSourceFrostedRenderNode, navbarContentSourceWallpaper);
+                glassBackgroundDrawableFactoryFrosted.setLiquidGlassEffectAllowed(true);
             } else {
                 glassBackgroundSourceRenderNode = null;
                 glassBackgroundDrawableFactory = glassBackgroundDrawableFactoryFrosted;
@@ -19567,7 +19575,11 @@ if (feedIntegration != null) {
                 return;
             }
             if (pinnedGlassNode == null) pinnedGlassNode = new GlassSourceRenderNode(navbarContentSourceWallpaper);
-            pinnedGlassNode.setGlassBlur(dp(8));
+            if (LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) && !NonIslandHelper.chatHeader()) {
+                pinnedGlassNode.setGlassBlur(dp(8));
+            } else {
+                pinnedGlassNode.setElementBlur();
+            }
             pinnedGlassRect.set(0, start, width, end);
             if (pinnedGlassDirty || !pinnedGlassCaptureBounds.equals(pinnedGlassRect)
                     || pinnedGlassNode.needUpdateDisplayList(width, end - start)) {
@@ -19594,31 +19606,39 @@ if (feedIntegration != null) {
                 canvas.restoreToCount(save);
             }
         }
-        private android.graphics.RenderNode glassWallpaperNode;
-        private float glassWallpaperRadius = -1;
-        private int glassWallpaperWidth, glassWallpaperHeight;
+        private final android.graphics.RenderNode[] glassWallpaperNodes = new android.graphics.RenderNode[2];
+        private final float[] glassWallpaperRadii = {-1f, -1f};
+        private final int[] glassWallpaperWidths = new int[2], glassWallpaperHeights = new int[2];
         private boolean glassWallpaperDirty = true;
 
         @androidx.annotation.RequiresApi(Build.VERSION_CODES.S)
-        private boolean drawBlurredWallpaperForGlass(Canvas canvas, float left, float top, float right, float bottom) {
-            final float fullRadius = AndroidUtilities.dpf2(NekoConfig.isAdvancedGlassEnabled()
-                    && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS)
-                    ? NekoConfig.getGlassBlurRadiusDp() : NekoConfig.blurStrength * 4f / 3f);
+        private boolean drawBlurredWallpaperForGlass(Canvas canvas, float left, float top, float right, float bottom, boolean glass) {
+            final float fullRadius = AndroidUtilities.dpf2(glass && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS)
+                    ? NekoConfig.getGlassBlurRadiusDp() : NekoConfig.getElementBlurRadiusDp());
             final View root = parentChatActivity != null ? parentChatActivity.contentView : this;
             if (!SharedConfig.chatBlurEnabled() || fullRadius <= 0 || root == null
                     || root.getWidth() <= 0 || root.getHeight() <= 0 || backgroundView == null) return false;
             final int width = root.getWidth();
             final int height = root.getHeight();
+            final int index = glass ? 0 : 1;
+            // Separate nodes are required: changing one shared RenderEffect
+            // would make both previously recorded consumers use the last radius.
+            if (glassWallpaperDirty) {
+                for (android.graphics.RenderNode node : glassWallpaperNodes) if (node != null) node.discardDisplayList();
+                glassWallpaperDirty = false;
+            }
+            android.graphics.RenderNode glassWallpaperNode = glassWallpaperNodes[index];
             if (glassWallpaperNode == null) {
                 glassWallpaperNode = new android.graphics.RenderNode("Chat glass wallpaper");
+                glassWallpaperNodes[index] = glassWallpaperNode;
             }
             final float radius = DownscaleScrollableNoiseSuppressor.downscaleRadius(fullRadius, 2);
-            if (glassWallpaperRadius != radius) {
-                glassWallpaperRadius = radius;
+            if (glassWallpaperRadii[index] != radius) {
+                glassWallpaperRadii[index] = radius;
                 glassWallpaperNode.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP));
             }
-            if (glassWallpaperDirty || !glassWallpaperNode.hasDisplayList()
-                    || glassWallpaperWidth != width || glassWallpaperHeight != height) {
+            if (!glassWallpaperNode.hasDisplayList()
+                    || glassWallpaperWidths[index] != width || glassWallpaperHeights[index] != height) {
                 final int w = (width + 1) / 2;
                 final int h = (height + 1) / 2;
                 glassWallpaperNode.setPosition(0, 0, w, h);
@@ -19629,9 +19649,8 @@ if (feedIntegration != null) {
                 } finally {
                     glassWallpaperNode.endRecording();
                 }
-                glassWallpaperWidth = width;
-                glassWallpaperHeight = height;
-                glassWallpaperDirty = false;
+                glassWallpaperWidths[index] = width;
+                glassWallpaperHeights[index] = height;
             }
             final int save = canvas.save();
             canvas.clipRect(left, top, right, bottom);

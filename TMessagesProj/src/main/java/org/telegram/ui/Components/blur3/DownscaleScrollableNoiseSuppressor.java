@@ -451,6 +451,7 @@ public class DownscaleScrollableNoiseSuppressor {
             // Source pixels depend on capture scale, not on downstream materials.
             builder.add(k);
             builder.add(zxc.iconic.xenon.NekoConfig.blurStrength);
+            builder.add(zxc.iconic.xenon.NekoConfig.glassBlurStrength);
             builder.add(zxc.iconic.xenon.NekoConfig.isAdvancedGlassEnabled());
             builder.add(zxc.iconic.xenon.NekoConfig.ios27LiquidGlass);
             builder.add(zxc.iconic.xenon.NekoConfig.ios27GlassBlur);
@@ -492,12 +493,14 @@ public class DownscaleScrollableNoiseSuppressor {
         long contentVersion;
 
         private int materialBlurStrength = Integer.MIN_VALUE;
+        private int materialGlassBlurStrength = Integer.MIN_VALUE;
         private boolean materialAdvanced;
         private boolean materialIos27;
         private int materialIos27Blur = -1;
 
         private boolean materialChanged() {
             return materialBlurStrength != zxc.iconic.xenon.NekoConfig.blurStrength
+                    || materialGlassBlurStrength != zxc.iconic.xenon.NekoConfig.glassBlurStrength
                     || materialAdvanced != zxc.iconic.xenon.NekoConfig.isAdvancedGlassEnabled()
                     || materialIos27 != zxc.iconic.xenon.NekoConfig.ios27LiquidGlass
                     || materialIos27Blur != zxc.iconic.xenon.NekoConfig.ios27GlassBlur;
@@ -524,16 +527,16 @@ public class DownscaleScrollableNoiseSuppressor {
                 }
                 renderNodesForBlur = new DownscaledRenderNode("blur", 0);
                 renderNodesForBlur.setScale(8, 8);
-                renderNodesForBlur.setPrimaryEffectBlur(dpf2(zxc.iconic.xenon.NekoConfig.blurStrength * 4f / 3f));
+                renderNodesForBlur.setPrimaryEffectBlur(dpf2(zxc.iconic.xenon.NekoConfig.getElementBlurRadiusDp()));
             } else if (simpleMode) {
                 renderNodesForBlur = new DownscaledRenderNode("blur", 0);
                 renderNodesForBlur.setScale(allowNoiseSuppress ? 16 : 8, allowNoiseSuppress ? 16 : 8);
-                renderNodesForBlur.setPrimaryEffectBlur(dpf2(zxc.iconic.xenon.NekoConfig.blurStrength * 4f / 3f), RenderNodeEffects.getSaturationX3RenderEffect());
+                renderNodesForBlur.setPrimaryEffectBlur(dpf2(zxc.iconic.xenon.NekoConfig.getElementBlurRadiusDp()), RenderNodeEffects.getSaturationX3RenderEffect());
                 renderNodesForGlass = null;
             } else {
                 renderNodesForBlur = new DownscaledRenderNode("blur", 1);
                 renderNodesForBlur.setScale(8, 8);
-                renderNodesForBlur.setPrimaryEffectBlur(dpf2(zxc.iconic.xenon.NekoConfig.blurStrength * 4f / 3f));
+                renderNodesForBlur.setPrimaryEffectBlur(dpf2(zxc.iconic.xenon.NekoConfig.getElementBlurRadiusDp()));
                 renderNodesForBlur.setSecondaryEffect(0, RenderNodeEffects.getSaturationX3RenderEffect());
                 renderNodesForGlass = null;
             }
@@ -551,7 +554,7 @@ public class DownscaleScrollableNoiseSuppressor {
             // At zero, downsampling itself must also disappear. Otherwise the
             // filtered resize still looks like a weak, permanent blur layer.
             float glassRadius = dpf2(zxc.iconic.xenon.NekoConfig.getGlassBlurRadiusDp());
-            float blurRadius = dpf2(Math.max(0, Math.min(100, zxc.iconic.xenon.NekoConfig.blurStrength)) * 4f / 3f);
+            float blurRadius = dpf2(zxc.iconic.xenon.NekoConfig.getElementBlurRadiusDp());
             if (renderNodesForGlass != null) {
                 int scale = blurScale(glassRadius, 2);
                 renderNodesForGlass.setScale(scale, scale);
@@ -574,6 +577,7 @@ public class DownscaleScrollableNoiseSuppressor {
             // glass result, so the two blur radii never accumulate.
             renderNodesForBlur.invalidateRenderNodes(renderNode);
             materialBlurStrength = zxc.iconic.xenon.NekoConfig.blurStrength;
+            materialGlassBlurStrength = zxc.iconic.xenon.NekoConfig.glassBlurStrength;
             materialAdvanced = zxc.iconic.xenon.NekoConfig.isAdvancedGlassEnabled();
             materialIos27 = zxc.iconic.xenon.NekoConfig.ios27LiquidGlass;
             materialIos27Blur = zxc.iconic.xenon.NekoConfig.ios27GlassBlur;

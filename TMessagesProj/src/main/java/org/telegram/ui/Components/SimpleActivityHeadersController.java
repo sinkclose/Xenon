@@ -481,7 +481,7 @@ public final class SimpleActivityHeadersController {
             if (org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS)) {
                 buttonSource.setGlassBlur(AndroidUtilities.dp(8));
             } else {
-                buttonSource.setPlainBlur(AndroidUtilities.dpf2(NekoConfig.blurStrength * 4f / 3f));
+                buttonSource.setElementBlur();
             }
             updateButtonBackdrop(color);
             bar.setFadeButtonGlass(buttonGlass);

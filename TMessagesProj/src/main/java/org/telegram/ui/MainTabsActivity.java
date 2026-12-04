@@ -1621,7 +1621,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     private boolean useFixedMaterialTabsBlur() {
         return zxc.iconic.xenon.helpers.MainTabsUiHelper.isMaterial3NavigationBar()
-                && org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS) && SharedConfig.chatBlurEnabled();
+                && SharedConfig.chatBlurEnabled();
     }
 
 
@@ -1666,11 +1666,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             return;
         }
         // Material navigation captures the sharp scene and owns its blur pass:
-        // glass keeps 24dp, blur-only follows the client strength, including zero.
+        // Material keeps its own 24dp radius, independent of both element sliders.
         // Other bottom bars continue to use their delegates' filtered sources.
-        final float radius = useMaterialTabsBlur()
-                ? useFixedMaterialTabsBlur() ? dp(24) : AndroidUtilities.dpf2(NekoConfig.blurStrength * 4f / 3f)
-                : 0f;
+        final float radius = useFixedMaterialTabsBlur() ? dp(24) : 0f;
         iBlur3SourceTabGlass.setPlainBlur(radius);
         iBlur3SourceTabFrosted.setPlainBlur(radius);
     }

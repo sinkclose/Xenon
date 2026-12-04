@@ -152,7 +152,7 @@ public class RichMediaCell extends RichBlockCell
 
         if (glass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             blurSource = new GlassSourceRenderNode(new GlassSourceColor());
-            blurSource.setBlur(dp(24));
+            blurSource.setElementBlur();
             blurColors = new BlurredBackgroundColorProvider() {
                 @Override public int getShadowColor() { return 0; }
                 @Override public int getBackgroundColor() { return 0x66000000; }

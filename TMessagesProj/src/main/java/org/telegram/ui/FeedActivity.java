@@ -159,7 +159,7 @@ public class FeedActivity extends BaseFragment implements NotificationCenter.Not
         if (!org.telegram.messenger.SharedConfig.chatBlurEnabled()) return 0f;
         float radius = org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS)
                 ? zxc.iconic.xenon.NekoConfig.getGlassBlurRadiusDp()
-                : Math.max(0, Math.min(100, zxc.iconic.xenon.NekoConfig.blurStrength)) * 4f / 3f;
+                : zxc.iconic.xenon.NekoConfig.getElementBlurRadiusDp();
         return AndroidUtilities.dpf2(radius);
     }
 

@@ -299,6 +299,7 @@ public class NekoConfig {
 
     public static final int DEFAULT_BLUR_STRENGTH = 30;
     public static int blurStrength = DEFAULT_BLUR_STRENGTH;
+    public static int glassBlurStrength = DEFAULT_BLUR_STRENGTH;
     public static final float DEFAULT_ADVANCED_GLASS_DISPERSION = 1.0f;
     public static final float DEFAULT_ADVANCED_GLASS_FRESNEL = 1.0f;
     public static final float DEFAULT_ADVANCED_GLASS_GLARE = 1.0f;
@@ -576,6 +577,9 @@ public class NekoConfig {
             advancedGlassAlpha = preferences.getInt("advancedGlassAlpha", DEFAULT_ADVANCED_GLASS_ALPHA);
             advancedGlassBlur = preferences.getInt("advancedGlassBlur", DEFAULT_ADVANCED_GLASS_BLUR);
             blurStrength = preferences.getInt("blurStrength", DEFAULT_BLUR_STRENGTH);
+            // Preserve the old appearance on upgrade, then store the two controls independently.
+            glassBlurStrength = Math.max(0, Math.min(100, preferences.getInt("glassBlurStrength", blurStrength)));
+            if (!preferences.contains("glassBlurStrength")) preferences.edit().putInt("glassBlurStrength", glassBlurStrength).apply();
             advancedGlassDispersion = preferences.getFloat("advancedGlassDispersion", DEFAULT_ADVANCED_GLASS_DISPERSION);
             advancedGlassFresnel = preferences.getFloat("advancedGlassFresnel", DEFAULT_ADVANCED_GLASS_FRESNEL);
             advancedGlassGlare = preferences.getFloat("advancedGlassGlare", DEFAULT_ADVANCED_GLASS_GLARE);
@@ -2303,7 +2307,17 @@ public class NekoConfig {
 
     /** Glass source blur in dp, shared by full-size and downscaled renderers. */
     public static float getGlassBlurRadiusDp() {
-        return ios27LiquidGlass ? getIos27GlassBlurRadiusDp() : Math.max(0, Math.min(100, blurStrength)) / 3.75f;
+        return ios27LiquidGlass ? getIos27GlassBlurRadiusDp() : Math.max(0, Math.min(100, glassBlurStrength)) / 3.75f;
+    }
+
+    public static float getElementBlurRadiusDp() {
+        return Math.max(0, Math.min(100, blurStrength)) * 4f / 3f;
+    }
+
+    public static void setGlassBlurStrength(int value) {
+        glassBlurStrength = Math.max(0, Math.min(100, value));
+        ApplicationLoader.applicationContext.getSharedPreferences("nekoconfig", Activity.MODE_PRIVATE)
+                .edit().putInt("glassBlurStrength", glassBlurStrength).apply();
     }
 
     public static void setIos27GlassBlur(int value) {
@@ -2391,7 +2405,7 @@ public class NekoConfig {
     public static void resetAdvancedGlassToDefaults() {
         advancedGlassAlpha = DEFAULT_ADVANCED_GLASS_ALPHA;
         advancedGlassBlur = DEFAULT_ADVANCED_GLASS_BLUR;
-        blurStrength = DEFAULT_BLUR_STRENGTH;
+        glassBlurStrength = DEFAULT_BLUR_STRENGTH;
         advancedGlassDispersion = DEFAULT_ADVANCED_GLASS_DISPERSION;
         advancedGlassFresnel = DEFAULT_ADVANCED_GLASS_FRESNEL;
         advancedGlassGlare = DEFAULT_ADVANCED_GLASS_GLARE;
@@ -2404,7 +2418,7 @@ public class NekoConfig {
         SharedPreferences.Editor editor = preferences.edit();
         editor.putInt("advancedGlassAlpha", advancedGlassAlpha);
         editor.putInt("advancedGlassBlur", advancedGlassBlur);
-        editor.putInt("blurStrength", blurStrength);
+        editor.putInt("glassBlurStrength", glassBlurStrength);
         editor.putFloat("advancedGlassDispersion", advancedGlassDispersion);
         editor.putFloat("advancedGlassFresnel", advancedGlassFresnel);
         editor.putFloat("advancedGlassGlare", advancedGlassGlare);

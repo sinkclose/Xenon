@@ -334,7 +334,7 @@ public final class ActivityHeadersController {
             }
             if (org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS)) {
                 buttonSource.setGlassBlur(AndroidUtilities.dp(8));
-            } else buttonSource.setPlainBlur(AndroidUtilities.dpf2(NekoConfig.blurStrength * 4f / 3f));
+            } else buttonSource.setElementBlur();
             updateButtonBackdrop(Theme.getColor(Theme.key_windowBackgroundGray, fragment.getResourceProvider()));
             bar.setFadeButtonGlass(buttonGlass);
         } else bar.setFadeButtonGlass(null);

@@ -46,6 +46,7 @@ public class NekoLiquidGlassSettingsActivity extends BaseNekoSettingsActivity {
 
     // --- Strength sliders ---
     private final int blurStrengthRow = rowId++;
+    private final int glassBlurStrengthRow = rowId++;
     private final int ios27LiquidGlassRow = rowId++;
     private final int ios27GlassBlurRow = rowId++;
     private final int ios27GlassRefractionRow = rowId++;
@@ -124,10 +125,6 @@ public class NekoLiquidGlassSettingsActivity extends BaseNekoSettingsActivity {
                     .setChecked(NekoConfig.ios27LiquidGlass).slug("ios27LiquidGlass"));
             items.add(UItem.asShadow(null));
         }
-        if (NekoConfig.ios27LiquidGlass) {
-            fillIos27Items(items);
-            return;
-        }
         // --- Blur and Liquid glass section ---
         items.add(UItem.asHeader(LocaleController.getString(R.string.BlurAndLiquidGlass)));
         if (canLiquidGlass()) {
@@ -147,6 +144,14 @@ public class NekoLiquidGlassSettingsActivity extends BaseNekoSettingsActivity {
                 .setChecked(NekoConfig.disableScrimBlur).slug("disableScrimBlur"));
         items.add(UItem.asCheck(hideFadeViewRow, LocaleController.getString(R.string.HideFadeView))
                 .setChecked(NekoConfig.hideFadeView).slug("hideFadeView"));
+        fillBlurStrengthItem(items);
+        items.add(UItem.asShadow(null));
+        if (NekoConfig.ios27LiquidGlass) {
+            fillIos27Items(items);
+            return;
+        }
+        addIos27Slider(items, glassBlurStrengthRow, R.string.GlassBlurStrength, 0, 40,
+                NekoConfig.glassBlurStrength, 1f, v -> NekoConfig.setGlassBlurStrength(Math.round(v)), "glassBlurStrength");
         items.add(TextSettingsCellFactory.of(glassGlareRow, LocaleController.getString(R.string.GlassGlare), glassGlareModeValue())
                 .slug("glassGlare"));
         if (NekoConfig.glassGlareMode == NekoConfig.GLASS_GLARE_FULL) {
@@ -176,17 +181,6 @@ public class NekoLiquidGlassSettingsActivity extends BaseNekoSettingsActivity {
         items.add(UItem.asShadow(null));
 
         // --- Strength sliders ---
-        items.add(SeekbarCellFactory.of(blurStrengthRow,
-                new SeekbarConfig(LocaleController.getString(R.string.AdvancedGlassBlur),
-                        "0", "40", 0, 40,
-                        progress -> {
-                            int v = Math.max(0, Math.min(40, Math.round(progress)));
-                            if (v != NekoConfig.blurStrength) {
-                                NekoConfig.setBlurStrength(v);
-                                invalidatePreview();
-                            }
-                        }).setDescription(LocaleController.getString(R.string.AdvancedGlassBlurDesc)),
-                NekoConfig.blurStrength).slug("blurStrength"));
         items.add(SeekbarCellFactory.of(tintStrengthRow,
                 new SeekbarConfig(LocaleController.getString(R.string.AdvancedGlassTintPercent),
                         "0", "100", 0, 100,
@@ -290,13 +284,27 @@ public class NekoLiquidGlassSettingsActivity extends BaseNekoSettingsActivity {
         items.add(SeekbarCellFactory.of(id, config, Math.round(value * scale)).slug(slug));
     }
 
+    private void fillBlurStrengthItem(ArrayList<UItem> items) {
+        items.add(SeekbarCellFactory.of(blurStrengthRow,
+                new SeekbarConfig(LocaleController.getString(R.string.ElementBlurStrength),
+                        "0", "40", 0, 40,
+                        progress -> {
+                            int v = Math.max(0, Math.min(40, Math.round(progress)));
+                            if (v != NekoConfig.blurStrength) {
+                                NekoConfig.setBlurStrength(v);
+                                invalidatePreview();
+                            }
+                        }).setDescription(LocaleController.getString(R.string.ElementBlurStrengthInfo)),
+                NekoConfig.blurStrength).slug("blurStrength"));
+    }
+
     private void fillIos27Items(ArrayList<UItem> items) {
         items.add(UItem.asHeader(LocaleController.getString(R.string.Ios27LiquidGlass)));
         ensurePreviewCreated();
         if (previewContainer != null) {
             items.add(UItem.asCustom(previewContainer, GlassPreviewCell.heightDp() + 16));
         }
-        addIos27Slider(items, ios27GlassBlurRow, R.string.AdvancedGlassBlur, 0, 40,
+        addIos27Slider(items, ios27GlassBlurRow, R.string.GlassBlurStrength, 0, 40,
                 NekoConfig.ios27GlassBlur, 1f, v -> NekoConfig.setIos27GlassBlur(Math.round(v)), "ios27GlassBlur");
         addIos27Slider(items, ios27GlassRefractionRow, R.string.AdvancedGlassRefraction, 0, 200,
                 NekoConfig.ios27GlassRefraction, 100f, NekoConfig::setIos27GlassRefraction, "ios27GlassRefraction");

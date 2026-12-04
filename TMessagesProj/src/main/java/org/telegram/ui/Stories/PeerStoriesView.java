@@ -547,7 +547,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
         blurredBackgroundSourceFallback.setColor(ColorUtils.blendARGB(Color.BLACK, Color.WHITE, 0.2f));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SharedConfig.canBlurChat()) {
             blurredBackgroundSourceRenderNodeWithSaturation = new GlassSourceRenderNode(blurredBackgroundSourceFallback);
-            blurredBackgroundSourceRenderNodeWithSaturation.setBlur(dp(8));
+            blurredBackgroundSourceRenderNodeWithSaturation.setElementBlur();
             blurredBackgroundSourceWithSaturation = blurredBackgroundSourceRenderNodeWithSaturation;
         } else {
             blurredBackgroundSourceRenderNodeWithSaturation = null;

@@ -75,8 +75,7 @@ public class GlassPreviewCell extends View implements NotificationCenter.Notific
     private void rebuildGlass() {
         if (renderNodeSource == null) return;
         if (glassDrawable != null) glassDrawable.setCallback(null);
-        previewLiquid = NekoConfig.ios27LiquidGlass
-                || org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS);
+        previewLiquid = org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS);
         glassDrawable = renderNodeSource.createDrawable();
         glassDrawable.setCallback(this);
         glassDrawable.setSourceOffset(samplePadding, samplePadding);
@@ -107,13 +106,10 @@ public class GlassPreviewCell extends View implements NotificationCenter.Notific
 
     /**
      * Match the source preparation used by the real chat pipeline.
-     * Advanced glass uses the blur slider; standard liquid glass keeps the
-     * legacy frosted backing blur.
+     * Element blur and the selected glass style use independent radii.
      */
     private void refreshRenderNodeBlur() {
         if (renderNodeSource == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
-        // Advanced glass: apply the blur-slider value so the preview matches the chat.
-        // Standard liquid glass: frosted backing blur (8 dp).
         if (!org.telegram.messenger.SharedConfig.chatBlurEnabled()) {
             renderNodeSource.setPlainBlur(0f);
         } else if (previewLiquid) {
@@ -122,7 +118,7 @@ public class GlassPreviewCell extends View implements NotificationCenter.Notific
                             : org.telegram.messenger.utils.RenderNodeEffects.getSaturationX1_25RenderEffect());
         } else {
             // Blur-only chat surfaces use the client blur strength without optics.
-            renderNodeSource.setPlainBlur(dpf2(NekoConfig.blurStrength * 4f / 3f),
+            renderNodeSource.setPlainBlur(dpf2(NekoConfig.getElementBlurRadiusDp()),
                     org.telegram.messenger.utils.RenderNodeEffects.getSaturationX3RenderEffect());
         }
         if (glassDrawable instanceof BlurredBackgroundDrawable) {

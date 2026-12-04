@@ -433,7 +433,7 @@ public class GlassCaptureSourceCanvas {
         ) {
             // the blur follows the client's settings, as it did on the downscaled sources
             final float glassRaw = dpf2(zxc.iconic.xenon.NekoConfig.getGlassBlurRadiusDp());
-            final float frostedRaw = dpf2(Math.max(0, Math.min(100, zxc.iconic.xenon.NekoConfig.blurStrength)) * 4f / 3f);
+            final float frostedRaw = dpf2(zxc.iconic.xenon.NekoConfig.getElementBlurRadiusDp());
             if (this.glassDownsample != glassDownsample || appliedGlassRaw != glassRaw) {
                 this.glassDownsample = glassDownsample;
                 appliedGlassRaw = glassRaw;

@@ -106,6 +106,9 @@
     <string name="AdvancedGlassSection">Параметры стекла</string>
     <string name="AdvancedGlassAlpha">Прозрачность размытия</string>
     <string name="AdvancedGlassBlur">Сила блюра</string>
+    <string name="ElementBlurStrength">Сила блюра элементов</string>
+    <string name="ElementBlurStrengthInfo">Фоновое размытие элементов интерфейса. Для стекла и эффектов fade используются отдельные настройки.</string>
+    <string name="GlassBlurStrength">Сила блюра стекла</string>
     <string name="AdvancedGlassBlurDesc">Влияет на размытие фона и Liquid glass</string>
     <string name="AdvancedGlassRefraction">Сила рефракции</string>
     <string name="AdvancedGlassDispersion">Хроматическая дисперсия</string>

@@ -668,13 +668,18 @@ public class SizeNotifierFrameLayout extends FrameLayout implements Theme.Colora
         invalidateBlur = false;
         blurGeneratingTuskIsRunning = true;
 
-        int bitmapH = (int) (lastH / DOWN_SCALE) + TOP_CLIP_OFFSET;
-        int bitmapW = (int) (lastW / DOWN_SCALE);
+        final float captureScale = zxc.iconic.xenon.NekoConfig.getElementBlurRadiusDp() <= 0f ? 1f : DOWN_SCALE;
+        int bitmapH = (int) (lastH / captureScale) + TOP_CLIP_OFFSET;
+        int bitmapW = (int) (lastW / captureScale);
 
         long time = System.currentTimeMillis();
         BlurBitmap bitmap = null;
         if (unusedBitmaps.size() > 0) {
             bitmap = unusedBitmaps.remove(unusedBitmaps.size() - 1);
+        }
+        if (bitmap != null && (bitmap.topBitmap.getWidth() != bitmapW || bitmap.topBitmap.getHeight() != bitmapH)) {
+            bitmap.recycle();
+            bitmap = null;
         }
 
         if (bitmap == null) {
@@ -698,7 +703,7 @@ public class SizeNotifierFrameLayout extends FrameLayout implements Theme.Colora
         float sX = (float) finalBitmap.topBitmap.getWidth() / (float) lastW;
         float sY = (float) (finalBitmap.topBitmap.getHeight() - TOP_CLIP_OFFSET) / (float) lastH;
         int saveCount = finalBitmap.topCanvas.save();
-        finalBitmap.pixelFixOffset = getScrollOffset() % (int) (DOWN_SCALE * 2);
+        finalBitmap.pixelFixOffset = getScrollOffset() % (int) (captureScale * 2);
 
         finalBitmap.topCanvas.clipRect(1, 10 * sY, finalBitmap.topBitmap.getWidth(), finalBitmap.topBitmap.getHeight() - 1);
         finalBitmap.topCanvas.scale(sX, sY);
@@ -744,7 +749,7 @@ public class SizeNotifierFrameLayout extends FrameLayout implements Theme.Colora
         if (blurQueue == null) {
             blurQueue = new DispatchQueue("BlurQueue");
         }
-        blurBackgroundTask.radius = (int) ((int) (Math.max(6, Math.max(lastH, lastW) / 180) * 2.5f) * BlurSettingsBottomSheet.blurRadius);
+        blurBackgroundTask.radius = Math.round(AndroidUtilities.dpf2(zxc.iconic.xenon.NekoConfig.getElementBlurRadiusDp()) * sX);
         blurBackgroundTask.finalBitmap = finalBitmap;
         blurQueue.postRunnable(blurBackgroundTask);
     }
@@ -758,8 +763,8 @@ public class SizeNotifierFrameLayout extends FrameLayout implements Theme.Colora
         public void run() {
             long time = System.currentTimeMillis();
 
-            Utilities.stackBlurBitmap(finalBitmap.topBitmap, radius);
-            if (finalBitmap.needBlurBottom && finalBitmap.bottomBitmap != null) {
+            if (radius > 0) Utilities.stackBlurBitmap(finalBitmap.topBitmap, radius);
+            if (radius > 0 && finalBitmap.needBlurBottom && finalBitmap.bottomBitmap != null) {
                 Utilities.stackBlurBitmap(finalBitmap.bottomBitmap, radius);
             }
             times += System.currentTimeMillis() - time;
@@ -939,6 +944,7 @@ public class SizeNotifierFrameLayout extends FrameLayout implements Theme.Colora
     private float lastDrawnBottomBlurOffset;
     private float drawnBottomOffset;
     private RenderNode[] blurNodes;
+    private final float[] blurNodeRadii = {Float.NaN, Float.NaN};
     private boolean[] blurNodeInvalidatedThisFrame = new boolean[2];
     private boolean[] blurNodeInvalidated = new boolean[2];
     public static boolean drawingBlur;
@@ -992,7 +998,12 @@ public class SizeNotifierFrameLayout extends FrameLayout implements Theme.Colora
     }
 
     protected float getBlurRadiusInternal() {
-        return getBlurRadius();
+        return org.telegram.ui.Components.blur3.DownscaleScrollableNoiseSuppressor.downscaleRadius(
+                AndroidUtilities.dpf2(zxc.iconic.xenon.NekoConfig.getElementBlurRadiusDp()), getElementRenderNodeScale());
+    }
+
+    private float getElementRenderNodeScale() {
+        return zxc.iconic.xenon.NekoConfig.getElementBlurRadiusDp() <= 0f ? 1f : getRenderNodeScale();
     }
 
     public void drawBlurRect(Canvas canvas, float y, Rect rectTmp, Paint blurScrimPaint, boolean top) {
@@ -1018,8 +1029,10 @@ public class SizeNotifierFrameLayout extends FrameLayout implements Theme.Colora
             if (blurNodes == null) {
                 blurNodes = new RenderNode[2];
             }
-            final float scale = getRenderNodeScale();
+            final float scale = getElementRenderNodeScale();
             final int a = top ? 0 : 1;
+            final float radius = getBlurRadiusInternal();
+            if (blurNodeRadii[a] != radius) blurNodeInvalidated[a] = true;
             if (!top && !blurNodeInvalidated[a] && Math.abs(getBottomOffset() - lastDrawnBottomBlurOffset) > 0.1f) {
                 blurNodeInvalidated[a] = true;
             }
@@ -1027,12 +1040,14 @@ public class SizeNotifierFrameLayout extends FrameLayout implements Theme.Colora
             if (blurAlpha < 255 && blurNodeInvalidated[a] && !blurNodeInvalidatedThisFrame[a]) {
                 if (blurNodes[a] == null) {
                     blurNodes[a] = new RenderNode("blurNode" + a);
+                }
+                if (blurNodeRadii[a] != radius) {
+                    blurNodeRadii[a] = radius;
                     ColorMatrix colorMatrix = new ColorMatrix();
                     colorMatrix.setSaturation(2f);
-                    blurNodes[a].setRenderEffect(RenderEffect.createChainEffect(
-                            RenderEffect.createBlurEffect(getBlurRadiusInternal(), getBlurRadiusInternal(), Shader.TileMode.DECAL),
-                            RenderEffect.createColorFilterEffect(new ColorMatrixColorFilter(colorMatrix))
-                    ));
+                    RenderEffect color = RenderEffect.createColorFilterEffect(new ColorMatrixColorFilter(colorMatrix));
+                    blurNodes[a].setRenderEffect(radius > 0f ? RenderEffect.createChainEffect(
+                            RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.DECAL), color) : color);
                 }
                 int lastW = getMeasuredWidth();
                 int lastH = ActionBar.getCurrentActionBarHeight() + AndroidUtilities.statusBarHeight + dp(100);

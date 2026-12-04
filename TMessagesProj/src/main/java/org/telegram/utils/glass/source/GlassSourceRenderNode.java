@@ -155,6 +155,7 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
 
     @Override
     public void draw(@NonNull Canvas canvas, float left, float top, float right, float bottom) {
+        prepareToDraw();
         final boolean unblurred = isUnblurredCanvas(canvas);
         if (!canvas.isHardwareAccelerated()) {
             if (fallbackSource != null) {
@@ -260,7 +261,6 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
     private float lastBlurRadius = -1f;
     private RenderEffect lastBlurEffect;
     private boolean glassBlurEnabled;
-    private float standardGlassBlurRadius;
     private RenderEffect standardGlassBlurEffect;
 
     public static boolean isUnblurredCanvas(Canvas canvas) {
@@ -290,6 +290,7 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
     @Override
     public void prepareToDraw() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && glassBlurEnabled) syncGlassBlur();
+        else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && elementBlurEnabled) syncElementBlur();
     }
 
     /** Companion glass/frosted sources shared a wallpaper layer in the old pipeline; the new engine captures it itself. */
@@ -311,7 +312,28 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
     @RequiresApi(api = Build.VERSION_CODES.S)
     public void setPlainBlur(float radius, RenderEffect effect) {
         glassBlurEnabled = false;
+        elementBlurEnabled = false;
         applyBlur(radius, effect);
+    }
+
+    private boolean elementBlurEnabled;
+    private RenderEffect elementBlurEffect;
+
+    @RequiresApi(api = Build.VERSION_CODES.S)
+    public void setElementBlur() { setElementBlur(null); }
+
+    @RequiresApi(api = Build.VERSION_CODES.S)
+    public void setElementBlur(RenderEffect effect) {
+        glassBlurEnabled = false;
+        elementBlurEnabled = true;
+        elementBlurEffect = effect;
+        syncElementBlur();
+    }
+
+    private void syncElementBlur() {
+        applyBlur(org.telegram.messenger.SharedConfig.chatBlurEnabled()
+                ? org.telegram.messenger.AndroidUtilities.dpf2(zxc.iconic.xenon.NekoConfig.getElementBlurRadiusDp()) : 0f,
+                elementBlurEffect);
     }
 
     @RequiresApi(api = Build.VERSION_CODES.S)
@@ -322,7 +344,7 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
     @RequiresApi(api = Build.VERSION_CODES.S)
     public void setGlassBlur(float standardRadius, RenderEffect standardEffect) {
         glassBlurEnabled = true;
-        standardGlassBlurRadius = standardRadius;
+        elementBlurEnabled = false;
         standardGlassBlurEffect = standardEffect;
         syncGlassBlur();
     }
@@ -333,11 +355,11 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
             applyBlur(0f, null);
             return;
         }
-        if (org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS)
-                && zxc.iconic.xenon.NekoConfig.isAdvancedGlassEnabled()) {
-            applyBlur(org.telegram.messenger.AndroidUtilities.dpf2(zxc.iconic.xenon.NekoConfig.getGlassBlurRadiusDp()), null);
+        if (org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS)) {
+            applyBlur(org.telegram.messenger.AndroidUtilities.dpf2(zxc.iconic.xenon.NekoConfig.getGlassBlurRadiusDp()),
+                    zxc.iconic.xenon.NekoConfig.isAdvancedGlassEnabled() ? null : standardGlassBlurEffect);
         } else {
-            applyBlur(standardGlassBlurRadius, standardGlassBlurEffect);
+            applyBlur(org.telegram.messenger.AndroidUtilities.dpf2(zxc.iconic.xenon.NekoConfig.getElementBlurRadiusDp()), standardGlassBlurEffect);
         }
     }
 
@@ -352,6 +374,7 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
             result = result != null ? RenderEffect.createChainEffect(result, effect) : effect;
         }
         renderNode.setRenderEffect(result);
+        if (glassBlurEnabled || elementBlurEnabled) invalidateDisplayListForDrawables();
     }
 
     private RuntimeShader progressiveShader;

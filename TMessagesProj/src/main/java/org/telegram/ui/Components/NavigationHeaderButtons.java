@@ -690,7 +690,7 @@ public final class NavigationHeaderButtons {
                 recordedBackdropColor = backdropColor;
             }
             if (LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS)) source.setGlassBlur(AndroidUtilities.dp(8));
-            else source.setPlainBlur(AndroidUtilities.dpf2(NekoConfig.blurStrength * 4f / 3f));
+            else source.setElementBlur();
         }
         if (present && !nativeChatControls) {
             if (SharedConfig.chatBlurEnabled() && Build.VERSION.SDK_INT >= 33 && NekoConfig.liquidChatElements

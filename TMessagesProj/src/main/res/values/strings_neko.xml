@@ -109,6 +109,9 @@
     <string name="AdvancedGlassSection">Glass parameters</string>
     <string name="AdvancedGlassAlpha">Blur transparency</string>
     <string name="AdvancedGlassBlur">Blur strength</string>
+    <string name="ElementBlurStrength">Element blur strength</string>
+    <string name="ElementBlurStrengthInfo">Background blur of interface elements. Glass and fade effects have separate controls.</string>
+    <string name="GlassBlurStrength">Glass blur strength</string>
     <string name="AdvancedGlassBlurDesc">Affects both background blur and Liquid Glass blur</string>
     <string name="AdvancedGlassRefraction">Refraction strength</string>
     <string name="AdvancedGlassDispersion">Chromatic dispersion</string>
