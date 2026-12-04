@@ -842,7 +842,6 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     @Override
     protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
-        if (chatSidebarOpen && child != backButtonImageView) return true;
         if (navigationButtonsOwned && child == backButtonImageView) return true;
         if (navigationButtonsOwned && !isSearchFieldVisible && child == navigationButtonOverlay && hasNavigationButtonOverlay()) return true;
         if (ownsChatNavigationTitle() && isChatNavigationTitleChild(child)) return true;
@@ -3417,7 +3416,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             fadeButtonGlass.drawToolbar(canvas, this, dp(35), (t + b) / 2f);
         }
 
-        if (!chatSidebarOpen && !liquidGlassGroupDrawn && (nonIsland || !ownsChatNavigationTitle())) {
+        if (!liquidGlassGroupDrawn && (nonIsland || !ownsChatNavigationTitle())) {
             drawTitleSurface(canvas);
         }
         if (!navigationButtonsOwned && !materialActivityHeader && !externalHeaderFade && glassDrawableBack != null && hasBackButton && !nonIsland && !liquidGlassGroupDrawn) {
@@ -3434,7 +3433,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             if (liquidTouchAllowed()) liquidBack.drawHighlight(canvas, dp(23), dp(6));
             if (save != -1) canvas.restoreToCount(save);
         }
-        if (!chatSidebarOpen && !navigationButtonsOwned && !materialActivityHeader && !externalHeaderFade && glassDrawableMenu != null && menuWidth > 0 && !nonIsland && !glassOnlyBack && !doNotDrawGlassMenu && !avatarRightBigger && !liquidGlassGroupDrawn && !isMenuPillInOverlay()) {
+        if (!navigationButtonsOwned && !materialActivityHeader && !externalHeaderFade && glassDrawableMenu != null && menuWidth > 0 && !nonIsland && !glassOnlyBack && !doNotDrawGlassMenu && !avatarRightBigger && !liquidGlassGroupDrawn && !isMenuPillInOverlay()) {
             setMenuGlassBounds(menuWidth, t, b);
             glassDrawableMenu.setAlpha(hasForcedMenuWidth ? 255 : (int) (255 * animatorHasMenuItems.getFloatValue()));
             boolean liquidSelection = actionModeVisible && actionMode != null && liquidTouchAllowed();

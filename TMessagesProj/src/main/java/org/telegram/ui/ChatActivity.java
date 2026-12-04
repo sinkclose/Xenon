@@ -306,6 +306,7 @@ import org.telegram.ui.Components.chat.ChatActivityBottomViewsVisibilityControll
 import org.telegram.ui.Components.chat.ChatActivityDraftMessageMeasureController;
 import org.telegram.ui.Components.chat.ChatActivityMessageMetricsView;
 import org.telegram.ui.Components.chat.ChatActivitySearchContainer;
+import org.telegram.ui.Components.chat.buttons.ChatActivityBlurredRoundButton;
 import org.telegram.ui.Components.chat.layouts.ChatActivityActionsButtonsLayout;
 import org.telegram.ui.Components.chat.layouts.ChatActivityChannelButtonsLayout;
 import org.telegram.ui.Components.chat.ChatInputViewsContainer;
@@ -8415,6 +8416,7 @@ if (feedIntegration != null) {
         topicsTabs = null;
         topicsPanel = null;
         actionBar.setChatSidebarOpen(false);
+        actionBar.setTranslationX(0f);
         botAdView = null;
         bizBotButton = null;
 
@@ -9785,7 +9787,9 @@ if (feedIntegration != null) {
             chatInputViewsContainer.setInputBubbleOffsets(l, r);
         });
 
-        chatInputBubbleContainer.addView(bottomChannelButtonsLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 56, Gravity.BOTTOM, 0, 0, 0, (44 - 56) / 2 - (NonIslandHelper.chatElements() ? 10 : 0)));
+        chatInputBubbleContainer.addView(bottomChannelButtonsLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT,
+                ChatActivityChannelButtonsLayout.getButtonSize(), Gravity.BOTTOM, 0, 0, 0,
+                -ChatActivityBlurredRoundButton.CLICK_ZONE_MARGIN - (NonIslandHelper.chatElements() ? 10 : 0)));
 
         bottomOverlayStartButton = new TextView(context) {
             CellFlickerDrawable cellFlickerDrawable;
@@ -11516,7 +11520,12 @@ if (feedIntegration != null) {
 
                 @Override
                 public void onProgressChanged(float progress) {
-                    if (actionBar != null) actionBar.setChatSidebarOpen(progress > 0 || topicsPanel != null && topicsPanel.isOpen());
+                    if (actionBar != null) {
+                        actionBar.setChatSidebarOpen(progress > 0 || topicsPanel != null && topicsPanel.isOpen());
+                        // Use the view transform so retained navigation titles,
+                        // buttons, glass coordinates and hit targets move too.
+                        actionBar.setTranslationX(-getTopicsPanelPush());
+                    }
                     invalidateFadeBlur();
                     if (contentView != null) contentView.invalidate();
                 }
@@ -20142,7 +20151,8 @@ if (feedIntegration != null) {
 
         @Override
         protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
-            // The back button and wallpaper stay in place while the panel pushes the chat aside.
+            // The header uses its actual view transform; wallpaper and the
+            // full-viewport fade capture stay in screen coordinates.
             final float push = child != actionBar && child != topicsPanel && child != backgroundView
                     && child != chatActivityFadeView && !(child instanceof SimpleActionBarMenuOverlay) ? getTopicsPanelPush() : 0;
             if (push <= 0) {
@@ -31136,11 +31146,11 @@ if (feedIntegration != null) {
         bottomOverlayChatText.setTextColorKey(accentTextButton ? Theme.key_featuredStickers_buttonText : Theme.key_glass_defaultText);
 
         CharSequence overlayLabel = bottomOverlayChatText.getContentDescription();
-        boolean compactChannelAction = NekoConfig.iosLikeInputField && ChatObject.isChannelAndNotMegaGroup(currentChat)
+        boolean compactChannelAction = NekoConfig.iosLikeInputField && !NekoConfig.materialChatElements && ChatObject.isChannelAndNotMegaGroup(currentChat)
                 && (TextUtils.equals(overlayLabel, getString(R.string.ChannelMuteNoCaps))
                     || TextUtils.equals(overlayLabel, getString(R.string.ChannelUnmuteNoCaps))
                     || TextUtils.equals(overlayLabel, getString(R.string.ChannelJoinNoCaps)));
-        bottomChannelButtonsLayout.setIosInputLayout(NekoConfig.iosLikeInputField);
+        bottomChannelButtonsLayout.setIosInputLayout(NekoConfig.iosLikeInputField && !NekoConfig.materialChatElements);
         bottomChannelButtonsLayout.setCenterUsesAvailableWidth(compactChannelAction);
 
         bottomChannelButtonsLayout.setCenterAccentBackground(accentTextButton, animated);
@@ -51377,7 +51387,10 @@ if (feedIntegration != null) {
         final float enterViewIslandHeight = Math.max(
             chatActivityEnterView != null ? chatActivityEnterView.getIslandTotalHeight(target): 0, dp(44));
 
-        final float defaultIslandHeight = dp(44);
+        final float channelVisibility = target
+                ? (bottomViewsVisibilityController.getCurrentPriorityContainerId() == BOTTOM_OVERLAY_CHAT_CONTAINER ? 1f : 0f)
+                : bottomViewsVisibilityController.getVisibility(BOTTOM_OVERLAY_CHAT_CONTAINER);
+        final float defaultIslandHeight = lerp(dp(44), dp(ChatActivityChannelButtonsLayout.getVisibleButtonSize()), channelVisibility);
         final float enterViewFactor;
         float visibility;
         float pollAddVisibility;

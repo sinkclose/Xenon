@@ -34,6 +34,7 @@ import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.LiquidGlassInputGroup;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
 import zxc.iconic.xenon.helpers.NonIslandHelper;
+import zxc.iconic.xenon.NekoConfig;
 import org.telegram.ui.Components.chat.buttons.ChatActivityBlurredRoundButton;
 
 import java.util.HashSet;
@@ -49,6 +50,18 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
     public static final int BUTTON_GIGA_GROUP_INFO = 3;
     public static final int BUTTON_RECENT_ACTIONS_INFO = 4;
     private static final int BUTTONS_COUNT = 5;
+
+    public static int getVisibleButtonSize() {
+        return NekoConfig.materialChatElements ? 52 : 44;
+    }
+
+    public static int getButtonSize() {
+        return getVisibleButtonSize() + 2 * ChatActivityBlurredRoundButton.CLICK_ZONE_MARGIN;
+    }
+
+    private static int getButtonStep() {
+        return getVisibleButtonSize() + (NekoConfig.materialChatElements ? 8 : 10);
+    }
 
     private final ButtonHolder[] buttonHolders = new ButtonHolder[BUTTONS_COUNT];
     private final OnClickListener[] onClickListeners = new OnClickListener[BUTTONS_COUNT];
@@ -278,8 +291,8 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
 
         container = new FrameLayout(context);
         container.setClipToOutline(true);
-        container.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(0, dp(22)));
-        addView(container, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 44, Gravity.CENTER_VERTICAL));
+        container.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(0, dp(getVisibleButtonSize() / 2f)));
+        addView(container, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, getVisibleButtonSize(), Gravity.CENTER_VERTICAL));
     }
 
     /** also called on every theme update (Theme.Colorable) */
@@ -332,7 +345,7 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
     private int getCollapsedInset() {
         if (!iosInputLayout || !centerUsesAvailableWidth) return 0;
         // Match the chat field's 10% resting-width reduction, split between both sides.
-        int centerWidth = Math.max(0, inputLayoutWidth - dp(2 * (7 + 2 * (44 + 10))));
+        int centerWidth = Math.max(0, inputLayoutWidth - dp(2 * (7 + 2 * getButtonStep())));
         return Math.round(centerWidth * 0.05f * animatorInputCollapsed.getFloatValue());
     }
 
@@ -383,7 +396,7 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
                     onClickListeners[buttonId].onClick(v);
                 }
             });
-            addView(button, LayoutHelper.createFrame(56, 56, Gravity.CENTER_VERTICAL | Gravity.LEFT));
+            addView(button, LayoutHelper.createFrame(getButtonSize(), getButtonSize(), Gravity.CENTER_VERTICAL | Gravity.LEFT));
 
             buttonHolders[buttonId] = new ButtonHolder(button, visibilityAnimator);
             if (liquidTouchEnabled) buttonHolders[buttonId].liquid = new LiquidTouchEffect(this);
@@ -397,7 +410,7 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
     public void setupDrawableForContainer() {
         containerDrawable = blurredBackgroundDrawableViewFactory.create(this)
             .setColorProvider(colorProvider)
-            .setRadius(dp(22))
+            .setRadius(dp(getVisibleButtonSize() / 2f))
             .setPadding(dp(6));
     }
 
@@ -425,6 +438,15 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         // Compute the inset from the new width, including after rotation.
         inputLayoutWidth = MeasureSpec.getSize(widthMeasureSpec);
+        for (ButtonHolder holder : buttonHolders) {
+            if (holder != null) {
+                holder.button.getLayoutParams().width = holder.button.getLayoutParams().height = dp(getButtonSize());
+            }
+        }
+        if (container.getLayoutParams().height != dp(getVisibleButtonSize())) {
+            container.getLayoutParams().height = dp(getVisibleButtonSize());
+            container.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(0, dp(getVisibleButtonSize() / 2f)));
+        }
         checkContainerPaddings(false);
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
         checkButtonsPositionsAndVisibility();
@@ -522,7 +544,7 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
             if (holder == null) {
                 continue;
             }
-            paddingLeft += holder.visibilityAnimator.getValue() ? dp(44 + 10) : 0;
+            paddingLeft += holder.visibilityAnimator.getValue() ? dp(getButtonStep()) : 0;
         }
 
         for (final int buttonId : iosInputLayout ? iosButtonsOrderRight : buttonsOrderRight) {
@@ -530,14 +552,14 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
             if (holder == null) {
                 continue;
             }
-            paddingRight += holder.visibilityAnimator.getValue() ? dp(44 + 10) : 0;
+            paddingRight += holder.visibilityAnimator.getValue() ? dp(getButtonStep()) : 0;
         }
 
         final FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) container.getLayoutParams();
         // Keep the centered width with search and direct messages on the same side,
         // even when direct messages or gifts are unavailable in this channel.
         if (centerUsesAvailableWidth) {
-            paddingLeft = paddingRight = dp(7 + 2 * (44 + 10));
+            paddingLeft = paddingRight = dp(7 + 2 * getButtonStep());
             // Search (with or without a gift) has room to move without narrowing mute.
             ButtonHolder direct = buttonHolders[BUTTON_DIRECT];
             if (direct != null) {
@@ -582,7 +604,7 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
                 continue;
             }
 
-            final float width = holder.visibilityAnimator.getFloatValue() * dp(44 + 10);    // width + margin
+            final float width = holder.visibilityAnimator.getFloatValue() * dp(getButtonStep());
             holder.button.setTranslationX(dp(1) + collapsedInset + totalWidthLeft);
             totalWidthLeft += width;
         }
@@ -593,7 +615,7 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
                 continue;
             }
 
-            final float width = holder.visibilityAnimator.getFloatValue() * dp(44 + 10);    // width + margin
+            final float width = holder.visibilityAnimator.getFloatValue() * dp(getButtonStep());
             holder.button.setTranslationX(getMeasuredWidth() - holder.button.getMeasuredWidth() - dp(1) - collapsedInset - totalWidthRight);
             totalWidthRight += width;
         }
@@ -709,9 +731,9 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
         }
         if (child == container && containerDrawable != null) {
             tmpRect.set(
-                totalWidthLeft + dp(1), 0,
+                totalWidthLeft + dp(1), container.getTop() - dp(6),
                 getMeasuredWidth() - dp(1) - totalWidthRight,
-                getMeasuredHeight());
+                container.getBottom() + dp(6));
 
             tmpRect.round(AndroidUtilities.rectTmp2);
             containerDrawable.setBounds(AndroidUtilities.rectTmp2);
@@ -732,14 +754,15 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
             int save = liquidTouchAllowed() && centerLiquid != null
                     ? centerLiquid.beginInChild(canvas, centerLiquidX, centerLiquidY) : -1;
             tmpRect.set(
-                totalWidthLeft + dp(10),
-                dp(9),
-                getMeasuredWidth() - dp(10) - totalWidthRight,
-                getMeasuredHeight() - dp(9)
+                totalWidthLeft + dp(NekoConfig.materialChatElements ? 7 : 10),
+                container.getTop() + dp(NekoConfig.materialChatElements ? 0 : 3),
+                getMeasuredWidth() - dp(NekoConfig.materialChatElements ? 7 : 10) - totalWidthRight,
+                container.getBottom() - dp(NekoConfig.materialChatElements ? 0 : 3)
             );
             backgroundAccentPaint.setColor(accentColor);
             backgroundAccentPaint.setAlpha(accentAlpha);
-            canvas.drawRoundRect(tmpRect, dp(19), dp(19), backgroundAccentPaint);
+            final int radius = dp(NekoConfig.materialChatElements ? 26 : 19);
+            canvas.drawRoundRect(tmpRect, radius, radius, backgroundAccentPaint);
             if (save != -1) canvas.restoreToCount(save);
         }
 

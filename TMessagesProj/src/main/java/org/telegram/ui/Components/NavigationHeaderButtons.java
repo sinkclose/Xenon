@@ -396,6 +396,9 @@ public final class NavigationHeaderButtons {
         void geometry(int index) {
             float width = Math.max(0, motion.width.value), height = AndroidUtilities.dp(44);
             x = leading ? inset.value : host.getWidth() - inset.value - width;
+            // Sidebar movement follows the finger, independently of the
+            // springs used for toolbar item changes.
+            if (currentBar != null && currentBar.isChatHeader()) x += currentBar.getTranslationX();
             sx = motion.shellScale(height, AndroidUtilities.dp(16), true, animate);
             sy = motion.shellScale(height, AndroidUtilities.dp(16), false, animate);
             float kick = animate ? motion.kick.value : 0;
@@ -550,7 +553,6 @@ public final class NavigationHeaderButtons {
         SimpleActionBar simple = fragment == null ? null : fragment.getSimpleActionBar();
         if (!eligible(simple)) simple = null;
         currentBar = simple == null && eligible(bar) ? bar : null;
-        final boolean sidebarOpen = bar != null && bar.isChatSidebarOpen();
         nativeChatControls = simple == null && bar != null && bar.isChatHeader() && bar.isShown() && currentBar == null;
         leadingActions.clear();
         trailingActions.clear();
@@ -559,7 +561,7 @@ public final class NavigationHeaderButtons {
             View back = currentBar.getBackButton();
             if (visible(back) && ((android.widget.ImageView) back).getDrawable() != null) leadingActions.add(back);
             ActionBarMenu menu = currentBar.createMenu();
-            if (!sidebarOpen && menu.getVisibility() == View.VISIBLE) {
+            if (menu.getVisibility() == View.VISIBLE) {
                 for (int i = 0; i < menu.getChildCount(); i++) {
                     View child = menu.getChildAt(i);
                     if (child instanceof ActionBarMenuItem && visible(child)) trailingActions.add(child);
@@ -597,7 +599,6 @@ public final class NavigationHeaderButtons {
         final ViewGroup buttonBar = simple != null ? simple : currentBar;
         groups[0].retarget(leadingActions, buttonBar);
         groups[1].retarget(trailingActions, buttonBar);
-        if (sidebarOpen) groups[1].advance(0, false);
         long now = SystemClock.uptimeMillis();
         frameDelta = lastFrame == 0 ? 0 : Math.min(1, (now - lastFrame) / 1000f);
         lastFrame = now;
@@ -610,7 +611,7 @@ public final class NavigationHeaderButtons {
     private boolean visible(View view) { return view != null && view.getVisibility() == View.VISIBLE && view.getWidth() > 0 && view.getAlpha() > 0; }
 
     private void updateTitleMotion() {
-        ActionBar bar = currentBar != null && currentBar.isChatHeader() && !currentBar.isChatSidebarOpen()
+        ActionBar bar = currentBar != null && currentBar.isChatHeader()
                 && currentBar.getWidth() > 0 ? currentBar : null;
         activeChatTitle = null;
         for (ChatTitle title : chatTitles) {
@@ -626,7 +627,7 @@ public final class NavigationHeaderButtons {
             ChatTitle title = it.next();
             title.setVisible(title == activeChatTitle);
             // Search and selection draw the native header while they own the toolbar.
-            if (title.bar.isChatSidebarOpen() || !title.bar.areNavigationButtonsOwned() && title.bar.isShown()
+            if (!title.bar.areNavigationButtonsOwned() && title.bar.isShown()
                     && (title.bar.isSearchFieldVisible() || title.bar.isActionModeShowed())) {
                 title.visibility.snap(0);
             }

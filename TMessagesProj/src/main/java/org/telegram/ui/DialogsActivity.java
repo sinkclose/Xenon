@@ -1293,7 +1293,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
                 RecyclerView.ViewHolder holder = recyclerView.findViewHolderForLayoutPosition(firstItemPosition);
                 if (holder != null) {
-                    float visiblePartAfterScroll = recyclerView.getPaddingTop() - holder.itemView.getY();
+                    // Folder switching restores the decorated scroll anchor.
+                    // Reading the raw child edge here counts its section inset
+                    // as header expansion on every switch, gradually lowering search.
+                    float visiblePartAfterScroll = recyclerView.getPaddingTop()
+                            - dialogsScrollAnchorTop(recyclerView, holder.itemView);
                     if (dialogsMaterialHeaderEnabled()) {
                         // Stories and title consume the same scroll interval.
                         materialTitleScroll = materialTitleCollapseAt(visiblePartAfterScroll);

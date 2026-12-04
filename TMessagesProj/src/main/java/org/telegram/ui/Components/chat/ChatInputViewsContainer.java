@@ -495,6 +495,7 @@ public class ChatInputViewsContainer extends FrameLayout implements LiquidTouchD
                 if (save != -1) canvas.restoreToCount(save);
             }
         } else {
+            blurredBackgroundDrawable.setRadius(dp(zxc.iconic.xenon.NekoConfig.materialChatElements ? 26 : INPUT_BUBBLE_RADIUS));
             blurredBackgroundDrawable.setBounds(tmpRect);
             if (liquidTouch != null) liquidTouch.setBounds(tmpRect.left, tmpRect.top, tmpRect.right, tmpRect.bottom);
             if (drawInputBackground) {
