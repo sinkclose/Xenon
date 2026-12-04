@@ -234,6 +234,17 @@ public final class NavigationHeaderButtons {
 
     private static final java.util.WeakHashMap<ActionBarLayout,java.lang.ref.WeakReference<NavigationHeaderButtons>> owners=new java.util.WeakHashMap<>();
 
+    /** A view transform updates its own RenderNode, but not our retained title/button layer. */
+    public static void invalidateBarPosition(ActionBar bar) {
+        if (!bar.areNavigationButtonsOwned()) return;
+        for (java.lang.ref.WeakReference<NavigationHeaderButtons> reference : owners.values()) {
+            NavigationHeaderButtons owner = reference.get();
+            if (owner != null && owner.enabled && owner.managed.contains(bar)) {
+                owner.host.invalidate();
+            }
+        }
+    }
+
     /** Retained foreground and physical bounds of the whole shared capsule, plus its tapped member. */
     public static final class MenuSource {
         public final RectF bounds=new RectF(), through=new RectF();

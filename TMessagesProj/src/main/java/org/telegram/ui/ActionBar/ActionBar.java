@@ -323,6 +323,15 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         return chatSidebarOpen;
     }
 
+    @Override
+    public void setTranslationX(float translationX) {
+        if (getTranslationX() == translationX) return;
+        super.setTranslationX(translationX);
+        if (Build.VERSION.SDK_INT >= 31) {
+            org.telegram.ui.Components.NavigationHeaderButtons.invalidateBarPosition(this);
+        }
+    }
+
     public void setDialogsNavigationTitleAlpha(float alpha) {
         if (parentFragment instanceof org.telegram.ui.DialogsActivity) {
             ((org.telegram.ui.DialogsActivity) parentFragment).setNavigationTitleAlpha(alpha);

@@ -46,6 +46,8 @@ public class OpticalCaptureHarness {
 
     def test_sidebar_updates_real_coordinates_without_accumulating_offsets(self):
         source = (ROOT / 'org/telegram/ui/ChatActivity.java').read_text()
+        bar = (ROOT / 'org/telegram/ui/ActionBar/ActionBar.java').read_text()
+        navigation = (ROOT / 'org/telegram/ui/Components/NavigationHeaderButtons.java').read_text()
         methods = '\n'.join(method(source, signature) for signature in (
             'private boolean movesWithTopicsPanel(', 'private void updateTopicsPanelPosition('))
         run_java(self, 'SidebarCoordinatesHarness', r'''
@@ -55,13 +57,30 @@ public class SidebarCoordinatesHarness {
         int left; float translation;
         void offsetLeftAndRight(int delta) { left+=delta; }
         void setTranslationX(float x) { translation=x; }
+        float getTranslationX() { return translation; }
         float getX() { return left+translation; }
+    }
+    static class Build { static class VERSION { static int SDK_INT=31; } }
+    static class ActionBar extends View {
+        boolean areNavigationButtonsOwned(){return true;}
+        BAR_METHOD
+    }
+    static class ActionBarLayout extends View {
+        boolean dirty=true;float retainedHeader;
+        void invalidate(){dirty=true;}
+        float drawHeader(ActionBar bar){if(dirty){retainedHeader=bar.getX();dirty=false;}return retainedHeader;}
+    }
+    static class NavigationHeaderButtons {
+        static WeakHashMap<ActionBarLayout,java.lang.ref.WeakReference<NavigationHeaderButtons>> owners=new WeakHashMap<>();
+        boolean enabled=true;List<ActionBar> managed=new ArrayList<>();ActionBarLayout host=new ActionBarLayout();
+        OWNER_METHOD
     }
     static class FirstViewPage extends View {}
     static class SimpleActionBarMenuOverlay extends View {}
     static class Chat {
         final WeakHashMap<View,Integer> topicsPanelOffsets=new WeakHashMap<>();
-        View actionBar=new View(),topicsPanel=new View(),backgroundView=new View(),chatActivityFadeView=new View();
+        ActionBar actionBar=new ActionBar();
+        View topicsPanel=new View(),backgroundView=new View(),chatActivityFadeView=new View();
         List<View> children=new ArrayList<>(Arrays.asList(actionBar,topicsPanel,backgroundView,chatActivityFadeView,
             new FirstViewPage(),new SimpleActionBarMenuOverlay()));
         float push;
@@ -72,12 +91,18 @@ public class SidebarCoordinatesHarness {
     static void check(boolean ok) { if(!ok)throw new AssertionError("Sidebar capture and drawing diverged"); }
     public static void main(String[] args) {
         Chat chat=new Chat();View list=new View(),input=new View(),pinned=new View();
+        NavigationHeaderButtons nav=new NavigationHeaderButtons();nav.managed.add(chat.actionBar);
+        NavigationHeaderButtons.owners.put(nav.host,new java.lang.ref.WeakReference<>(nav));
+        check(nav.host.drawHeader(chat.actionBar)==0);
         list.left=7;list.translation=3;input.left=0;pinned.left=12;
         chat.children.addAll(Arrays.asList(list,input,pinned));
         for(float push:new float[]{.1f,32.4f,120.8f,120.8f,64.1f,0,180,0}) {
             chat.push=push;chat.updateTopicsPanelPosition();
             check(list.getX()==10-Math.round(push) && input.getX()==-Math.round(push));
             check(pinned.getX()==12-Math.round(push) && chat.actionBar.getX()==-push);
+            // Correct native coordinates alone are insufficient: the parent
+            // must re-record its separately retained title and button layer.
+            check(nav.host.drawHeader(chat.actionBar)==-push);
             for(int i=1;i<6;i++)check(chat.children.get(i).getX()==0);
         }
         chat.push=125;chat.updateTopicsPanelPosition();
@@ -90,7 +115,10 @@ public class SidebarCoordinatesHarness {
         check(list.getX()==10 && newlyAttached.getX()==9 && chat.topicsPanelOffsets.isEmpty());
     }
 }
-'''.replace('METHODS', methods))
+'''.replace('METHODS', methods)
+           .replace('BAR_METHOD', method(bar, 'public void setTranslationX(')
+                    .replace('org.telegram.ui.Components.NavigationHeaderButtons.', 'NavigationHeaderButtons.'))
+           .replace('OWNER_METHOD', method(navigation, 'public static void invalidateBarPosition(')))
 
     def test_search_does_not_drag_dimming_separator(self):
         source = (ROOT / 'org/telegram/ui/DialogsActivity.java').read_text()

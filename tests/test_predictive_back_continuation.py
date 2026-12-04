@@ -71,47 +71,74 @@ public class BackContinuationHarness {
     public static void main(String[] args) {
         Delegate d=new Delegate();PredictiveBackReturn back=new PredictiveBackReturn(d);
         back.onBackStarted(event(0));back.onBackProgressed(event(.7f));back.onBackProgressed(event(.65f));
-        check(d.p==.65f && ValueAnimator.starts==0);
-        back.onBackProgressed(event(.4f));back.onBackCancelled();check(ValueAnimator.starts==1);
-        ValueAnimator a=ValueAnimator.latest;a.step(0);check(Math.abs(d.p-.4f)<.00001);
-        a.step(.5f);check(d.p<.4f);back.onBackCancelled();check(ValueAnimator.starts==1);
+        check(d.p>0 && d.p<.65f && ValueAnimator.starts==0);
+        back.onBackProgressed(event(.4f));float release=d.p;back.onBackCancelled();check(ValueAnimator.starts==1);
+        ValueAnimator a=ValueAnimator.latest;a.step(0);check(Math.abs(d.p-release)<.00001);
+        a.step(.5f);check(d.p<release);back.onBackCancelled();check(ValueAnimator.starts==1);
         a.step(1);check(d.cancelled==1 && d.p==0);
-        // Real Android rollback ends by snapping small raw progress to zero.
-        // At .01 raw the accelerated preview still occupies almost 12% of the screen.
+        // Android's last raw spring step must not be amplified by preview easing
+        // or followed by a second, visibly separate tail animation.
         check(CubicBezierInterpolator.StandardDecelerate.getInterpolation(.01f)>.11f);
         back.onBackStarted(event(0));back.onBackProgressed(event(.8f));
-        for(float p:new float[]{.3f,.1f,.03f,.01f})back.onBackProgressed(event(p));
-        int starts=ValueAnimator.starts;
-        back.onBackProgressed(event(0));check(d.p==.01f && d.cancelled==1 && ValueAnimator.starts==starts+1);
-        ValueAnimator tail=ValueAnimator.latest;
-        back.onBackCancelled();back.onBackCancelled();check(ValueAnimator.latest==tail && ValueAnimator.starts==starts+1);
-        tail.step(0);check(Math.abs(d.p-.01f)<.000001f);
-        float previousReturn=CubicBezierInterpolator.StandardDecelerate.getInterpolation(d.p),penultimate=0;
-        for(int i=1;i<=12;i++) {
-            tail.step(i/12f);
+        float previousReturn=CubicBezierInterpolator.StandardDecelerate.getInterpolation(d.p);
+        for(float p:new float[]{.7f,.5f,.3f,.1f,.03f,.01f}) {
+            back.onBackProgressed(event(p));
             float visible=CubicBezierInterpolator.StandardDecelerate.getInterpolation(d.p);
-            check(visible<=previousReturn+.000001f);
-            if(i==11)penultimate=visible;
-            if(i<12)check(d.cancelled==1);
-            previousReturn=visible;
+            check(visible<=previousReturn);previousReturn=visible;
         }
-        // Even at 2x intensity, the final step is below .3% of screen width.
-        check(d.cancelled==2 && d.p==0 && penultimate*2<.003f);
+        int starts=ValueAnimator.starts;
+        check(previousReturn*2<.003f); // final step stays subpixel/small even at 2x intensity
+        back.onBackProgressed(event(0));back.onBackCancelled();
+        check(d.cancelled==2 && d.p==0 && ValueAnimator.starts==starts);
         back.onBackStarted(event(0));back.onBackProgressed(event(.6f));back.onBackInvoked();check(d.invoked==1&&d.p==.6f);
         // Reaching zero manually must not delay the next positive finger frame.
         back.onBackStarted(event(0));back.onBackProgressed(event(.02f));back.onBackProgressed(event(0));
-        tail=ValueAnimator.latest;back.onBackProgressed(event(.0001f));tail.step(.5f);check(d.p==.0001f);
-        back.onBackProgressed(event(0));tail=ValueAnimator.latest;tail.step(1);
+        back.onBackProgressed(event(.0001f));check(d.p==.0001f && ValueAnimator.starts==starts);
+        back.onBackProgressed(event(0));
         back.onBackCancelled();check(d.cancelled==3 && d.p==0);
         // A second gesture finalizes a pending cancel exactly once and tracks immediately.
-        back.onBackStarted(event(0));back.onBackProgressed(event(.04f));back.onBackCancelled();tail=ValueAnimator.latest;
+        back.onBackStarted(event(0));back.onBackProgressed(event(.04f));back.onBackCancelled();ValueAnimator tail=ValueAnimator.latest;
         back.onBackStarted(event(0));check(d.cancelled==4 && d.p==0);
         back.onBackProgressed(event(.0001f));tail.step(1);check(d.p==.0001f && d.cancelled==4);
+        // Finger reversals remain continuous, with immediate motion in either direction.
+        back.onBackStarted(event(0));back.onBackProgressed(event(.8f));back.onBackProgressed(event(.4f));
+        float before=d.p;back.onBackProgressed(event(.40001f));check(d.p>before && d.p-before<.0001f);
+        before=d.p;back.onBackProgressed(event(.4f));check(d.p<before && before-d.p<.0001f);
+        back.onBackProgressed(event(0));back.onBackCancelled();check(d.cancelled==5);
+        // Native dispatchers can omit the exact zero frame; a subpixel residue
+        // still finalizes immediately, without a new 240 ms cleanup animation.
+        back.onBackStarted(event(0));back.onBackProgressed(event(.8f));back.onBackProgressed(event(.001f));
+        starts=ValueAnimator.starts;back.onBackCancelled();check(d.p==0 && d.cancelled==6 && ValueAnimator.starts==starts);
+        // Feed an Android-like critically damped rollback at 120 Hz. Both
+        // preview curves must keep slowing down through the final cutoff,
+        // with no velocity bump or appended animator in the last frames.
+        for(Interpolator curve:new Interpolator[]{CubicBezierInterpolator.StandardDecelerate,PredictiveBackProgress.FULL_SCREEN})
+        for(float intensity:new float[]{.1f,1,2}) {
+            Delegate springDelegate=new Delegate();PredictiveBackReturn spring=new PredictiveBackReturn(springDelegate);
+            spring.onBackStarted(event(0));
+            for(float forward:new float[]{.0001f,.01f,.4f,.8f}) {
+                spring.onBackProgressed(event(forward));check(springDelegate.p==forward);
+            }
+            starts=ValueAnimator.starts;
+            float previousVisible=Math.min(1,curve.getInterpolation(springDelegate.p)*intensity),previousSpeed=Float.MAX_VALUE;
+            for(int frame=1;frame<=120;frame++) {
+                double t=frame/120.0,omega=Math.sqrt(1500);
+                float raw=(float)(.8*(1+omega*t)*Math.exp(-omega*t));
+                if(raw<.001f)raw=0;
+                spring.onBackProgressed(event(raw));
+                float visible=Math.min(1,curve.getInterpolation(springDelegate.p)*intensity),speed=previousVisible-visible;
+                check(speed>=-.000001f);
+                if(t>.12)check(speed<=previousSpeed+.00001f);
+                if(raw==0){check(speed<.001f);break;}
+                previousVisible=visible;previousSpeed=speed;
+            }
+            spring.onBackCancelled();check(springDelegate.cancelled==1 && springDelegate.p==0 && ValueAnimator.starts==starts);
+        }
         // Linear mode retains the system rollback, with no extra animator.
         NekoConfig.predictiveBackDecelerate=false;back.reset();starts=ValueAnimator.starts;
         back.onBackStarted(event(0));back.onBackProgressed(event(.4f));back.onBackProgressed(event(0));back.onBackCancelled();
-        check(d.p==0 && d.cancelled==5 && ValueAnimator.starts==starts);
-        back.onBackStarted(event(0));back.onBackCancelled();check(d.cancelled==6 && ValueAnimator.starts==starts);
+        check(d.p==0 && d.cancelled==7 && ValueAnimator.starts==starts);
+        back.onBackStarted(event(0));back.onBackCancelled();check(d.cancelled==8 && ValueAnimator.starts==starts);
         for(Interpolator curve:new Interpolator[]{p->p*p*p,CubicBezierInterpolator.StandardDecelerate,p->p})
         for(float start:new float[]{0,.1f,.5f,.8f,.99f}) {
             Interpolator rest=PredictiveBackProgress.continuation(curve,start);
