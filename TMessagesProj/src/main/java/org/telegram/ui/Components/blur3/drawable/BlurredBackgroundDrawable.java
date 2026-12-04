@@ -398,11 +398,21 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     public int getOutsetX() {
-        return outsetX;
+        return Math.max(outsetX, getOpticalCapturePadding());
     }
 
     public int getOutsetY() {
-        return outsetY;
+        return Math.max(outsetY, getOpticalCapturePadding());
+    }
+
+    private int getOpticalCapturePadding() {
+        int padding = requestedLiquidGlassSamplePadding;
+        if (usesIos27Glass()) {
+            final Rect bounds = boundProps.boundsWithPadding;
+            padding = Math.max(padding, dp(zxc.iconic.xenon.NekoConfig.getIos27GlassSamplePaddingDp(
+                    Math.min(bounds.width(), bounds.height()) / org.telegram.messenger.AndroidUtilities.density)));
+        }
+        return padding;
     }
 
     private int themeGeneration = org.telegram.ui.ActionBar.ThemeBind.generation();

@@ -651,6 +651,17 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private MaterialActivityTitleView materialDialogsTitle;
     private int materialTitleScroll;
     private boolean materialDialogsApplied;
+    private float ios27SearchDividerBottom = Float.NaN;
+
+    private int getIos27DimmingBottom(int headerBottom, float contentY) {
+        // Search moves the toolbar and list, but not the resting dimming edge.
+        // Store it outside the content's pan transform so the keyboard cannot
+        // drag the divider with the search field either.
+        if (Float.isNaN(ios27SearchDividerBottom) || !searchIsShowed && searchAnimationProgress == 0f) {
+            ios27SearchDividerBottom = headerBottom + contentY;
+        }
+        return Math.round(ios27SearchDividerBottom - contentY);
+    }
 
     private int materialTitleCollapseAt(float distance) {
         int titleRange = materialDialogsTitleRange();
@@ -1412,7 +1423,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             final boolean materialHeader = dialogsMaterialHeaderEnabled();
             final int listClipTop = (int) (-getY() + top + actionBarHeight);
             final int compactHeaderBottom = top + actionBar.getHeight();
-            final int dimBottom = compactHeaderBottom + Math.round(materialDialogsExtraHeight());
+            final int dimBottom = getIos27DimmingBottom(compactHeaderBottom + Math.round(materialDialogsExtraHeight()), getY());
             if (progressiveFadeController != null && canvas.isHardwareAccelerated()
                     && !org.telegram.ui.Components.IosPopupMorph.isCapturingBackdrop()) {
                 if (!progressiveFadeController.isEnabled()) {
@@ -3587,6 +3598,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public View createView(final Context context) {
+        ios27SearchDividerBottom = Float.NaN;
         if (progressiveFadeController != null) progressiveFadeController.stopContinuousUpdates();
         progressiveFadeController = null;
         dialogsTopDimOverlay = null;

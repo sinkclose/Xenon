@@ -11522,10 +11522,11 @@ if (feedIntegration != null) {
                 public void onProgressChanged(float progress) {
                     if (actionBar != null) {
                         actionBar.setChatSidebarOpen(progress > 0 || topicsPanel != null && topicsPanel.isOpen());
-                        // Use the view transform so retained navigation titles,
-                        // buttons, glass coordinates and hit targets move too.
-                        actionBar.setTranslationX(-getTopicsPanelPush());
                     }
+                    if (contentView != null) contentView.updateTopicsPanelPosition();
+                    getGlassEngine().invalidateContent(null);
+                    if (contentView != null) contentView.pinnedGlassDirty = true;
+                    if (topPanelLayout != null) topPanelLayout.invalidatePinnedGlass();
                     invalidateFadeBlur();
                     if (contentView != null) contentView.invalidate();
                 }
@@ -19354,6 +19355,28 @@ if (feedIntegration != null) {
     }
 
     public class ChatActivityFragmentView extends SizeNotifierFrameLayout {
+        private final java.util.WeakHashMap<View, Integer> topicsPanelOffsets = new java.util.WeakHashMap<>();
+
+        private boolean movesWithTopicsPanel(View child) {
+            return child != actionBar && child != topicsPanel && child != backgroundView
+                    && child != chatActivityFadeView && !(child instanceof FirstViewPage)
+                    && !(child instanceof SimpleActionBarMenuOverlay);
+        }
+
+        private void updateTopicsPanelPosition() {
+            final float push = getTopicsPanelPush();
+            if (actionBar != null) actionBar.setTranslationX(-push);
+            final int offset = Math.round(push);
+            for (int i = 0; i < getChildCount(); i++) {
+                final View child = getChildAt(i);
+                final int next = movesWithTopicsPanel(child) ? offset : 0;
+                final Integer previous = topicsPanelOffsets.get(child);
+                final int delta = (previous == null ? 0 : previous) - next;
+                if (delta != 0) child.offsetLeftAndRight(delta);
+                if (next == 0) topicsPanelOffsets.remove(child);
+                else topicsPanelOffsets.put(child, next);
+            }
+        }
         private final zxc.iconic.xenon.triangles.TriangleWallpaperRenderer triangleWallpaperRenderer =
                 new zxc.iconic.xenon.triangles.TriangleWallpaperRenderer();
         private int wallpaperOverlayCaptureSuppression;
@@ -19533,8 +19556,11 @@ if (feedIntegration != null) {
             }
             final ViewGroup root = parentChatActivity != null ? parentChatActivity.contentView : this;
             if (root == null) return;
-            final int start = Math.max(0, (int) Math.floor(top - dp(24)));
-            final int end = Math.min(root.getHeight(), (int) Math.ceil(bottom + dp(24)));
+            final int opticalPadding = NekoConfig.ios27LiquidGlass
+                    ? dp(NekoConfig.getIos27GlassSamplePaddingDp((bottom - top) / AndroidUtilities.density)) : 0;
+            final int capturePadding = Math.max(dp(24), opticalPadding);
+            final int start = Math.max(0, (int) Math.floor(top - capturePadding));
+            final int end = Math.min(root.getHeight(), (int) Math.ceil(bottom + capturePadding));
             final int width = root.getWidth();
             if (width <= 0 || end <= start || pinnedGlassNode != null && pinnedGlassNode.inRecording()) {
                 glassWallpaperSource.drawUnblurred(canvas, left, top, right, bottom);
@@ -20151,18 +20177,9 @@ if (feedIntegration != null) {
 
         @Override
         protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
-            // The header uses its actual view transform; wallpaper and the
-            // full-viewport fade capture stay in screen coordinates.
-            final float push = child != actionBar && child != topicsPanel && child != backgroundView
-                    && child != chatActivityFadeView && !(child instanceof SimpleActionBarMenuOverlay) ? getTopicsPanelPush() : 0;
-            if (push <= 0) {
-                return drawChildUnpushed(canvas, child, drawingTime);
-            }
-            canvas.save();
-            canvas.translate(-push, 0);
-            final boolean result = drawChildUnpushed(canvas, child, drawingTime);
-            canvas.restore();
-            return result;
+            // Actual view positions are shared by drawing, hit testing and glass
+            // capture. A canvas-only shift leaves retained backgrounds behind.
+            return drawChildUnpushed(canvas, child, drawingTime);
         }
 
         private boolean drawChildUnpushed(Canvas canvas, View child, long drawingTime) {
@@ -21249,6 +21266,7 @@ if (feedIntegration != null) {
                     childTop = 0;
                 }
                 child.layout(childLeft, childTop, childLeft + width, childTop + height);
+                topicsPanelOffsets.remove(child);
             }
 
             if (sideControlsButtonsLayout != null) {
@@ -21287,6 +21305,7 @@ if (feedIntegration != null) {
 
             notifyHeightChanged();
 
+            updateTopicsPanelPosition();
             checkUi_topFade();
         }
 
@@ -52562,17 +52581,9 @@ if (feedIntegration != null) {
             } else {
                 contentView.drawTrianglesForFade(c);
             }
-            // Only the list slides with the sidebar. Keep the wallpaper and the
-            // fade fixed, and map the capture bounds back into list coordinates.
-            final int save = c.save();
-            try {
-                c.translate(-sidebarOffset, 0);
-                fadeBlurCaptureRect.offset(sidebarOffset, 0);
-                contentView.drawList(c, fadeBlurCaptureRect);
-            } finally {
-                c.restoreToCount(save);
-                fadeBlurCaptureRect.offset(-sidebarOffset, 0);
-            }
+            // captureRelativeParent already sees the sidebar's actual list
+            // position. The wallpaper and full-viewport fade remain stationary.
+            contentView.drawList(c, fadeBlurCaptureRect);
         } finally {
             fadeBlurSource.endRecording();
         }
