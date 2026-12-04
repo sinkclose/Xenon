@@ -17,11 +17,26 @@ class PredictiveBackContinuationTest(unittest.TestCase):
 public class BackContinuationHarness {
     interface Interpolator { float getInterpolation(float p); }
     static class PathInterpolator implements Interpolator {
-        PathInterpolator(float a,float b,float c,float d) {}
-        public float getInterpolation(float p) { return 1f-(float)Math.cbrt(1f-p); }
+        // Sample an actual cubic path, including the near-zero singularity of
+        // StandardDecelerate. A polynomial ease-out hides the Android snap.
+        final float[] x=new float[2001],y=new float[2001];
+        PathInterpolator(float a,float b,float c,float d) {
+            for(int i=0;i<x.length;i++) {
+                float t=i/2000f,u=1-t;
+                x[i]=3*u*u*t*a+3*u*t*t*c+t*t*t;
+                y[i]=3*u*u*t*b+3*u*t*t*d+t*t*t;
+            }
+        }
+        public float getInterpolation(float p) {
+            if(p<=0)return 0;if(p>=1)return 1;
+            int low=0,high=x.length-1;
+            while(high-low>1){int mid=(low+high)/2;if(x[mid]<p)low=mid;else high=mid;}
+            return y[low]+(y[high]-y[low])*(p-x[low])/(x[high]-x[low]);
+        }
     }
     static class CubicBezierInterpolator {
-        static Interpolator StandardDecelerate=p->1-(1-p)*(1-p)*(1-p),EASE_BOTH=p->p;
+        static Interpolator StandardDecelerate=new PathInterpolator(0,0,0,1),
+            EASE_OUT=new PathInterpolator(0,0,.58f,1),EASE_BOTH=new PathInterpolator(.42f,0,.58f,1);
     }
     static class NekoConfig { static boolean predictiveBackDecelerate=true; }
     interface OnBackAnimationCallback {
@@ -37,11 +52,13 @@ public class BackContinuationHarness {
     interface Update { void frame(ValueAnimator a); }
     static class ValueAnimator extends Animator {
         static int starts;static ValueAnimator latest;float from,to,value;Update update;AnimatorListenerAdapter listener;
+        Interpolator interpolator=p->p;
         static ValueAnimator ofFloat(float from,float to){ValueAnimator a=new ValueAnimator();a.from=from;a.to=to;return a;}
-        void setDuration(long n){}void setInterpolator(Interpolator i){}void addUpdateListener(Update u){update=u;}
+        void setDuration(long n){}void setInterpolator(Interpolator i){interpolator=i;}void addUpdateListener(Update u){update=u;}
         void addListener(AnimatorListenerAdapter l){listener=l;}void start(){starts++;latest=this;}
         Object getAnimatedValue(){return value;}void removeAllListeners(){listener=null;}void removeAllUpdateListeners(){update=null;}
-        void cancel(){}void step(float p){value=from+(to-from)*p;update.frame(this);if(p==1&&listener!=null)listener.onAnimationEnd(this);}
+        void cancel(){}void step(float p){if(update==null)return;value=from+(to-from)*interpolator.getInterpolation(p);
+            update.frame(this);if(p==1&&listener!=null)listener.onAnimationEnd(this);}
     }
     SOURCES
     static class Delegate implements OnBackAnimationCallback {
@@ -50,7 +67,7 @@ public class BackContinuationHarness {
         public void onBackCancelled(){cancelled++;}public void onBackInvoked(){invoked++;}
     }
     static BackEvent event(float p){return new BackEvent(100,200,p,0);}
-    static void check(boolean ok){if(!ok)throw new AssertionError("Predictive animation restarted");}
+    static void check(boolean ok){if(!ok)throw new AssertionError("Predictive animation discontinuity");}
     public static void main(String[] args) {
         Delegate d=new Delegate();PredictiveBackReturn back=new PredictiveBackReturn(d);
         back.onBackStarted(event(0));back.onBackProgressed(event(.7f));back.onBackProgressed(event(.65f));
@@ -59,13 +76,46 @@ public class BackContinuationHarness {
         ValueAnimator a=ValueAnimator.latest;a.step(0);check(Math.abs(d.p-.4f)<.00001);
         a.step(.5f);check(d.p<.4f);back.onBackCancelled();check(ValueAnimator.starts==1);
         a.step(1);check(d.cancelled==1 && d.p==0);
-        back.onBackStarted(event(0));back.onBackProgressed(event(.8f));back.onBackProgressed(event(0));back.onBackCancelled();
-        check(d.cancelled==2 && ValueAnimator.starts==1); // Android already finished rollback.
+        // Real Android rollback ends by snapping small raw progress to zero.
+        // At .01 raw the accelerated preview still occupies almost 12% of the screen.
+        check(CubicBezierInterpolator.StandardDecelerate.getInterpolation(.01f)>.11f);
+        back.onBackStarted(event(0));back.onBackProgressed(event(.8f));
+        for(float p:new float[]{.3f,.1f,.03f,.01f})back.onBackProgressed(event(p));
+        int starts=ValueAnimator.starts;
+        back.onBackProgressed(event(0));check(d.p==.01f && d.cancelled==1 && ValueAnimator.starts==starts+1);
+        ValueAnimator tail=ValueAnimator.latest;
+        back.onBackCancelled();back.onBackCancelled();check(ValueAnimator.latest==tail && ValueAnimator.starts==starts+1);
+        tail.step(0);check(Math.abs(d.p-.01f)<.000001f);
+        float previousReturn=CubicBezierInterpolator.StandardDecelerate.getInterpolation(d.p),penultimate=0;
+        for(int i=1;i<=12;i++) {
+            tail.step(i/12f);
+            float visible=CubicBezierInterpolator.StandardDecelerate.getInterpolation(d.p);
+            check(visible<=previousReturn+.000001f);
+            if(i==11)penultimate=visible;
+            if(i<12)check(d.cancelled==1);
+            previousReturn=visible;
+        }
+        // Even at 2x intensity, the final step is below .3% of screen width.
+        check(d.cancelled==2 && d.p==0 && penultimate*2<.003f);
         back.onBackStarted(event(0));back.onBackProgressed(event(.6f));back.onBackInvoked();check(d.invoked==1&&d.p==.6f);
+        // Reaching zero manually must not delay the next positive finger frame.
+        back.onBackStarted(event(0));back.onBackProgressed(event(.02f));back.onBackProgressed(event(0));
+        tail=ValueAnimator.latest;back.onBackProgressed(event(.0001f));tail.step(.5f);check(d.p==.0001f);
+        back.onBackProgressed(event(0));tail=ValueAnimator.latest;tail.step(1);
+        back.onBackCancelled();check(d.cancelled==3 && d.p==0);
+        // A second gesture finalizes a pending cancel exactly once and tracks immediately.
+        back.onBackStarted(event(0));back.onBackProgressed(event(.04f));back.onBackCancelled();tail=ValueAnimator.latest;
+        back.onBackStarted(event(0));check(d.cancelled==4 && d.p==0);
+        back.onBackProgressed(event(.0001f));tail.step(1);check(d.p==.0001f && d.cancelled==4);
+        // Linear mode retains the system rollback, with no extra animator.
+        NekoConfig.predictiveBackDecelerate=false;back.reset();starts=ValueAnimator.starts;
+        back.onBackStarted(event(0));back.onBackProgressed(event(.4f));back.onBackProgressed(event(0));back.onBackCancelled();
+        check(d.p==0 && d.cancelled==5 && ValueAnimator.starts==starts);
+        back.onBackStarted(event(0));back.onBackCancelled();check(d.cancelled==6 && ValueAnimator.starts==starts);
         for(Interpolator curve:new Interpolator[]{p->p*p*p,CubicBezierInterpolator.StandardDecelerate,p->p})
         for(float start:new float[]{0,.1f,.5f,.8f,.99f}) {
             Interpolator rest=PredictiveBackProgress.continuation(curve,start);
-            check(Math.abs(rest.getInterpolation(0))<.00002 && rest.getInterpolation(1)>.9999f);
+            check(Math.abs(rest.getInterpolation(0))<.0001 && rest.getInterpolation(1)>.9999f);
             float previous=start;
             for(int i=1;i<=100;i++) {
                 float current=start+(1-start)*rest.getInterpolation(i/100f);

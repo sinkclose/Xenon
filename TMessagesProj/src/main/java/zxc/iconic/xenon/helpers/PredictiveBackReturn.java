@@ -4,7 +4,6 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.view.animation.Interpolator;
-import android.view.animation.PathInterpolator;
 import android.window.BackEvent;
 import android.window.OnBackAnimationCallback;
 
@@ -15,13 +14,12 @@ import zxc.iconic.xenon.NekoConfig;
 /** Shapes rollback frames sent by the Android dispatcher before onBackCancelled. */
 public final class PredictiveBackReturn implements OnBackAnimationCallback {
     private static final long RETURN_DURATION_MS = 240;
-    private static final Interpolator INVERSE_DECELERATE = new PathInterpolator(0f, 0f, 1f, 0f);
+    private static final long RETURN_TAIL_DURATION_MS = 120;
 
     private final OnBackAnimationCallback delegate;
     private BackEvent latest;
     private ValueAnimator returning;
     private float displayedProgress;
-    private float returnProgress;
     private boolean cancelling;
 
     public PredictiveBackReturn(OnBackAnimationCallback delegate) {
@@ -45,10 +43,17 @@ public final class PredictiveBackReturn implements OnBackAnimationCallback {
     public void onBackProgressed(BackEvent event) {
         if (cancelling) return;
         latest = event;
-        // Android already sends spring rollback frames. Treating stationary
-        // coordinates as cancellation started a second animator, then restarted
-        // it at release. Forward the actual frames; only an instant cancellation
-        // without rollback frames needs our local fallback below.
+        // Android's spring snaps its last small raw distance to zero. The preview
+        // easing magnifies that distance, so forwarding zero would visibly cut
+        // off the return before onBackCancelled can animate anything. Finish
+        // just that tail locally, without replacing the system's rollback.
+        if (NekoConfig.predictiveBackDecelerate && event.getProgress() == 0f && displayedProgress > 0f) {
+            if (returning == null) startReturn(RETURN_TAIL_DURATION_MS);
+            return;
+        }
+        // A finger can reach zero and move out again without cancelling. Resume
+        // live tracking immediately; stationary coordinates alone aren't release.
+        stopAnimator();
         publish(event);
     }
 
@@ -61,7 +66,7 @@ public final class PredictiveBackReturn implements OnBackAnimationCallback {
         }
         cancelling = true;
         if (returning == null) {
-            startReturn();
+            startReturn(RETURN_DURATION_MS);
         }
     }
 
@@ -80,24 +85,33 @@ public final class PredictiveBackReturn implements OnBackAnimationCallback {
         }
     }
 
-    private void startReturn() {
-        // Animate the visible decelerated distance. Convert it back to raw progress before
-        // dispatching so the preview curve does not speed up the last part of the return.
-        float start = CubicBezierInterpolator.StandardDecelerate.getInterpolation(displayedProgress);
-        returnProgress = displayedProgress;
+    private void startReturn(long duration) {
+        // Work in eased distance and invert the very same sampled curve used by
+        // the preview. A separate inverse PathInterpolator has different sampling
+        // error near zero and can itself introduce a jump on the first frame.
+        final float rawStart = displayedProgress;
+        final Interpolator curve = CubicBezierInterpolator.StandardDecelerate;
+        float start = curve.getInterpolation(rawStart);
         ValueAnimator animator = ValueAnimator.ofFloat(start, 0f);
         returning = animator;
-        animator.setDuration(RETURN_DURATION_MS);
-        animator.setInterpolator(CubicBezierInterpolator.EASE_BOTH);
+        animator.setDuration(duration);
+        // The system is already returning: don't restart from rest at the tail.
+        animator.setInterpolator(CubicBezierInterpolator.EASE_OUT);
         animator.addUpdateListener(animation -> {
             float remaining = (float) animation.getAnimatedValue();
-            returnProgress = Math.min(returnProgress, INVERSE_DECELERATE.getInterpolation(remaining));
-            publishProgress(cancelling ? returnProgress : Math.max(returnProgress, latest.getProgress()));
+            float low = 0f, high = rawStart;
+            for (int i = 0; i < 24; i++) {
+                float mid = (low + high) * .5f;
+                if (curve.getInterpolation(mid) < remaining) low = mid;
+                else high = mid;
+            }
+            publishProgress(remaining <= 0f ? 0f : Math.min(displayedProgress, (low + high) * .5f));
         });
         animator.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(Animator animation) {
                 returning = null;
+                publishProgress(0f);
                 if (cancelling) {
                     reset();
                     delegate.onBackCancelled();
