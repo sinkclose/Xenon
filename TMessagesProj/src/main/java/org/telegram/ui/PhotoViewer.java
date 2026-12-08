@@ -20148,11 +20148,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 moving = false;
             } else if (draggingDown) {
                 if (ev.getActionMasked() != MotionEvent.ACTION_CANCEL && Math.abs(dragY - ev.getY()) > getContainerViewHeight() / 6.0f) {
-                    if (enableSwipeToPiP() && (dragY - ev.getY() > 0)) {
-                        switchToPip(true);
-                    } else {
-                        closePhoto(true, false);
-                    }
+                    closePhoto(true, false);
                 } else {
                     if (pickerView.getVisibility() == View.VISIBLE) {
                         toggleActionBar(true, true);

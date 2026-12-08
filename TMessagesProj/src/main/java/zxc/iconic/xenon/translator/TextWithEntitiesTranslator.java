@@ -4,6 +4,8 @@ import com.google.net.cronet.okhttptransport.CronetInterceptor;
 
 import org.telegram.tgnet.TLRPC;
 
+import zxc.iconic.xenon.NekoConfig;
+
 import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.TimeUnit;

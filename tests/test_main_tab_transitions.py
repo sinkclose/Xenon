@@ -44,9 +44,13 @@ public class MainTabsLifecycleHarness {
         void onTransitionAnimationEnd(boolean a,boolean b) { }
         void onBecomeFullyVisible() { fullyVisible++; } void onBecomeFullyHidden() { }
     }
+    static class MainTabsActivity {
+        interface TabFragmentDelegate { void onParentTabAppear(); }
+    }
     static class State {
         Fragment fragment=new Fragment();
         boolean isResumed,isInAnimation,isFullyVisible; float lastVisibility;
+        float lastVisibilityByViewPage;
         VISIBILITY_METHOD
     }
     public static void main(String[] args) {

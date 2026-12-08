@@ -569,7 +569,7 @@ public class ChatActivity extends BaseFragment implements
     private LinkSpanDrawable.LinksTextView bottomOverlayLinksText;
     private TextView bottomOverlayText;
     private TextView bottomOverlayStartButton;
-    private ImageView bottomOverlayProgress;
+    private RadialProgressView bottomOverlayProgress;
     private int bottomOverlayProgressColorKey = Theme.key_featuredStickers_buttonText;
     private int bottomOverlayStartButtonColor;
     private int bottomOverlayLockColor, bottomOverlayBoostColor, titleHiddenRightIconColor;
@@ -10137,8 +10137,9 @@ if (feedIntegration != null) {
             return showEnter;
         });
 
-        bottomOverlayProgress = new ImageView(context);
-        bottomOverlayProgress.setImageDrawable(new CircularProgressDrawable(AndroidUtilities.dp(22), AndroidUtilities.dp(2f), 0xffffffff));
+        bottomOverlayProgress = new RadialProgressView(context, themeDelegate);
+        bottomOverlayProgress.setSize(AndroidUtilities.dp(22));
+        bottomOverlayProgress.setProgressColor(getThemedColor(Theme.key_featuredStickers_buttonText));
         bottomOverlayProgress.setVisibility(View.INVISIBLE);
         bottomOverlayProgress.setScaleX(0.1f);
         bottomOverlayProgress.setScaleY(0.1f);
@@ -53590,7 +53591,7 @@ if (feedIntegration != null) {
     private void updateThemeColorsExtra() {
         try {
             if (bottomOverlayProgress != null) {
-                if (bottomOverlayProgress.getDrawable() instanceof CircularProgressDrawable) ((CircularProgressDrawable) bottomOverlayProgress.getDrawable()).setColor(getThemedColor(bottomOverlayProgressColorKey));
+                bottomOverlayProgress.setProgressColor(getThemedColor(bottomOverlayProgressColorKey));
             }
             if (pinnedCounterTextView != null) {
                 pinnedCounterTextView.setTextColor(getThemedColor(Theme.key_chat_topPanelTitle));

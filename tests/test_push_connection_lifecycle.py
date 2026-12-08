@@ -83,6 +83,8 @@ struct ConnectionsManager {
     void scheduleTask(std::function<void()> f) { tasks.push(f); }
     void drain() { while (!tasks.empty()) { auto f = tasks.front(); tasks.pop(); f(); } }
     Datacenter *getDatacenterWithId(int) { return hasDc ? &dc : nullptr; }
+    bool engineMode = false;
+    void engineApplyPause() {}
     int64_t getCurrentTimeMonotonicMillis() { return now; }
     int64_t generateMessageId() { return ++lastPingId; }
     void setPushConnectionEnabled(bool);

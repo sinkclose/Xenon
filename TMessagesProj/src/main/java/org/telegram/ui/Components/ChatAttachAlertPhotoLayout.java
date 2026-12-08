@@ -134,6 +134,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -162,7 +163,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
     public RecyclerListView gridView;
     private GridLayoutManager layoutManager;
     private PhotoAttachAdapter adapter;
-    private EmptyTextProgressView progressView;
+    protected EmptyTextProgressView progressView;
     private FragmentFloatingButton cameraFloatingButton;
     private RecyclerViewItemRangeSelector itemRangeSelector;
     private int gridExtraSpace;
@@ -253,7 +254,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
     /** Entries of gallery rows of the current picking session: static, as {@link #selectedPhotos} that holds them is. */
     private static final GalleryPhotoPool photoPool = new GalleryPhotoPool();
 
-    private boolean loading = true;
+    protected boolean loading = true;
 
     public final static int group = 0;
     public final static int compress = 1;
@@ -780,7 +781,9 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         this.forceDarkTheme = forceDarkTheme;
         this.needCamera = needCamera && !incrementalGallery;
         this.externalCamera = needCamera && incrementalGallery;
-        GalleryStore.getInstance().addListener(galleryListener);
+        if (useGlobalGalleryStore()) {
+            GalleryStore.getInstance().addListener(galleryListener);
+        }
         if (this.needCamera) {
             NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.cameraInitied);
         }
@@ -2745,7 +2748,12 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         }
     }
 
-    private void onGalleryUpdate(GallerySnapshot current) {
+    /** V2 substitutes its own progressive loader for the global store and feeds it through here. */
+    protected boolean useGlobalGalleryStore() {
+        return true;
+    }
+
+    protected void onGalleryUpdate(GallerySnapshot current) {
         if (adapter == null) {
             return;
         }
@@ -2867,6 +2875,14 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         }
         cameraAttachAdapter.notifyDataSetChanged();
         updateAlbumsDropDown();
+    }
+
+    /** V2 hook: show the loading state while a progressive query is in flight. */
+    protected void onGalleryLoading() {
+        if (mediaEnabled && selectedAlbumEntry == null && !isNoGalleryPermissions()) {
+            loading = true;
+            progressView.showProgress();
+        }
     }
 
     public void loadGalleryPhotos() {
@@ -4670,114 +4686,6 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         }
     }
 
-    protected MediaController.AlbumEntry getGalleryAlbumEntry(boolean allMedia) {
-        return allMedia ? MediaController.allMediaAlbumEntry : MediaController.allPhotosAlbumEntry;
-    }
-
-    protected ArrayList<MediaController.AlbumEntry> getGalleryAlbums(boolean allMedia) {
-        return allMedia ? MediaController.allMediaAlbums : MediaController.allPhotoAlbums;
-    }
-
-    protected void onGalleryLoading() {
-        if (mediaEnabled && selectedAlbumEntry == null && !isNoGalleryPermissions()) {
-            loading = true;
-            progressView.showProgress();
-        }
-    }
-
-    protected MediaController.AlbumEntry getSelectedGalleryAlbum() {
-        return selectedAlbumEntry;
-    }
-
-    protected MediaController.AlbumEntry resolveGalleryAlbum(MediaController.AlbumEntry nextGallery, ArrayList<MediaController.AlbumEntry> albums) {
-        if (selectedAlbumEntry != null && selectedAlbumEntry != galleryAlbumEntry && !parentAlert.isStickerMode) {
-            for (MediaController.AlbumEntry entry : albums) {
-                if (entry.bucketId == selectedAlbumEntry.bucketId && entry.videoOnly == selectedAlbumEntry.videoOnly
-                        && (entry.bucketId != 0 || TextUtils.equals(entry.bucketName, selectedAlbumEntry.bucketName))) {
-                    return entry;
-                }
-            }
-        }
-        return nextGallery;
-    }
-
-    protected DiffUtil.DiffResult getGalleryDiff(MediaController.AlbumEntry previous, MediaController.AlbumEntry next) {
-        return null;
-    }
-
-    /** Apply a finished snapshot on the UI thread; shared with the independent V2 loader. */
-    protected void onGalleryLoaded() {
-        if (adapter == null) return;
-        MediaController.AlbumEntry previousAlbum = selectedAlbumEntry;
-        int previousGridCount = adapter.getItemCount();
-        int previousCameraCount = cameraAttachAdapter.getItemCount();
-        boolean previousCameraSpace = adapter.hasCameraSpaceRow;
-        boolean previousNoPermissions = noGalleryPermissions;
-        noGalleryPermissions = isNoGalleryPermissions();
-        MediaController.AlbumEntry nextGallery = getGalleryAlbumEntry(shouldLoadAllMedia());
-        selectedAlbumEntry = resolveGalleryAlbum(nextGallery, getGalleryAlbums(shouldLoadAllMedia()));
-        galleryAlbumEntry = nextGallery;
-        // Restore edits before binding cells from a new snapshot.
-        if (galleryAlbumEntry != null) {
-            for (Object key : selectedPhotosOrder) {
-                if (!(key instanceof Integer)) continue;
-                Object currentEntry = selectedPhotos.get(key);
-                MediaController.PhotoEntry entry = galleryAlbumEntry.photosByIds.get((Integer) key);
-                if (entry != null) {
-                    if (currentEntry instanceof MediaController.PhotoEntry && entry != currentEntry) {
-                        MediaController.PhotoEntry edited = (MediaController.PhotoEntry) currentEntry;
-                        entry.copyFrom(edited);
-                        entry.applyLivePhotoMetadata(edited);
-                        entry.isVideo = edited.isVideo;
-                        entry.orientation = edited.orientation;
-                        entry.invert = edited.invert;
-                        entry.isMuted = edited.isMuted;
-                        entry.discardLivePhoto = edited.discardLivePhoto;
-                        entry.emojiMarkup = edited.emojiMarkup;
-                        entry.gradientTopColor = edited.gradientTopColor;
-                        entry.gradientBottomColor = edited.gradientBottomColor;
-                        entry.isAttachSpoilerRevealed = edited.isAttachSpoilerRevealed;
-                        entry.coverPhoto = edited.coverPhoto;
-                        entry.coverPhotoParentObject = edited.coverPhotoParentObject;
-                        entry.coverSavedPosition = edited.coverSavedPosition;
-                        entry.effectId = edited.effectId;
-                    }
-                    selectedPhotos.put(key, entry);
-                }
-            }
-        }
-        loading = false;
-        progressView.showTextView();
-        adapter.getItemCount();
-        DiffUtil.DiffResult difference = getGalleryDiff(previousAlbum, selectedAlbumEntry);
-        boolean canUpdateGallery = incrementalGallery && mediaEnabled && !previousNoPermissions && !noGalleryPermissions
-                && previousCameraSpace == adapter.hasCameraSpaceRow;
-        if (canUpdateGallery && difference != null) {
-            adapter.notifyGalleryChanged(difference, previousAlbum.photos.size());
-            cameraAttachAdapter.notifyGalleryChanged(difference, previousAlbum.photos.size());
-        } else if (canUpdateGallery && isGalleryPrefix(previousAlbum, selectedAlbumEntry)) {
-            adapter.notifyGalleryAppended(previousGridCount);
-            cameraAttachAdapter.notifyGalleryAppended(previousCameraCount);
-        } else {
-            adapter.notifyDataSetChanged();
-            cameraAttachAdapter.notifyDataSetChanged();
-        }
-        if (selectedAlbumEntry == galleryAlbumEntry) {
-            dropDown.setText(LocaleController.getString(R.string.ChatGallery));
-        }
-        updateAlbumsDropDown();
-    }
-
-    /** Preview entries keep their identity in later snapshots; never scan a full library on UI. */
-    protected boolean isGalleryPrefix(MediaController.AlbumEntry previous, MediaController.AlbumEntry next) {
-        if (previous == null || next == null || previous.photos.isEmpty() || previous.photos.size() > 96
-                || previous.bucketId != next.bucketId || previous.videoOnly != next.videoOnly
-                || !TextUtils.equals(previous.bucketName, next.bucketName) || previous.photos.size() > next.photos.size()) return false;
-        for (int i = 0; i < previous.photos.size(); i++) {
-            if (previous.photos.get(i) != next.photos.get(i)) return false;
-        }
-        return true;
-    }
 
     private class PhotoAttachAdapter extends RecyclerListView.FastScrollAdapter {
         private static final String GALLERY_BINDING = "gallery-binding";

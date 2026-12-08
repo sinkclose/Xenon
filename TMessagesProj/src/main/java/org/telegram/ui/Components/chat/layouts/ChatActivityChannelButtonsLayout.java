@@ -737,7 +737,6 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
                 save = sideLiquid.begin(canvas);
             }
         }
-        if (child == container && containerDrawable != null) {
         if (child == container && containerDrawable != null && !centerMenuVisible) {
             tmpRect.set(
                 totalWidthLeft + dp(1), container.getTop() - dp(6),

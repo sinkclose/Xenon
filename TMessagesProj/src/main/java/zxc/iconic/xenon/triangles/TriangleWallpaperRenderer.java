@@ -12,7 +12,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ChatBackgroundDrawable;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.BackgroundGradientDrawable;
-import org.telegram.ui.Components.MotionBackgroundDrawable;
+import org.telegram.utils.wallpaper.drawable.MotionBackgroundDrawable;
 import java.util.Random;
 import static zxc.iconic.xenon.triangles.TriangleSettings.Flag.*;
 import static zxc.iconic.xenon.triangles.TriangleSettings.Value.*;

@@ -162,6 +162,7 @@ public class NekoConfig {
     public static boolean unmuteVideosWithVolumeButtons = true;
     public static boolean disableMarkdownByDefault = false;
     public static boolean localCustomEmoji = false;
+    public static boolean mapDriftingFix = false;
     public static boolean miniSenderAvatar = false;
     public static boolean hideBottomNavigationBar = false;
     public static boolean hideTimeOnSticker = false;
@@ -184,7 +185,7 @@ public class NekoConfig {
     public static boolean predictiveBackAnimation = false;
     public static boolean bottomFilterTabs = false;
     public static boolean strokeOnViews = true;
-    public static boolean disableGooeyAvatarAnimation = false;
+    public static boolean gooeyAvatarAnimation = true;
     public static int gooeyAvatarOffset = 0;
     public static boolean showMainTabs = true;
     public static boolean showMainTabsTitle = true;
@@ -493,6 +494,7 @@ public class NekoConfig {
             restrictedLanguages = preferences.getStringSet("restrictedLanguages", null);
             disableMarkdownByDefault = preferences.getBoolean("disableMarkdownByDefault", false);
             localCustomEmoji = preferences.getBoolean("localCustomEmoji", false);
+            mapDriftingFix = preferences.getBoolean("mapDriftingFix", userMcc == 460);
             miniSenderAvatar = preferences.getBoolean("miniSenderAvatar", false);
             hideBottomNavigationBar = preferences.getBoolean("hideBottomNavigationBar", false);
             showRPCError = preferences.getBoolean("showRPCError", false);
@@ -528,7 +530,14 @@ public class NekoConfig {
             predictiveBackAnimation = preferences.getBoolean("predictiveBackAnimation", false);
             bottomFilterTabs = preferences.getBoolean("bottomFilterTabs", false);
             strokeOnViews = preferences.getBoolean("strokeOnViews", true);
-            disableGooeyAvatarAnimation = preferences.getBoolean("disableGooeyAvatarAnimation", false);
+            if (preferences.contains("disableGooeyAvatarAnimation")) {
+                // migrated: the old inverted key
+                gooeyAvatarAnimation = !preferences.getBoolean("disableGooeyAvatarAnimation", false);
+                preferences.edit().remove("disableGooeyAvatarAnimation")
+                        .putBoolean("gooeyAvatarAnimation", gooeyAvatarAnimation).apply();
+            } else {
+                gooeyAvatarAnimation = preferences.getBoolean("gooeyAvatarAnimation", true);
+            }
             gooeyAvatarOffset = preferences.getInt("gooeyAvatarOffset", 0);
             showMainTabs = preferences.getBoolean("showMainTabs", true);
             showMainTabsTitle = preferences.getBoolean("showMainTabsTitle", true);
@@ -934,11 +943,19 @@ public class NekoConfig {
                 .edit().putBoolean("adaptProfileColorsToAvatar", adaptProfileColorsToAvatar).apply();
     }
 
-    public static void toggleDisableGooeyAvatarAnimation() {
-        disableGooeyAvatarAnimation = !disableGooeyAvatarAnimation;
+    public static void toggleGooeyAvatarAnimation() {
+        gooeyAvatarAnimation = !gooeyAvatarAnimation;
         SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("nekoconfig", Activity.MODE_PRIVATE);
         SharedPreferences.Editor editor = preferences.edit();
-        editor.putBoolean("disableGooeyAvatarAnimation", disableGooeyAvatarAnimation);
+        editor.putBoolean("gooeyAvatarAnimation", gooeyAvatarAnimation);
+        editor.apply();
+    }
+
+    public static void toggleMapDriftingFix() {
+        mapDriftingFix = !mapDriftingFix;
+        SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("nekoconfig", Activity.MODE_PRIVATE);
+        SharedPreferences.Editor editor = preferences.edit();
+        editor.putBoolean("mapDriftingFix", mapDriftingFix);
         editor.apply();
     }
 

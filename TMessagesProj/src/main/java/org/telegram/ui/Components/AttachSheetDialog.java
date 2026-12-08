@@ -41,6 +41,8 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.view.animation.Interpolator;
 import android.view.inputmethod.InputMethodManager;
+import android.window.OnBackAnimationCallback;
+import android.window.OnBackInvokedDispatcher;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
@@ -99,6 +101,12 @@ public abstract class AttachSheetDialog extends Dialog {
     protected final Drawable backDrawable = new DimDrawable(this::onDimAlphaChanged);
     protected boolean dimBehind = true;
     protected int dimBehindAlpha = 51;
+
+    private OnBackAnimationCallback predictiveBackCallback;
+    private OnBackInvokedDispatcher predictiveBackDispatcher;
+    private float predictiveBackDismissProgress = -1f;
+    private boolean predictiveBackTransformActive;
+    private zxc.iconic.xenon.helpers.BottomSheetPredictiveBack.Host predictiveBackHost;
 
     /** The sheet's background, drawn by the sheet itself; its padding is the shadow around it. */
     protected final Drawable shadowDrawable;
@@ -1523,6 +1531,9 @@ public abstract class AttachSheetDialog extends Dialog {
         dismissed = false;
         cancelSheetAnimation();
         backDrawable.setAlpha(0);
+        if (Build.VERSION.SDK_INT >= 34 && zxc.iconic.xenon.NekoConfig.predictiveBackAnimation) {
+            registerPredictiveBack();
+        }
         // below the window until the open animation starts (it is invisible meanwhile)
         containerView.setTranslationY(Math.max(containerView.getHeight(), container.getHeight()));
         scheduleOpenAnimation();
@@ -1604,7 +1615,7 @@ public abstract class AttachSheetDialog extends Dialog {
             }
             animators.add(ObjectAnimator.ofInt(backDrawable, AnimationProperties.COLOR_DRAWABLE_ALPHA, 0));
             currentSheetAnimation.playTogether(animators);
-            currentSheetAnimation.setDuration(duration = 250);
+            currentSheetAnimation.setDuration(duration = predictiveBackDismissProgress >= 0f ? getPredictiveBackDismissDuration() : 250);
             currentSheetAnimation.setInterpolator(CubicBezierInterpolator.EASE_OUT);
             currentSheetAnimation.addListener(new AnimatorListenerAdapter() {
                 @Override
@@ -1721,6 +1732,9 @@ public abstract class AttachSheetDialog extends Dialog {
 
     /** Removes the window at once, without an animation. */
     public void dismissInternal() {
+        if (Build.VERSION.SDK_INT >= 34) {
+            unregisterPredictiveBack();
+        }
         try {
             super.dismiss();
         } catch (Exception e) {
@@ -1731,6 +1745,97 @@ public abstract class AttachSheetDialog extends Dialog {
 
     /** Called when the sheet starts to close, before its close animation. */
     public void onDismissAnimationStart() {
+    }
+
+    /* Predictive Back (mirrors BottomSheet; the scaled view is containerView) */
+
+    public zxc.iconic.xenon.helpers.BottomSheetPredictiveBack.Host predictiveBackHost() {
+        if (predictiveBackHost == null) {
+            predictiveBackHost = new zxc.iconic.xenon.helpers.BottomSheetPredictiveBack.Host() {
+                @Override public boolean isDismissed() { return AttachSheetDialog.this.isDismissed(); }
+                @Override public ViewGroup getSheetContainer() { return containerView; }
+                @Override public void setPredictiveBackTransformActive(boolean active) { AttachSheetDialog.this.setPredictiveBackTransformActive(active); }
+                @Override public void setPredictiveBackProgress(float progress) { AttachSheetDialog.this.setPredictiveBackProgress(progress); }
+                @Override public void invalidatePredictiveBack() { container.invalidate(); }
+                @Override public void onBackPressed() { AttachSheetDialog.this.onBackPressed(); }
+                @Override public void dispatchPredictiveBack(float progress) { AttachSheetDialog.this.dispatchPredictiveBack(progress); }
+            };
+        }
+        return predictiveBackHost;
+    }
+
+    public void setPredictiveBackTransformActive(boolean active) {
+        predictiveBackTransformActive = active;
+        if (active) {
+            cancelSheetAnimation();
+        }
+        container.invalidate();
+    }
+
+    protected boolean isPredictiveBackTransformActive() {
+        return predictiveBackTransformActive;
+    }
+
+    public void setPredictiveBackProgress(float progress) {
+        final float p = Math.max(0f, Math.min(1f, progress));
+        if (dimBehind) {
+            backDrawable.setAlpha((int) (dimBehindAlpha * (1f - p)));
+        }
+    }
+
+    /** Apply Material finish timing only if the Back handler actually dismisses this sheet. */
+    public void dispatchPredictiveBack(float progress) {
+        predictiveBackDismissProgress = Math.max(0f, Math.min(1f, progress));
+        try {
+            onBackPressed();
+        } finally {
+            predictiveBackDismissProgress = -1f;
+        }
+    }
+
+    public void predictiveBackFinish() {
+        if (dismissed) {
+            return;
+        }
+        dismissed = true;
+        dismissInternal();
+    }
+
+    private int getPredictiveBackDismissDuration() {
+        final int maxDuration = com.google.android.material.motion.MotionUtils.resolveThemeDuration(
+                getContext(), com.google.android.material.R.attr.motionDurationMedium2, 300);
+        final int minDuration = com.google.android.material.motion.MotionUtils.resolveThemeDuration(
+                getContext(), com.google.android.material.R.attr.motionDurationShort3, 150);
+        return Math.round(maxDuration + (minDuration - maxDuration) * predictiveBackDismissProgress);
+    }
+
+    @RequiresApi(34)
+    private void registerPredictiveBack() {
+        if (predictiveBackCallback != null) {
+            return;
+        }
+        OnBackAnimationCallback callback = zxc.iconic.xenon.helpers.BottomSheetPredictiveBack.createCallback(this);
+        Window window = getWindow();
+        OnBackInvokedDispatcher dispatcher = window != null ? window.getOnBackInvokedDispatcher() : null;
+        if (dispatcher != null) {
+            dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback);
+            predictiveBackDispatcher = dispatcher;
+            predictiveBackCallback = callback;
+        }
+    }
+
+    @RequiresApi(34)
+    private void unregisterPredictiveBack() {
+        if (predictiveBackCallback == null) {
+            return;
+        }
+        OnBackInvokedDispatcher dispatcher = predictiveBackDispatcher;
+        if (dispatcher != null) {
+            dispatcher.unregisterOnBackInvokedCallback(predictiveBackCallback);
+        }
+        zxc.iconic.xenon.helpers.BottomSheetPredictiveBack.releaseCallback(predictiveBackCallback);
+        predictiveBackCallback = null;
+        predictiveBackDispatcher = null;
     }
 
     /** Replaces the default close animation; it ends with {@link #dismissInternal()}. */

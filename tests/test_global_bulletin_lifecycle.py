@@ -61,6 +61,9 @@ public class GlobalBulletinHarness {
         FrameLayout container;
         BottomSheet(Context context) { container = new FrameLayout(context); }
     }
+    static class AttachSheetDialog {
+        FrameLayout container;
+    }
     static class LaunchActivity {
         static BaseFragment last;
         static BaseFragment getSafeLastFragment() { return last; }

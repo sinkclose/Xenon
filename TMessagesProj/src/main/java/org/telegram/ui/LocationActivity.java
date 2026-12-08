@@ -142,6 +142,7 @@ import java.util.List;
 import java.util.Locale;
 
 import zxc.iconic.xenon.NekoConfig;
+import zxc.iconic.xenon.location.NekoLocationSource;
 
 public class LocationActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
 

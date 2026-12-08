@@ -4,91 +4,34 @@ import android.content.Context;
 import android.database.ContentObserver;
 import android.net.Uri;
 import android.os.CancellationSignal;
-import android.os.OperationCanceledException;
 import android.provider.MediaStore;
-
-import androidx.recyclerview.widget.DiffUtil;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
-import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MediaPickerGalleryLoader;
-import org.telegram.messenger.MediaPickerGalleryDiff;
-import org.telegram.messenger.NotificationCenter;
-import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.PhotoViewer;
-
-import java.util.ArrayList;
 
 /**
  * V2 owns its gallery snapshots and query lifecycle. Editing, selection, camera and sending
  * use the shared attachment UI so that both implementations have the same capabilities.
+ * Snapshots (partial first, then complete) are fed into the base layout's gallery pipeline.
  */
 public class ChatAttachAlertPhotoLayoutV2 extends ChatAttachAlertPhotoLayout {
-    private final ArrayList<MediaController.AlbumEntry> emptyAlbums = new ArrayList<>();
     private final Context applicationContext;
-    private MediaPickerGalleryLoader.Gallery gallery;
-    private MediaPickerGalleryLoader.Gallery pendingGallery;
     private CancellationSignal query;
     private boolean inFlight;
     private boolean dirty = true;
     private boolean destroyed;
     private boolean observingGallery;
     private int permissions = -1;
-    private CancellationSignal diffQuery;
-    private Runnable diffTask;
-    private MediaController.AlbumEntry diffPreviousAlbum;
-    private MediaController.AlbumEntry diffNextAlbum;
-    private DiffUtil.DiffResult galleryDiff;
-    private boolean diffReady;
     private boolean refreshScheduled;
 
     private final Runnable refresh = () -> {
         refreshScheduled = false;
         loadGalleryPhotos();
     };
-    private final Runnable applyGallery = new Runnable() {
-        @Override
-        public void run() {
-            if (destroyed || pendingGallery == null) return;
-            // PhotoViewer holds the current album array. Keep its indices and edits stable.
-            if (PhotoViewer.getInstance().isVisible()) {
-                AndroidUtilities.runOnUIThread(this, 250);
-                return;
-            }
-            MediaController.AlbumEntry previous = getSelectedGalleryAlbum();
-            MediaController.AlbumEntry next = resolveGalleryAlbum(shouldLoadAllMedia() ? pendingGallery.allMedia : pendingGallery.allPhotos,
-                    shouldLoadAllMedia() ? pendingGallery.mediaAlbums : pendingGallery.photoAlbums);
-            if (MediaPickerGalleryDiff.sameAlbum(previous, next) && !isGalleryPrefix(previous, next)
-                    && (!diffReady || diffPreviousAlbum != previous || diffNextAlbum != next)) {
-                if (diffQuery != null && diffPreviousAlbum == previous && diffNextAlbum == next) return;
-                cancelDiff();
-                diffPreviousAlbum = previous;
-                diffNextAlbum = next;
-                CancellationSignal cancellation = diffQuery = new CancellationSignal();
-                Utilities.globalQueue.postRunnable(diffTask = () -> {
-                    try {
-                        DiffUtil.DiffResult difference = MediaPickerGalleryDiff.calculate(previous, next, cancellation);
-                        AndroidUtilities.runOnUIThread(() -> {
-                            if (destroyed || diffQuery != cancellation || cancellation.isCanceled()) return;
-                            galleryDiff = difference;
-                            diffReady = true;
-                            // Recheck the album and viewer: either can change while diffing.
-                            applyGallery.run();
-                        });
-                    } catch (OperationCanceledException ignored) {
-                    }
-                });
-                return;
-            }
-            gallery = pendingGallery;
-            pendingGallery = null;
-            onGalleryLoaded();
-            cancelDiff();
-        }
-    };
+
     private final ContentObserver galleryObserver = new ContentObserver(ApplicationLoader.applicationHandler) {
         @Override
         public void onChange(boolean selfChange, Uri uri) {
@@ -104,8 +47,6 @@ public class ChatAttachAlertPhotoLayoutV2 extends ChatAttachAlertPhotoLayout {
     public ChatAttachAlertPhotoLayoutV2(ChatAttachAlert alert, Context context, boolean forceDarkTheme, boolean needCamera, Theme.ResourcesProvider resourcesProvider) {
         super(alert, context, forceDarkTheme, needCamera, resourcesProvider, true);
         applicationContext = context.getApplicationContext();
-        // Global albums belong to V1 and must not replace this picker's partial snapshot.
-        NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.albumsDidLoad);
         gridView.setItemViewCacheSize(12);
         gridView.getRecycledViewPool().setMaxRecycledViews(0, 18);
         try {
@@ -115,6 +56,12 @@ public class ChatAttachAlertPhotoLayoutV2 extends ChatAttachAlertPhotoLayout {
         } catch (Exception e) {
             FileLog.e(e);
         }
+    }
+
+    /** The global store serves the classic picker; this layout queries progressively on its own. */
+    @Override
+    protected boolean useGlobalGalleryStore() {
+        return false;
     }
 
     private void invalidateGallery() {
@@ -140,13 +87,10 @@ public class ChatAttachAlertPhotoLayoutV2 extends ChatAttachAlertPhotoLayout {
         if (permissions != granted) {
             permissions = granted;
             cancelQuery();
-            gallery = null;
             dirty = true;
-            onGalleryLoaded();
         }
         if (inFlight || dirty) onGalleryLoading();
         if (inFlight || !dirty) return;
-        boolean needsPreview = gallery == null;
         CancellationSignal cancellation = query = new CancellationSignal();
         inFlight = true;
         dirty = false;
@@ -158,13 +102,11 @@ public class ChatAttachAlertPhotoLayoutV2 extends ChatAttachAlertPhotoLayout {
                     // Keep failed queries retryable on the next opening.
                     dirty |= result == null;
                 }
-                if (result != null && (needsPreview || complete)) {
-                    cancelDiff();
-                    pendingGallery = result;
-                    AndroidUtilities.cancelRunOnUIThread(applyGallery);
-                    applyGallery.run();
-                } else if (complete && gallery == null) {
-                    onGalleryLoaded();
+                if (result != null) {
+                    onGalleryUpdate(result);
+                } else if (complete) {
+                    loading = false;
+                    progressView.showTextView();
                 }
                 if (complete && result != null && dirty) scheduleRefresh();
             });
@@ -179,24 +121,6 @@ public class ChatAttachAlertPhotoLayoutV2 extends ChatAttachAlertPhotoLayout {
             query = null;
         }
         inFlight = false;
-        pendingGallery = null;
-        cancelDiff();
-        AndroidUtilities.cancelRunOnUIThread(applyGallery);
-    }
-
-    private void cancelDiff() {
-        if (diffQuery != null) diffQuery.cancel();
-        if (diffTask != null) Utilities.globalQueue.cancelRunnable(diffTask);
-        diffQuery = null;
-        diffTask = null;
-        galleryDiff = null;
-        diffReady = false;
-        diffPreviousAlbum = diffNextAlbum = null;
-    }
-
-    @Override
-    protected DiffUtil.DiffResult getGalleryDiff(MediaController.AlbumEntry previous, MediaController.AlbumEntry next) {
-        return diffReady && diffPreviousAlbum == previous && diffNextAlbum == next ? galleryDiff : null;
     }
 
     @Override
@@ -204,16 +128,6 @@ public class ChatAttachAlertPhotoLayoutV2 extends ChatAttachAlertPhotoLayout {
         Context context = getContext();
         return !MediaPickerGalleryLoader.canRead(context, false)
                 && (!shouldLoadAllMedia() || !MediaPickerGalleryLoader.canRead(context, true));
-    }
-
-    @Override
-    protected MediaController.AlbumEntry getGalleryAlbumEntry(boolean allMedia) {
-        return gallery == null ? null : allMedia ? gallery.allMedia : gallery.allPhotos;
-    }
-
-    @Override
-    protected ArrayList<MediaController.AlbumEntry> getGalleryAlbums(boolean allMedia) {
-        return gallery == null ? emptyAlbums : allMedia ? gallery.mediaAlbums : gallery.photoAlbums;
     }
 
     @Override
@@ -252,7 +166,7 @@ public class ChatAttachAlertPhotoLayoutV2 extends ChatAttachAlertPhotoLayout {
     }
 
     private void stopLoading() {
-        if (inFlight || pendingGallery != null) dirty = true;
+        if (inFlight) dirty = true;
         cancelQuery();
         AndroidUtilities.cancelRunOnUIThread(refresh);
         refreshScheduled = false;
@@ -264,7 +178,6 @@ public class ChatAttachAlertPhotoLayoutV2 extends ChatAttachAlertPhotoLayout {
         destroyed = true;
         stopLoading();
         applicationContext.getContentResolver().unregisterContentObserver(galleryObserver);
-        gallery = null;
         super.onDestroy();
     }
 }

@@ -4443,12 +4443,6 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
     }
 
     @Override
-    protected int getSheetBackgroundColor() {
-        return currentAttachLayout != null && currentAttachLayout.hasCustomBackground()
-                ? currentAttachLayout.getCustomBackground() : getActionBarDrawableColor();
-    }
-
-    @Override
     public void show() {
         if (isShowing()) return;
         super.show();
@@ -7597,7 +7591,8 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
 
     /** The color of the sheet's background, for what draws it in its place. */
     int getSheetBackgroundColor() {
-        return sheetBackgroundColor;
+        return currentAttachLayout != null && currentAttachLayout.hasCustomBackground()
+                ? currentAttachLayout.getCustomBackground() : sheetBackgroundColor;
     }
 
     /** The grid fills its background from this y (its coordinates) down; NaN while the sheet draws it whole. */

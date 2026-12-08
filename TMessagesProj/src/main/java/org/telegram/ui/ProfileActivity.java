@@ -5514,6 +5514,16 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     profilePhotoEffects.maskTitleBlur(canvas, getWidth(), bottom, titleTop);
                     canvas.restoreToCount(save);
                 }
+                // the selection of the media hides the profile's titles, the buttons under them stay
+                if (headerTitlesAlpha < 1f && child != actionsView && child != musicView && child != balanceView) {
+                    if (headerTitlesAlpha <= 0f) {
+                        return false;
+                    }
+                    canvas.saveLayerAlpha(0, 0, getWidth(), getHeight(), (int) (0xFF * headerTitlesAlpha), Canvas.ALL_SAVE_FLAG);
+                    final boolean result = super.drawChild(canvas, child, drawingTime);
+                    canvas.restore();
+                    return result;
+                }
                 return super.drawChild(canvas, child, drawingTime);
             }
 
@@ -5572,21 +5582,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         }
                     }
                 }
-            }
-
-            @Override
-            protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
-                // the selection of the media hides the profile's titles, the buttons under them stay
-                if (headerTitlesAlpha < 1f && child != actionsView && child != musicView && child != balanceView) {
-                    if (headerTitlesAlpha <= 0f) {
-                        return false;
-                    }
-                    canvas.saveLayerAlpha(0, 0, getWidth(), getHeight(), (int) (0xFF * headerTitlesAlpha), Canvas.ALL_SAVE_FLAG);
-                    final boolean result = super.drawChild(canvas, child, drawingTime);
-                    canvas.restore();
-                    return result;
-                }
-                return super.drawChild(canvas, child, drawingTime);
             }
 
             @Override
@@ -6547,14 +6542,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     private void updateGooey() {
         avatarGooey.setGooeyEndOffsetDp(NekoConfig.gooeyAvatarOffset);
-        if (NekoConfig.disableGooeyAvatarAnimation) {
-            avatarGooey.setGooeyEnabled(false);
-            avatarGooey.setAlpha(MathUtils.clamp(1f - (pullUpProgress - 0.5f) / 0.5f, 0f, 1f));
-            if (storyView != null && playProfileAnimation != 2) {
-                storyView.setAlpha(pullUpProgress > 0 ? lerp(1.0f, 0.0f, ilerp(pullUpProgress, 0, 0.5f)) : 1.0f);
-            }
-            return;
-        }
         float v = Math.min(pullUpProgress, 0.25f) / 0.25f;
         if (isTopic) {
             avatarGooey.setAlpha(1f - v);

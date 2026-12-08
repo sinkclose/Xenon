@@ -19,6 +19,7 @@ import com.google.android.material.motion.MaterialBottomContainerBackHelper;
 import com.google.android.material.motion.MotionUtils;
 
 import org.telegram.ui.ActionBar.BottomSheet;
+import org.telegram.ui.Components.AttachSheetDialog;
 
 import java.util.ArrayList;
 
@@ -26,8 +27,32 @@ import zxc.iconic.xenon.NekoConfig;
 
 @RequiresApi(api = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 public final class BottomSheetPredictiveBack {
+    /** The sheet operations the predictive Back animation drives. Implemented by BottomSheet and AttachSheetDialog. */
+    public interface Host {
+        boolean isDismissed();
+        /** The sheet view the gesture scales. */
+        ViewGroup getSheetContainer();
+        void setPredictiveBackTransformActive(boolean active);
+        void setPredictiveBackProgress(float progress);
+        void invalidatePredictiveBack();
+        void onBackPressed();
+        void dispatchPredictiveBack(float progress);
+    }
+
     public static OnBackAnimationCallback createCallback(BottomSheet sheet) {
-        return new PredictiveBackReturn(new Callback(sheet));
+        return new PredictiveBackReturn(new Callback(new Host() {
+            @Override public boolean isDismissed() { return sheet.isDismissed(); }
+            @Override public ViewGroup getSheetContainer() { return sheet.getSheetContainer(); }
+            @Override public void setPredictiveBackTransformActive(boolean active) { sheet.setPredictiveBackTransformActive(active); }
+            @Override public void setPredictiveBackProgress(float progress) { sheet.setPredictiveBackProgress(progress); }
+            @Override public void invalidatePredictiveBack() { sheet.getContainer().invalidate(); }
+            @Override public void onBackPressed() { sheet.onBackPressed(); }
+            @Override public void dispatchPredictiveBack(float progress) { sheet.dispatchPredictiveBack(progress); }
+        }));
+    }
+
+    public static OnBackAnimationCallback createCallback(AttachSheetDialog sheet) {
+        return new PredictiveBackReturn(new Callback(sheet.predictiveBackHost()));
     }
 
     public static void releaseCallback(OnBackAnimationCallback callback) {
@@ -54,7 +79,7 @@ public final class BottomSheetPredictiveBack {
     }
 
     private static final class Callback implements OnBackAnimationCallback {
-        private final BottomSheet sheet;
+        private final Host sheet;
         private MaterialBottomContainerBackHelper helper;
         private ViewGroup view;
         private AnimatorSet runningAnim;
@@ -63,7 +88,7 @@ public final class BottomSheetPredictiveBack {
         private float lastProgress;
         private float scaleX, scaleY, pivotY;
 
-        Callback(BottomSheet sheet) {
+        Callback(Host sheet) {
             this.sheet = sheet;
         }
 
@@ -114,7 +139,7 @@ public final class BottomSheetPredictiveBack {
                 child.view.setScaleY(child.scaleY);
             }
             sheet.setPredictiveBackProgress(lastProgress);
-            sheet.getContainer().invalidate();
+            sheet.invalidatePredictiveBack();
         }
 
         @Override

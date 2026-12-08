@@ -188,7 +188,7 @@ public class NekoAppearanceSettingsActivity extends BaseNekoSettingsActivity imp
         items.add(EmojiSetCellFactory.of(emojiSetsRow, LocaleController.getString(R.string.EmojiSets)).slug("emojiSets"));
         items.add(UItem.asCheck(redesignedProfileRow, LocaleController.getString(R.string.RedesignedProfile)).setChecked(NekoConfig.redesignedProfile).slug("redesignedProfile"));
         items.add(UItem.asCheck(adaptProfileColorsToAvatarRow, LocaleController.getString(R.string.AdaptProfileColorsToAvatar)).setChecked(NekoConfig.adaptProfileColorsToAvatar).slug("adaptProfileColorsToAvatar"));
-        items.add(UItem.asCheck(disableGooeyAvatarAnimationRow, LocaleController.getString(R.string.DisableGooeyAvatarAnimation)).setChecked(NekoConfig.disableGooeyAvatarAnimation).slug("disableGooeyAvatarAnimation"));
+        items.add(UItem.asCheck(disableGooeyAvatarAnimationRow, LocaleController.getString(R.string.DisableGooeyAvatarAnimation)).setChecked(!NekoConfig.gooeyAvatarAnimation).slug("disableGooeyAvatarAnimation"));
         SeekbarConfig offsetConfig = new SeekbarConfig(
                 LocaleController.getString(R.string.GooeyAvatarOffset),
                 LocaleController.getString(R.string.GooeyAvatarOffsetLeft),
@@ -523,9 +523,9 @@ public class NekoAppearanceSettingsActivity extends BaseNekoSettingsActivity imp
             listView.adapter.update(true);
             parentLayout.rebuildAllFragmentViews(false, false);
         } else if (id == disableGooeyAvatarAnimationRow) {
-            NekoConfig.toggleDisableGooeyAvatarAnimation();
+            NekoConfig.toggleGooeyAvatarAnimation();
             if (view instanceof TextCheckCell) {
-                ((TextCheckCell) view).setChecked(NekoConfig.disableGooeyAvatarAnimation);
+                ((TextCheckCell) view).setChecked(!NekoConfig.gooeyAvatarAnimation);
             }
             showRestartBulletin();
         } else if (id == keepUnreadChatsOnTopRow) {
