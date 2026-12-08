@@ -9827,9 +9827,23 @@ public class Theme {
         patternIntensity = intensity;
         wallpaper = settings.wallpaper != null ? settings.wallpaper : wallpaper;
         Drawable drawable = settings.wallpaper;
+        prepareWallpaperTextures(drawable);
         calcBackgroundColor(drawable, 1);
         applyChatServiceMessageColor();
         return drawable;
+    }
+
+    private static void prepareWallpaperTextures(Drawable drawable) {
+        try {
+            if (drawable instanceof MotionBackgroundDrawable) {
+                final MotionBackgroundDrawable motion = (MotionBackgroundDrawable) drawable;
+                if (motion.getBitmap() != null) motion.getBitmap().prepareToDraw();
+                if (motion.getPatternBitmap() != null) motion.getPatternBitmap().prepareToDraw();
+            } else if (drawable instanceof BitmapDrawable && ((BitmapDrawable) drawable).getBitmap() != null) {
+                ((BitmapDrawable) drawable).getBitmap().prepareToDraw();
+            }
+        } catch (Throwable ignore) {
+        }
     }
 
     private static BackgroundDrawableSettings createThemeColorBackground(ThemeColorWallpaper info) {
