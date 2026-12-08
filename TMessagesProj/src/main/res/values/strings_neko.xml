@@ -370,7 +370,7 @@
     <string name="CloudConfigRestore">Restore from Cloud</string>
     <string name="CloudConfigRestoreShort">Restore</string>
     <string name="CloudConfigSyncing">Syncing...</string>
-    <string name="CloudConfigAutoSync">Auto sync</string>
+    <string name="CloudConfigAutoSync">Auto Sync</string>
     <string name="CloudConfigAutoSyncDesc">Sync to cloud automatically after making changes to Xenon Settings.</string>
     <string name="CloudConfigSyncFailed">Failed to sync settings to cloud.</string>
     <string name="CloudConfigRestoreFailed">Failed to restore settings from cloud.</string>
@@ -436,6 +436,7 @@
     <string name="AskCamera">Ask every time</string>
     <string name="FrontCamera">Front Camera</string>
     <string name="RearCamera">Rear Camera</string>
+    <string name="LastUsedCamera">Last Used</string>
     <string name="GooeyAvatarAnimation">\"Gooey\" avatar animation</string>
     <string name="JsonCopyKey">Copy Key</string>
     <string name="JsonCopyValue">Copy Value</string>
@@ -455,6 +456,8 @@
     <string name="PassQRAbout">Saves your passkey as an encrypted QR code. You can scan it to log in on another device.</string>
     <string name="PassQREncryption">Scan with Nekogram to log in.</string>
     <string name="InvalidPassQr">Invalid Passkey QR</string>
+    <string name="HideNewsFromNav">Hide from bottom navigation</string>
+    <string name="HideNewsForYou">Hide For you</string>
 
     <!-- Accessibility -->
     <string name="AccessibilitySettings">Accessibility settings</string>

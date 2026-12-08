@@ -83,6 +83,7 @@ import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.PopupNotificationActivity;
 import org.telegram.ui.Stories.recorder.StoryEntry;
 import org.telegram.ui.Wallet.GramWallet;
+import org.telegram.ui.Wallet.CurrenciesController;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -427,6 +428,10 @@ public class NotificationsController extends BaseController implements Notificat
     private String getGramTransferNotification(MessageObject messageObject, String name) {
         TLRPC.TL_messageActionGramTransfer action = (TLRPC.TL_messageActionGramTransfer) messageObject.messageOwner.action;
         boolean unknown = UserObject.isService(messageObject.getDialogId());
+        if (unknown && !TextUtils.isEmpty(action.onramp_provider_name)) {
+            return LocaleController.formatString(R.string.NotificationGramTransferOnramp, GramWallet.formatGramsWithUnit(action.amount),
+                CurrenciesController.capitalizeFirstLetter(action.onramp_provider_name, java.util.Locale.getDefault()));
+        }
         boolean comment = !action.comment_encrypted && !TextUtils.isEmpty(action.comment);
         int stringId = unknown
                 ? (comment ? R.string.NotificationGramTransferUnknownComment : R.string.NotificationGramTransferUnknown)
@@ -2017,7 +2022,9 @@ public class NotificationsController extends BaseController implements Notificat
                             TLRPC.TL_messageActionStarGiftUnique.class,
                             TLRPC.TL_messageActionPaidMessagesPrice.class,
                             TLRPC.TL_messageActionPaidMessagesRefunded.class,
-                            TLRPC.TL_messageActionGiftTon.class
+                            TLRPC.TL_messageActionGiftTon.class,
+                            TLRPC.TL_messageActionBotInvite.class,
+                            TLRPC.TL_messageActionStarGiftOnchainOffer.class
                     )) {
                         return messageObject.messageText.toString();
                     } else if (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionPhoneCall) {
@@ -2667,7 +2674,8 @@ public class NotificationsController extends BaseController implements Notificat
                         if (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionGramTransfer) {
                             msg = getGramTransferNotification(messageObject, name);
                         } else if (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionChangeCreator ||
-                            messageObject.messageOwner.action instanceof TLRPC.TL_messageActionNewCreatorPending) {
+                            messageObject.messageOwner.action instanceof TLRPC.TL_messageActionNewCreatorPending ||
+                            messageObject.messageOwner.action instanceof TLRPC.TL_messageActionBotInvite) {
                             msg = messageObject.messageText.toString();
                         } else if (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionSetSameChatWallPaper) {
                             msg = LocaleController.getString(R.string.WallpaperSameNotification);
@@ -2690,7 +2698,7 @@ public class NotificationsController extends BaseController implements Notificat
                             msg = messageObject.messageText.toString();
                         } else if (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionStarGift || messageObject.messageOwner.action instanceof TLRPC.TL_messageActionGiftPremium || messageObject.messageOwner.action instanceof TLRPC.TL_messageActionGiftTon) {
                             msg = messageObject.messageText.toString();
-                        } else if (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionStarGiftUnique) {
+                        } else if (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionStarGiftUnique || messageObject.messageOwner.action instanceof TLRPC.TL_messageActionStarGiftOnchainOffer) {
                             msg = messageObject.messageText.toString();
                         } else if (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionSuggestBirthday) {
                             msg = messageObject.messageText.toString();
@@ -3717,12 +3725,12 @@ public class NotificationsController extends BaseController implements Notificat
             intent.putExtra("currentAccount", currentAccount);
 
             IconCompat icon;
-            if (person != null && person.getIcon() != null) {
-                icon = person.getIcon();
+            if (avatar != null) {
+                icon = IconCompat.createWithAdaptiveBitmap(avatar);
             } else if (user != null) {
-                icon = IconCompat.createWithResource(ApplicationLoader.applicationContext, user.bot ? R.drawable.book_bot_adaptvie : R.drawable.book_user_adaptvie);
+                icon = IconCompat.createWithResource(ApplicationLoader.applicationContext, user.bot ? R.drawable.book_bot : R.drawable.book_user);
             } else {
-                icon = IconCompat.createWithResource(ApplicationLoader.applicationContext, R.drawable.book_group_adaptvie);
+                icon = IconCompat.createWithResource(ApplicationLoader.applicationContext, R.drawable.book_group);
             }
             if (supportsBubble) {
                 NotificationCompat.BubbleMetadata.Builder bubbleBuilder =
@@ -5902,16 +5910,27 @@ public class NotificationsController extends BaseController implements Notificat
 
     public static Person.Builder loadRoundAvatar(long dialogId, File avatar, Person.Builder personBuilder) {
         if (dialogId == UserObject.OAUTH) {
-            personBuilder.setIcon(IconCompat.createWithResource(ApplicationLoader.applicationContext, R.mipmap.ic_launcher));
+            personBuilder.setIcon(IconCompat.createWithResource(ApplicationLoader.applicationContext, R.drawable.ic_launcher_dr));
             return personBuilder;
         }
         if (avatar != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             try {
-                Bitmap bitmap = BitmapFactory.decodeFile(avatar.getAbsolutePath());
-                if (bitmap == null) {
-                    return personBuilder;
-                }
-                IconCompat icon = IconCompat.createWithAdaptiveBitmap(MediaDataController.convertBitmapToAdaptive(bitmap));
+                Bitmap bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(avatar), (decoder, info, src) -> {
+                    decoder.setPostProcessor((canvas) -> {
+                        Path path = new Path();
+                        path.setFillType(Path.FillType.INVERSE_EVEN_ODD);
+                        int width = canvas.getWidth();
+                        int height = canvas.getHeight();
+                        path.addRoundRect(0, 0, width, height, width / 2, width / 2, Path.Direction.CW);
+                        Paint paint = new Paint();
+                        paint.setAntiAlias(true);
+                        paint.setColor(Color.TRANSPARENT);
+                        paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC));
+                        canvas.drawPath(path, paint);
+                        return PixelFormat.TRANSLUCENT;
+                    });
+                });
+                IconCompat icon = IconCompat.createWithBitmap(bitmap);
                 personBuilder.setIcon(icon);
             } catch (Throwable ignore) {
 

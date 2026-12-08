@@ -20,7 +20,6 @@ import app.nekogram.translator.TranSmartTranslator;
 import app.nekogram.translator.YandexTranslator;
 import app.nekogram.translator.YouDaoTranslator;
 import okhttp3.OkHttpClient;
-import zxc.iconic.xenon.NekoConfig;
 import zxc.iconic.xenon.helpers.CronetHelper;
 import zxc.iconic.xenon.translator.deepl.DeepLOAuth;
 import zxc.iconic.xenon.translator.html.TranslationEntities;

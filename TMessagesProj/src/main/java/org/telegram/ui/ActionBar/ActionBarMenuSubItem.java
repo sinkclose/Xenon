@@ -485,6 +485,10 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
         subtextView.setText(text);
     }
 
+    public TextView getSubtextView() {
+        return subtextView;
+    }
+
     public void setAnimatedSubtextColorKey(int colorKey) {
         if (animatedSubtextView != null) {
             animatedSubtextView.setTextColor(getThemedColor(colorKey));

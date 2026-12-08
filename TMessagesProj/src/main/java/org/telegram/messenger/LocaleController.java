@@ -699,19 +699,6 @@ public class LocaleController {
         languages.add(localeInfo);
         languagesDict.put(localeInfo.shortName, localeInfo);
 
-        localeInfo = new LocaleInfo();
-        localeInfo.name = "日本語";
-        localeInfo.nameEnglish = "Japanese";
-        localeInfo.shortName = "ja_raw";
-        localeInfo.baseLangCode = null;
-        localeInfo.isRtl = false;
-        localeInfo.pathToFile = "unofficial";
-        localeInfo.pluralLangCode = "ja";
-        localeInfo.builtIn = true;
-        languages.add(localeInfo);
-        languagesDict.put(localeInfo.getKey(), localeInfo);
-        languagesDict.put("ja", localeInfo);
-
         loadOtherLanguages();
         if (remoteLanguages.isEmpty()) {
             AndroidUtilities.runOnUIThread(() -> loadRemoteLanguages(UserConfig.selectedAccount));
@@ -944,7 +931,7 @@ public class LocaleController {
 
     public void checkForcePatchLangpack(int currentAccount, Runnable ifDone) {
         String lng = LocaleController.getCurrentLanguageName();
-        boolean shouldPatch = MessagesController.getInstance(currentAccount).checkResetLangpack > 0 && !MessagesController.getGlobalMainSettings().getBoolean("langpack_patched" + lng, false) && !patching;
+        boolean shouldPatch = MessagesController.getInstance(currentAccount).config.checkResetLangpack.get() > 0 && !MessagesController.getGlobalMainSettings().getBoolean("langpack_patched" + lng, false) && !patching;
         if (shouldPatch) {
             patching = true;
             reloadCurrentRemoteLocale(currentAccount, null, true, () -> AndroidUtilities.runOnUIThread(() -> {
@@ -2144,7 +2131,7 @@ public class LocaleController {
         if (languageOverride != null) {
             LocaleInfo toSet = currentLocaleInfo;
             currentLocaleInfo = null;
-            applyLanguage(toSet, false, true, UserConfig.selectedAccount);
+            applyLanguage(toSet, false, false, UserConfig.selectedAccount);
         } else {
             Locale newLocale = newConfig.locale;
             if (newLocale != null) {
@@ -4582,7 +4569,7 @@ public class LocaleController {
 
     // patch to force reinstalling of langpack in case some strings are missing after 9.0
     private boolean shouldReinstallLangpack(String lng) {
-        int mustBeCount = MessagesController.getInstance(UserConfig.selectedAccount).checkResetLangpack;
+        int mustBeCount = MessagesController.getInstance(UserConfig.selectedAccount).config.checkResetLangpack.get();
         if (mustBeCount <= 0) {
             return false;
         }

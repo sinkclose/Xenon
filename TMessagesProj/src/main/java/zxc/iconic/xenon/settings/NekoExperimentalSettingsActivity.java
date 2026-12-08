@@ -176,7 +176,7 @@ public class NekoExperimentalSettingsActivity extends BaseNekoSettingsActivity {
                 LocaleController.getString(R.string.DisableOpeningFailureBottomsheetDesc))
                 .slug("disableOpeningFailureBottomsheet").setChecked(NekoConfig.disableOpeningFailureBottomsheet));
         items.add(UItem.asCheck(useCamera2ApiRow, LocaleController.getString(R.string.UseCamera2Api), LocaleController.getString(R.string.UseCamera2ApiDesc)).slug("useCamera2Api").setChecked(NekoConfig.useCamera2Api));
-        if (!MessagesController.getInstance(currentAccount).getfileExperimentalParams) {
+        if (!MessagesController.getInstance(currentAccount).config.getfileExperimentalParams.get()) {
             items.add(TextSettingsCellFactory.of(downloadSpeedBoostRow, LocaleController.getString(R.string.DownloadSpeedBoost), switch (NekoConfig.downloadSpeedBoost) {
                 case NekoConfig.BOOST_NONE ->
                         LocaleController.getString(R.string.DownloadSpeedBoostNone);

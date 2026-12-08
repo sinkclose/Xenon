@@ -70,6 +70,7 @@ public class NekoConfig {
     public static final int CAMERA_FRONT = 0;
     public static final int CAMERA_REAR = 1;
     public static final int CAMERA_ASK = 2;
+    public static final int CAMERA_LAST = 3;
 
     public static final int TEXT_SPOILER_DEFAULT = 0;
     public static final int TEXT_SPOILER_SIMPLE = 1;
@@ -116,7 +117,7 @@ public class NekoConfig {
     public static int transcribeProvider = TRANSCRIBE_PREMIUM;
     public static String cfAccountID = "";
     public static String cfApiToken = "";
-    public static int cameraInVideoMessages = CAMERA_FRONT;
+    public static int cameraInVideoMessages = CAMERA_LAST;
     public static int textSpoilerMode = TEXT_SPOILER_DEFAULT;
     public static int mediaSpoilerMode = MEDIA_SPOILER_TELEGRAM;
     public static boolean spoilerExtendToLineEnd = false;
@@ -168,6 +169,8 @@ public class NekoConfig {
     public static boolean newMarkdownParser = true;
     public static boolean markdownParseLinks = true;
     public static boolean hideStories = false;
+    public static boolean hideNewsForYou = true;
+    public static boolean hideNewsFromNav = false;
     public static boolean quickForward = false;
     public static boolean reducedColors = false;
     public static boolean ignoreContentRestriction = false;
@@ -502,6 +505,8 @@ public class NekoConfig {
             showQrCode = preferences.getBoolean("showQrCode", false);
             showOpenIn = preferences.getBoolean("showOpenIn", false);
             hideStories = preferences.getBoolean("hideStories", false);
+            hideNewsForYou = preferences.getBoolean("hideNewsForYou", true);
+            hideNewsFromNav = preferences.getBoolean("hideNewsFromNav", false);
             quickForward = preferences.getBoolean("quickForward", false);
             reducedColors = preferences.getBoolean("reducedColors", false);
             ignoreContentRestriction = preferences.getBoolean("ignoreContentRestriction", false);
@@ -586,7 +591,7 @@ public class NekoConfig {
             advancedGlassGlareAngle = preferences.getFloat("advancedGlassGlareAngle", DEFAULT_ADVANCED_GLASS_GLARE_ANGLE);
             advancedGlassTintPercent = preferences.getInt("advancedGlassTintPercent", DEFAULT_ADVANCED_GLASS_TINT_PERCENT);
             advancedGlassTintBlackWhite = preferences.getBoolean("advancedGlassTintBlackWhite", DEFAULT_ADVANCED_GLASS_TINT_BLACK_WHITE);
-            cameraInVideoMessages = preferences.getInt("cameraInVideoMessages", CAMERA_FRONT);
+            cameraInVideoMessages = preferences.getInt("cameraInVideoMessages", CAMERA_LAST);
             textSpoilerMode = preferences.getInt("textSpoilerMode", TEXT_SPOILER_DEFAULT);
             mediaSpoilerMode = preferences.getInt("mediaSpoilerMode", MEDIA_SPOILER_TELEGRAM);
             spoilerExtendToLineEnd = preferences.getBoolean("spoilerExtendToLineEnd", false);
@@ -1508,6 +1513,22 @@ public class NekoConfig {
         SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("nekoconfig", Activity.MODE_PRIVATE);
         SharedPreferences.Editor editor = preferences.edit();
         editor.putBoolean("hideStories", hideStories);
+        editor.apply();
+    }
+
+    public static void toggleHideNewsForYou() {
+        hideNewsForYou = !hideNewsForYou;
+        SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("nekoconfig", Activity.MODE_PRIVATE);
+        SharedPreferences.Editor editor = preferences.edit();
+        editor.putBoolean("hideNewsForYou", hideNewsForYou);
+        editor.apply();
+    }
+
+    public static void toggleHideNewsFromNav() {
+        hideNewsFromNav = !hideNewsFromNav;
+        SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("nekoconfig", Activity.MODE_PRIVATE);
+        SharedPreferences.Editor editor = preferences.edit();
+        editor.putBoolean("hideNewsFromNav", hideNewsFromNav);
         editor.apply();
     }
 
