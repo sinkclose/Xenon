@@ -542,8 +542,11 @@ public class ChatInputViewsContainer extends FrameLayout implements LiquidTouchD
         super.dispatchDraw(canvas);
     }
 
+    /** The union shader is skipped while the chat opens: the separate surfaces draw instead. */
+    public boolean glassUnionPaused;
+
     private boolean drawIosGlassGroup(Canvas canvas, float visibility) {
-        if (Build.VERSION.SDK_INT < 33 || !canvas.isHardwareAccelerated() || iosGlassGroupFailed
+        if (glassUnionPaused || Build.VERSION.SDK_INT < 33 || !canvas.isHardwareAccelerated() || iosGlassGroupFailed
                 || (!liquidTouchAllowed() && !LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS))) return false;
         if (iosGlassGroup == null) {
             iosGlassGroup = LiquidGlassInputGroup.acquirePrepared(iosGroupMembers.length, onIosGlassGroupReady);

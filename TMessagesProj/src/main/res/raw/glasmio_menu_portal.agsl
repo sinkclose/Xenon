@@ -108,13 +108,14 @@ half4 main(float2 coord) {
         point.x > drawingBounds.z || point.y > drawingBounds.w) return half4(0.0);
     float3 field = liquidFieldGradient(point);
     float inside = -field.x;
-    float aa = max(abs(liquidFieldGradient(point + float2(1.0, 0.0)).x - field.x) +
-        abs(liquidFieldGradient(point + float2(0.0, 1.0)).x - field.x), 0.0001);
-    float coverage = inside < -5.0 ? 0.0 : clamp(inside / aa + 0.5, 0.0, 1.0);
     if (preserveCoverage > .5) {
         if (inside < 0.0 || inside >= height) return content.eval(coord);
         return content.eval(coord + amount * field.yz * (1.0 - sqrt(clamp(inside / height * (2.0 - inside / height), 0.0, 1.0))));
     }
+    if (inside < -5.0) return half4(0.0);
+    float aa = max(abs(liquidFieldGradient(point + float2(1.0, 0.0)).x - field.x) +
+        abs(liquidFieldGradient(point + float2(0.0, 1.0)).x - field.x), 0.0001);
+    float coverage = clamp(inside / aa + 0.5, 0.0, 1.0);
     if (coverage < 0.0039215686) return half4(0.0);
     float t = clamp(inside / max(height, 0.0001), 0.0, 1.0);
     float profile = sqrt(max(1.0 - (1.0 - t) * (1.0 - t), 0.0));

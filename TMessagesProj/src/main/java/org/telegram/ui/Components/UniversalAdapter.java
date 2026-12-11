@@ -297,6 +297,17 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
         }
     }
 
+    @Override
+    public void notifyDataSetChanged() {
+        if (listView != null && listView.isComputingLayout()) {
+            listView.post(() -> {
+                if (!listView.isComputingLayout()) super.notifyDataSetChanged();
+            });
+        } else {
+            super.notifyDataSetChanged();
+        }
+    }
+
     public void update(boolean animated) {
         if (listView != null && listView.isComputingLayout()) {
             listView.post(() -> updateInternal(animated));

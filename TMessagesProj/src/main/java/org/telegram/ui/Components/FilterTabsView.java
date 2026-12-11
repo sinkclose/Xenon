@@ -1439,11 +1439,14 @@ public class FilterTabsView extends FrameLayout {
             }
         });
         listView.setAdaptiveOverScroll();
-        addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, TABS_HEIGHT_DP, bottomFilterTabs() ? Gravity.BOTTOM : Gravity.TOP));
+        addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, tabsHeightDp(), bottomFilterTabs() ? Gravity.BOTTOM : Gravity.TOP));
+    }
+
+    public static int tabsHeightDp() {
+        return Md3FilterTabsHelper.isEnabled() ? 41 : 36;
     }
 
     // "Show All Chats" banner under the tabs, in the same glass pill, while a tab shows only unread chats
-    public static final int TABS_HEIGHT_DP = 36;
     public static final int UNREAD_ONLY_BANNER_HEIGHT_DP = 48;
 
     private UnreadOnlyBanner unreadOnlyBanner;
@@ -1516,7 +1519,7 @@ public class FilterTabsView extends FrameLayout {
         unreadOnlyBannerVisible = visible;
         if (visible && unreadOnlyBanner == null) {
             unreadOnlyBanner = new UnreadOnlyBanner(getContext());
-            addView(unreadOnlyBanner, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, UNREAD_ONLY_BANNER_HEIGHT_DP, bottomFilterTabs() ? Gravity.BOTTOM : Gravity.TOP, 0, bottomFilterTabs() ? 0 : TABS_HEIGHT_DP, 0, bottomFilterTabs() ? TABS_HEIGHT_DP : 0));
+            addView(unreadOnlyBanner, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, UNREAD_ONLY_BANNER_HEIGHT_DP, bottomFilterTabs() ? Gravity.BOTTOM : Gravity.TOP, 0, bottomFilterTabs() ? 0 : tabsHeightDp(), 0, bottomFilterTabs() ? tabsHeightDp() : 0));
         }
         if (unreadOnlyBannerAnimator != null) {
             unreadOnlyBannerAnimator.cancel();
@@ -2073,7 +2076,7 @@ public class FilterTabsView extends FrameLayout {
                 updateTabsWidths();
             }
         }
-        final int height = getPaddingTop() + dp(TABS_HEIGHT_DP) + getPaddingBottom() + (int) getUnreadOnlyBannerHeight();
+        final int height = getPaddingTop() + dp(tabsHeightDp()) + getPaddingBottom() + (int) getUnreadOnlyBannerHeight();
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
     }
 

@@ -133,29 +133,26 @@ public final class LiquidGlassInputGroup {
             previousIos27 = ios27;
             for (BlurredBackgroundDrawable member : members) if (member != null) member.updateColors();
         }
-        float left = bounds[sourceIndex].left, top = bounds[sourceIndex].top;
-        float right = bounds[sourceIndex].right, bottom = bounds[sourceIndex].bottom;
+        // The sampling source can be hidden or offscreen while other members remain visible.
+        float left = Float.POSITIVE_INFINITY, top = Float.POSITIVE_INFINITY;
+        float right = Float.NEGATIVE_INFINITY, bottom = Float.NEGATIVE_INFINITY;
+        // A member far off the screen must not stretch the shaded layer (a 2000 px wide union). Members are kept or
+        // dropped whole, never cut at the clip, so a visible glass keeps its full shape, edge and shadow.
+        final boolean clipKnown = canvas.getClipBounds(clipTmp);
+        final float reach = AndroidUtilities.dp(160);
         for (int i = 0; i < members.length; i++) {
-            if (members[i] == null || alpha[i] <= 0f || bounds[i].isEmpty()) continue;
+            if (members[i] == null || alpha[i] <= 0f || members[i].getAlpha() == 0 || bounds[i].isEmpty()) continue;
+            if (clipKnown && (bounds[i].right < clipTmp.left - reach || bounds[i].left > clipTmp.right + reach
+                    || bounds[i].bottom < clipTmp.top - reach || bounds[i].top > clipTmp.bottom + reach)) continue;
             left = Math.min(left, bounds[i].left); top = Math.min(top, bounds[i].top);
             right = Math.max(right, bounds[i].right); bottom = Math.max(bottom, bounds[i].bottom);
         }
+        if (right <= left || bottom <= top) return;
         int margin = AndroidUtilities.dp(ios27 ? NekoConfig.getIos27GlassSamplePaddingDp(
                 Math.min(right - left, bottom - top) / AndroidUtilities.density) : 12);
         int x = (int) Math.floor(left) - margin, y = (int) Math.floor(top) - margin;
         int width = (int) Math.ceil(right) - x + margin, height = (int) Math.ceil(bottom) - y + margin;
-        if (width <= 0 || height <= 0) return;
-        // Pixels past the visible clip (plus the sampling margin) are never seen, but the
-        // shader would still run on them, e.g. a member positioned off the screen.
-        if (canvas.getClipBounds(clipTmp)) {
-            final int clippedLeft = Math.max(x, clipTmp.left - margin), clippedTop = Math.max(y, clipTmp.top - margin);
-            final int clippedRight = Math.min(x + width, clipTmp.right + margin), clippedBottom = Math.min(y + height, clipTmp.bottom + margin);
-            if (clippedRight <= clippedLeft || clippedBottom <= clippedTop) return;
-            x = clippedLeft;
-            y = clippedTop;
-            width = clippedRight - clippedLeft;
-            height = clippedBottom - clippedTop;
-        }
+        if (width <= 0 || height <= 0 || canvas.quickReject(x, y, x + width, y + height)) return;
         if (effectWidth != width || effectHeight != height) {
             shader.setFloatUniform("resolution", (float) width, (float) height);
             effectWidth = width;

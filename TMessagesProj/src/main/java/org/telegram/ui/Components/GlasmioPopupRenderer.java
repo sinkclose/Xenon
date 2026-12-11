@@ -111,7 +111,8 @@ class GlasmioPopupRenderer {
         shader.setFloatUniform("smoothing",f.smoothing);
     }
     void draw(Canvas canvas,View content,float contentX,float contentY,GlasmioMenuMotion f,RectF target,int tint,IosPopupInteraction interaction) {
-        int group=f.separate?canvas.saveLayerAlpha(null,Math.round(255*f.contentProgress)):canvas.save();
+        int group=f.separate && f.contentProgress < 1f
+                ? canvas.saveLayerAlpha(null,Math.round(255*f.contentProgress)) : canvas.save();
         float guard=AndroidUtilities.dp(92);
         RectF b=f.bounds,s=f.sourceLobe;
         updateViewport(f, target, guard);
@@ -206,20 +207,25 @@ class GlasmioPopupRenderer {
             }
         }
         materialSurface.setRenderEffect(optical ? RenderEffect.createRuntimeShaderEffect(optics, "img") : null);
-        materialMask.setPosition(0, 0, w, h);
-        c = materialMask.beginRecording();
-        c.drawRenderNode(materialSurface);
-        materialMask.endRecording();
-        bind(materialMaskShader, f, left, top);
-        materialMaskShader.setFloatUniform("contentOrigin", 0f, 0f);
-        materialMaskShader.setFloatUniform("drawingBounds", 0f, 0f, (float) w, (float) h);
-        materialMaskShader.setFloatUniform("preserveCoverage", optical && ios27 ? 1f : 0f);
-        materialMaskShader.setFloatUniform("height", glassEnabled ? f.lensHeight : 0f);
-        materialMaskShader.setFloatUniform("amount", glassEnabled ? -f.lensAmount : 0f);
-        materialMask.setRenderEffect(RenderEffect.createRuntimeShaderEffect(materialMaskShader, "content"));
+        // iOS 27 already supplies coverage. Without lens displacement the mask is an identity pass.
+        boolean direct = optical && ios27 && (f.lensHeight == 0f || f.lensAmount == 0f);
+        if (!direct) {
+            materialMask.setPosition(0, 0, w, h);
+            c = materialMask.beginRecording();
+            c.drawRenderNode(materialSurface);
+            materialMask.endRecording();
+            bind(materialMaskShader, f, left, top);
+            materialMaskShader.setFloatUniform("contentOrigin", 0f, 0f);
+            materialMaskShader.setFloatUniform("drawingBounds", 0f, 0f, (float) w, (float) h);
+            materialMaskShader.setFloatUniform("preserveCoverage", optical && ios27 ? 1f : 0f);
+            materialMaskShader.setFloatUniform("height", glassEnabled ? f.lensHeight : 0f);
+            materialMaskShader.setFloatUniform("amount", glassEnabled ? -f.lensAmount : 0f);
+            materialMask.setRenderEffect(RenderEffect.createRuntimeShaderEffect(materialMaskShader, "content"));
+        }
         int materialSave = canvas.save();
         canvas.translate(left, top);
-        canvas.drawRenderNode(materialMask);
+        if (direct) canvas.clipRect(0, 0, w, h);
+        canvas.drawRenderNode(direct ? materialSurface : materialMask);
         canvas.restoreToCount(materialSave);
         if (glassEnabled && !ios27 && highlight26 == null) {
             highlight26 = GlassShaderCache.acquireMenuHighlight26(onOpticsReady);

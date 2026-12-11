@@ -11,6 +11,7 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MediaPickerGalleryLoader;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.utils.gallery.GallerySnapshot;
 
 /**
  * V2 owns its gallery snapshots and query lifecycle. Editing, selection, camera and sending
@@ -64,6 +65,19 @@ public class ChatAttachAlertPhotoLayoutV2 extends ChatAttachAlertPhotoLayout {
         return false;
     }
 
+    private GallerySnapshot latest;
+
+    @Override
+    protected GallerySnapshot initialGallery() {
+        return latest;
+    }
+
+    @Override
+    protected void onGalleryUpdate(GallerySnapshot current) {
+        latest = current;
+        super.onGalleryUpdate(current);
+    }
+
     private void invalidateGallery() {
         if (destroyed) return;
         dirty = true;
@@ -111,7 +125,6 @@ public class ChatAttachAlertPhotoLayoutV2 extends ChatAttachAlertPhotoLayout {
                 if (complete && result != null && dirty) scheduleRefresh();
             });
         }), "media-picker-v2");
-        worker.setPriority(Thread.MIN_PRIORITY);
         worker.start();
     }
 

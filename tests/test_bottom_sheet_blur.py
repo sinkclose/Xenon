@@ -14,6 +14,7 @@ class BackdropBlurTest(unittest.TestCase):
         source = (ROOT / 'TMessagesProj/src/main/java/zxc/iconic/xenon/helpers/WindowBackdropBlur.java').read_text(encoding='utf-8')
         source = re.sub(r'^(?:package |import |@RequiresApi).*\n', '', source, flags=re.M)
         source = source.replace('public final class WindowBackdropBlur', 'static final class WindowBackdropBlur')
+        source = source.replace('android.view.ViewTreeObserver', 'ViewTreeObserver')
         harness = r'''
 import java.util.*;
 import java.util.function.*;
@@ -33,7 +34,7 @@ public class BackdropHarness {
         void removeAllUpdateListeners() { update = null; } void removeAllListeners() { listener = null; }
         void finish() { if (update != null) update.accept(this); if (listener != null) listener.onAnimationEnd(this); }
     }
-    static class CubicBezierInterpolator { static final Object EASE_OUT_QUINT = new Object(); }
+    static class CubicBezierInterpolator { static final Object DEFAULT = new Object(), EASE_OUT_QUINT = new Object(); }
     static class Shader { enum TileMode { CLAMP } }
     static class RenderEffect {
         float radius;
@@ -44,11 +45,22 @@ public class BackdropHarness {
         <T> T getSystemService(Class<T> c) { return c.cast(manager); }
         Executor getMainExecutor() { return Runnable::run; }
     }
+    static class ViewTreeObserver {
+        interface OnPreDrawListener { boolean onPreDraw(); }
+        boolean isAlive() { return true; }
+        void addOnPreDrawListener(OnPreDrawListener l) {}
+        void removeOnPreDrawListener(OnPreDrawListener l) {}
+    }
     static class View {
         interface OnAttachStateChangeListener { void onViewAttachedToWindow(View v); void onViewDetachedFromWindow(View v); }
         Context context; boolean attached = true; Object params = new WindowManager.LayoutParams();
         List<OnAttachStateChangeListener> listeners = new ArrayList<>(); RenderEffect effect; View root = this;
         View(Context c) { context = c; }
+        ViewTreeObserver getViewTreeObserver() { return new ViewTreeObserver(); }
+        Object getWindowToken() { return root; }
+        void post(Runnable r) { r.run(); }
+        void removeCallbacks(Runnable r) {}
+        void invalidate() {}
         Context getContext() { return context; } boolean isAttachedToWindow() { return attached; }
         void addOnAttachStateChangeListener(OnAttachStateChangeListener l) { listeners.add(l); }
         void removeOnAttachStateChangeListener(OnAttachStateChangeListener l) { listeners.remove(l); }
@@ -66,6 +78,7 @@ public class BackdropHarness {
     static class WindowManager {
         static class LayoutParams {
             static final int FLAG_BLUR_BEHIND = 4; int flags, blur;
+            void copyFrom(LayoutParams p) { flags = p.flags; blur = p.blur; }
             int getBlurBehindRadius() { return blur; } void setBlurBehindRadius(int r) { blur = r; }
         }
         boolean enabled = true; List<Consumer<Boolean>> listeners = new ArrayList<>();
@@ -100,6 +113,14 @@ public class BackdropHarness {
         pending.attach(); check(((WindowManager.LayoutParams)pending.params).blur == 25, "apply on attach");
         waiting.animateTo(0, 100, true); ValueAnimator.last.finish();
         check(c.manager.listeners.isEmpty() && WindowBackdropBlur.FALLBACKS.isEmpty(), "animated release cleanup");
+        Window picker = new Window(c);
+        WindowBackdropBlur attach = new WindowBackdropBlur(picker, bg, true);
+        attach.setRadius(40);
+        check(bg.effect.radius == 40 && picker.params.blur == 0, "blur the chat, not the picker");
+        attach.setRadius(20);
+        check(bg.effect.radius == 20, "partial dismissal");
+        picker.decor.detach();
+        check(bg.effect == null && WindowBackdropBlur.FALLBACKS.isEmpty(), "picker detach restores chat");
     }
 '''
         java_home = os.environ.get('JAVA_HOME')

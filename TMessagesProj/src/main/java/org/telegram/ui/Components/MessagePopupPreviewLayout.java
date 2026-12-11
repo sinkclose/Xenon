@@ -1,7 +1,6 @@
 package org.telegram.ui.Components;
 
 import android.animation.Animator;
-import android.animation.AnimatorSet;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
@@ -44,7 +43,6 @@ public class MessagePopupPreviewLayout extends FrameLayout implements IosPopupMo
     private final int[] location = new int[2], targetLocation = new int[2];
     private float preferredX, preferredY;
     private ValueAnimator animator;
-    private AnimatorSet menuAnimator;
     private float progress, sourceY;
     private long lastFrame;
     private boolean sourceInitialized, closing, overflow, drawingMessage, opening;
@@ -336,7 +334,6 @@ public class MessagePopupPreviewLayout extends FrameLayout implements IosPopupMo
     }
 
     public void close(Runnable afterReturn) {
-        if (menuAnimator != null) { menuAnimator.cancel(); menuAnimator = null; }
         if (closing) return;
         closing = true;
         clearTextSelection();
@@ -390,14 +387,12 @@ public class MessagePopupPreviewLayout extends FrameLayout implements IosPopupMo
         }
         animator = ValueAnimator.ofFloat(progress, target);
         boolean ios = zxc.iconic.xenon.NekoConfig.iosPopups;
-        if (menuAnimator != null) { menuAnimator.cancel(); menuAnimator = null; }
-        if (!ios && target == 1) menuAnimator = org.telegram.ui.ActionBar.ActionBarPopupWindow.startMenuAnimation(menu);
         if (ios && target == 0) IosPopupMorph.closeEmbedded(menu);
         animator.setDuration(500);
         animator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
         animator.addUpdateListener(animation -> {
             progress = (float) animation.getAnimatedValue();
-            if (ios || target == 0) menu.setAlpha(ios ? 1f : progress);
+            menu.setAlpha(ios ? 1f : progress);
             invalidate();
         });
         animator.addListener(new AnimatorListenerAdapter() {
@@ -538,8 +533,8 @@ public class MessagePopupPreviewLayout extends FrameLayout implements IosPopupMo
             // Start only after layout: the first preview frame exactly matches the live cell.
             animateTo(1f, null);
         }
-        super.dispatchDraw(canvas);
         if (transitionClosing) {
+            super.dispatchDraw(canvas);
             if (transitionMessage != null) {
                 int saved = canvas.save();
                 canvas.translate(drawnBounds.left, drawnBounds.top);
@@ -570,6 +565,11 @@ public class MessagePopupPreviewLayout extends FrameLayout implements IosPopupMo
                 - scroll.getScrollY() + column.getTranslationY();
         float targetY = MessagePopupPreviewGeometry.destinationTop(viewport.top, placeholderTop, scroll.getScrollY());
         float y = MessagePopupPreviewGeometry.position(sourceY, targetY, progress) - location[1];
+        // Keep the reaction strip and actions below the moving message in both directions.
+        if (!zxc.iconic.xenon.NekoConfig.iosPopups) {
+            menu.setTranslationY(y - (placeholderTop - location[1]));
+        }
+        super.dispatchDraw(canvas);
         drawnBounds.set(x, y, x + sourceBounds.width(), y + sourceBounds.height());
         int saved = canvas.save();
         // The inset viewport positions the scroller and menu; it must not cut the
@@ -682,7 +682,6 @@ public class MessagePopupPreviewLayout extends FrameLayout implements IosPopupMo
     }
 
     public void dispose() {
-        if (menuAnimator != null) { menuAnimator.cancel(); menuAnimator = null; }
         clearTextSelection();
         removeCallbacks(selectionScrollStopped);
         cancelOverscrollAnimation();

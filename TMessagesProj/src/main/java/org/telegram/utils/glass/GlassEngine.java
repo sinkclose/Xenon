@@ -288,6 +288,12 @@ public class GlassEngine {
         otherGenerationId++;
     }
 
+    /** The capture regions are computed again from the glasses' current bounds on the next frame. */
+    public void invalidatePositions() {
+        externalCapturePositionInvalidated = true;
+        otherGenerationId++;
+    }
+
     /** Writes what the capture's recording depends on (see {@link GlassCaptureSignature}), once per drawn frame. */
     public interface CaptureSignatureWriter {
         void write(@NonNull GlassCaptureSignature out);

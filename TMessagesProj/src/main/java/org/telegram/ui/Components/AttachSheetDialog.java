@@ -14,6 +14,7 @@ import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
 import android.animation.TimeAnimator;
 import android.animation.ValueAnimator;
+import android.app.Activity;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.res.Configuration;
@@ -73,6 +74,9 @@ import org.telegram.utils.glass.GlassEngine;
 
 import java.util.ArrayList;
 
+import zxc.iconic.xenon.NekoConfig;
+import zxc.iconic.xenon.helpers.WindowBackdropBlur;
+
 /**
  * The window of the chat attach menu: an edge to edge dialog whose root ({@link #container}) gets the system bars, the
  * cutout and the keyboard from its window insets ({@link SheetInsets}, {@link #keyboardInsets}), and lays the sheet
@@ -101,6 +105,7 @@ public abstract class AttachSheetDialog extends Dialog {
     protected final Drawable backDrawable = new DimDrawable(this::onDimAlphaChanged);
     protected boolean dimBehind = true;
     protected int dimBehindAlpha = 51;
+    private WindowBackdropBlur backdropBlur;
 
     private OnBackAnimationCallback predictiveBackCallback;
     private OnBackInvokedDispatcher predictiveBackDispatcher;
@@ -1386,6 +1391,10 @@ public abstract class AttachSheetDialog extends Dialog {
 
     /** The dim's alpha changed: the root redraws the sides, the sheet the part above its edge. */
     protected void onDimAlphaChanged() {
+        if (backdropBlur != null && NekoConfig.blurSmoothly && dimBehindAlpha > 0) {
+            // The same dim tracks opening, dragging, predictive back and cancellation.
+            backdropBlur.setRadius(NekoConfig.blurOverlayRadius * 4f * backDrawable.getAlpha() / dimBehindAlpha);
+        }
         container.invalidate();
         if (containerView != null) {
             containerView.invalidate();
@@ -1531,6 +1540,16 @@ public abstract class AttachSheetDialog extends Dialog {
         dismissed = false;
         cancelSheetAnimation();
         backDrawable.setAlpha(0);
+        if (Build.VERSION.SDK_INT >= 31 && NekoConfig.blurOverlay && !NekoConfig.disableBlurBs && getWindow() != null) {
+            Activity activity = AndroidUtilities.findActivity(getContext());
+            if (activity != null && !activity.isFinishing()) {
+                View background = activity.findViewById(android.R.id.content);
+                backdropBlur = new WindowBackdropBlur(getWindow(), background, background != null);
+                if (!NekoConfig.blurSmoothly || !dimBehind || dimBehindAlpha == 0) {
+                    backdropBlur.setRadius(NekoConfig.blurOverlayRadius * 4f);
+                }
+            }
+        }
         if (Build.VERSION.SDK_INT >= 34 && zxc.iconic.xenon.NekoConfig.predictiveBackAnimation) {
             registerPredictiveBack();
         }
@@ -1732,6 +1751,10 @@ public abstract class AttachSheetDialog extends Dialog {
 
     /** Removes the window at once, without an animation. */
     public void dismissInternal() {
+        if (backdropBlur != null) {
+            backdropBlur.release();
+            backdropBlur = null;
+        }
         if (Build.VERSION.SDK_INT >= 34) {
             unregisterPredictiveBack();
         }

@@ -357,11 +357,17 @@ public class NekoLiquidGlassSettingsActivity extends BaseNekoSettingsActivity {
 
         if (id == ios27LiquidGlassRow) {
             NekoConfig.toggleIos27LiquidGlass();
+            if (view instanceof TextCheckCell) {
+                ((TextCheckCell) view).setChecked(NekoConfig.ios27LiquidGlass);
+            }
             listView.adapter.update(true);
             listView.post(this::invalidatePreview);
             showRestartBulletin();
         } else if (id == ios27GlassTintBlackWhiteRow) {
             NekoConfig.toggleIos27GlassTintBlackWhite();
+            if (view instanceof TextCheckCell) {
+                ((TextCheckCell) view).setChecked(NekoConfig.ios27GlassTintBlackWhite);
+            }
             listView.adapter.update(true);
             listView.post(this::invalidatePreview);
         } else if (id == liquidGlassFlagRow) {

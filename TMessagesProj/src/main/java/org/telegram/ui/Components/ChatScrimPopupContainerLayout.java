@@ -81,10 +81,8 @@ public class ChatScrimPopupContainerLayout extends LinearLayout {
             if (popupWindowLayout.getSwipeBack() != null && popupWindowLayout.getSwipeBack().getMeasuredWidth() > maxWidth) {
                 maxWidth = popupWindowLayout.getSwipeBack().getMeasuredWidth();
             }
-            final LayoutParams popupLayoutParams = (LayoutParams) popupWindowLayout.getLayoutParams();
-            final int popupWidth = popupWindowLayout.getMeasuredWidth() + popupLayoutParams.leftMargin + popupLayoutParams.rightMargin;
-            if (popupWidth > maxWidth) {
-                maxWidth = popupWidth;
+            if (popupWindowLayout.getMeasuredWidth() > maxWidth) {
+                maxWidth = popupWindowLayout.getMeasuredWidth();
             }
             if (reactionsLayout.showCustomEmojiReaction()) {
                 widthMeasureSpec = MeasureSpec.makeMeasureSpec(maxWidth, MeasureSpec.EXACTLY);

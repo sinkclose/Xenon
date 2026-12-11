@@ -2024,6 +2024,13 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
             } else {
                 albums = gallery.photoAlbums;
             }
+            dropDownAlbums = new ArrayList<>(albums.size());
+            for (GalleryAlbum album : albums) {
+                if (album.bucketId == 0) dropDownAlbums.add(album);
+            }
+            for (GalleryAlbum album : albums) {
+                if (album.bucketId != 0) dropDownAlbums.add(album);
+            }
         } else {
             dropDownAlbums = new ArrayList<>();
         }
@@ -2751,6 +2758,10 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
     /** V2 substitutes its own progressive loader for the global store and feeds it through here. */
     protected boolean useGlobalGalleryStore() {
         return true;
+    }
+
+    protected GallerySnapshot initialGallery() {
+        return GalleryStore.getInstance().snapshot();
     }
 
     protected void onGalleryUpdate(GallerySnapshot current) {
@@ -4139,7 +4150,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
             cameraView.setAlpha(mediaEnabled ? 1.0f : 0.2f);
             cameraView.setEnabled(mediaEnabled);
         }
-        gallery = GalleryStore.getInstance().snapshot();
+        gallery = initialGallery();
         pendingGallery = null;
         AndroidUtilities.cancelRunOnUIThread(pendingGalleryRunnable);
         if ((parentAlert.baseFragment instanceof ChatActivity || parentAlert.getChat() != null) && parentAlert.avatarPicker == 0) {

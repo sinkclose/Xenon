@@ -30963,6 +30963,7 @@ if (feedIntegration != null) {
                 };
             }
             openAnimationEnded = false;
+            if (chatInputViewsContainer != null) chatInputViewsContainer.glassUnionPaused = true;
             if (!backward) {
                 openAnimationStartTime = SystemClock.elapsedRealtime();
             }
@@ -31000,6 +31001,11 @@ if (feedIntegration != null) {
         if (isOpen) {
             checkShowBlur(false);
             openAnimationEnded = true;
+            if (chatInputViewsContainer != null) {
+                chatInputViewsContainer.glassUnionPaused = false;
+                chatInputViewsContainer.invalidate();
+                getGlassEngine().invalidatePositions();
+            }
             invalidateFadeBlur();
             getNotificationCenter().onAnimationFinish(transitionAnimationIndex);
             NotificationCenter.getGlobalInstance().onAnimationFinish(transitionAnimationGlobalIndex);
