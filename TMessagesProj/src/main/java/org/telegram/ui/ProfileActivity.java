@@ -6502,7 +6502,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
      * They swap only where they are the same, never crossfade.
      */
     private void updateHeaderBlurViews() {
-        if (headerBlurView == null || headerFadeView == null) {
+        if (headerBlurView == null || headerFadeView == null || simpleActionBar == null) {
             return;
         }
         final boolean media = sharedMediaLayout != null && sharedMediaLayout.getParent() == listView && sharedMediaLayout.isAttachedToWindow();

@@ -2454,6 +2454,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             titleViews[0].setAlpha(1f);
             titleViews[0].setTranslationY(0);
             titleViews[0].setText(value);
+            titleViews[0].requestLayout();
             titleViews[0].setVisibility(TextUtils.isEmpty(value) ? INVISIBLE : VISIBLE);
         }
 
@@ -2470,6 +2471,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             final SimpleTextView now = titleViews[0];
             now.animate().cancel();
             now.setText(value);
+            now.requestLayout();
             now.setVisibility(VISIBLE);
             now.setAlpha(0f);
             now.setTranslationY(fromBottom ? dp(16) : -dp(16));
@@ -2578,6 +2580,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             for (SimpleTextView view : titleViews) {
                 if (view != null && view.getVisibility() != GONE) {
                     updateTitleTypography(view);
+                    view.forceLayout();
                     view.measure(MeasureSpec.makeMeasureSpec(available, MeasureSpec.AT_MOST),
                         MeasureSpec.makeMeasureSpec(dp(materialActivityHeader ? 32 : 24) + view.getPaddingTop() + view.getPaddingBottom(), MeasureSpec.AT_MOST));
                 }
