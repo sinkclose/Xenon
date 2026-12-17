@@ -786,7 +786,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (!iosInputLayout) return;
         boolean expanded = messageEditText != null && !TextUtils.isEmpty(AndroidUtilities.getTrimmedString(messageEditText.getTextToUse()))
                 || forceShowSendButton || richDraftActive || editingMessageObject != null || audioToSend != null || videoToSendMessageObject != null
-                || slowModeTimer > 0 && !isSlowModeIgnored()
+                || slowModeTimer > 0 && !isSlowModeIgnored() && !showIosCountdown()
                 || isLiveComment && getStarsPrice() > 0 || animatorIsBlockedByStreaming.getValue();
         if (iosInputExpanded == expanded && (animated || iosInputProgress == (expanded ? 1f : 0f))) return;
         iosInputExpanded = expanded;
@@ -1006,6 +1006,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         updateIosAttachButton();
         if (enabled && sideButtons != null) sideButtons.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_ATTACH, false, false);
         sendButton.setLeadingFillExtension(enabled ? dp(10) : 0);
+        refreshSlowModeHint();
         updateIosInputState(false);
         updateIosEmojiButtons();
         updateIosExpandButtonParent();
@@ -1023,7 +1024,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     private boolean isIosRecordButtonDisabled() {
-        return iosInputLayout && NekoConfig.hideRecordButton;
+        return iosInputLayout && (NekoConfig.hideRecordButton || showIosCountdown());
     }
 
     private void updateIosExpandButtonParent() {
@@ -11454,6 +11455,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             slowModeTimer = 0;
             updateSlowModeDeadline();
         }
+        refreshSlowModeHint();
         if (!isInScheduleMode()) {
             checkSendButton(true);
         }
@@ -12083,6 +12085,12 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (messageEditText == null) {
             return;
         }
+        if (showIosCountdown() && iosSlowModeHint != null && overrideHint == null) {
+            SpannableStringBuilder hint = new SpannableStringBuilder(iosSlowModeHint);
+            hint.setSpan(new SlowModeHintSpan(), 0, hint.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            messageEditText.setHintText(hint, false);
+            return;
+        }
         if (overrideHint != null) {
             messageEditText.setHintText(overrideHint, animated);
             messageEditText.setHintText2(overrideHint2, animated);
@@ -12615,6 +12623,10 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     private boolean sendMessageInternalHost(boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars, boolean allowConfirm) {
+        if (scheduleDate == 0 && showIosCountdown()) {
+            if (delegate != null) delegate.onUpdateSlowModeButton(sendButton, true, slowModeButton.getText());
+            return false;
+        }
         final boolean allowConfirmFinal = allowConfirm && !animatorEphemeralMessageVisibility.getValue();
 
         final Runnable send = () -> {
@@ -13254,6 +13266,72 @@ public class ChatActivityEnterView extends FrameLayout implements
         return encryptedChat == null || AndroidUtilities.getPeerLayerVersion(encryptedChat.layer) >= 101;
     }
 
+    private String iosSlowModeHint;
+
+    private final class SlowModeHintSpan extends android.text.style.ReplacementSpan {
+        private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        SlowModeHintSpan() {
+            ink.setTextSize(dpf2(17));
+            ink.setStrokeCap(Paint.Cap.ROUND);
+            ink.setStrokeWidth(dpf2(1.4f));
+        }
+
+        @Override
+        public int getSize(Paint paint, CharSequence text, int start, int end, Paint.FontMetricsInt fm) {
+            if (fm != null) ink.getFontMetricsInt(fm);
+            return dp(20) + (int) Math.ceil(ink.measureText(text, start, end));
+        }
+
+        @Override
+        public void draw(Canvas canvas, CharSequence text, int start, int end, float x,
+                         int top, int y, int bottom, Paint paint) {
+            ink.setColor(paint.getColor());
+            ink.setStyle(Paint.Style.FILL);
+            canvas.drawText(text, start, end, x + dp(20), y, ink);
+            float cx = x + dpf2(8), cy = y + (ink.ascent() + ink.descent()) / 2f + dpf2(1);
+            ink.setStyle(Paint.Style.STROKE);
+            canvas.drawCircle(cx, cy, dpf2(6.5f), ink);
+            canvas.drawLine(cx - dpf2(1.5f), cy - dpf2(8.5f), cx + dpf2(1.5f), cy - dpf2(8.5f), ink);
+            int save = canvas.save();
+            long remaining = slowModeDeadlineRealtime - SystemClock.elapsedRealtime();
+            if (remaining > 0 && remaining <= 30000 && messageEditText != null && messageEditText.length() == 0) {
+                canvas.rotate((1000 - remaining % 1000) * .36f, cx, cy);
+                messageEditText.postInvalidateOnAnimation();
+            }
+            canvas.drawLine(cx, cy, cx, cy - dpf2(4), ink);
+            canvas.restoreToCount(save);
+        }
+    }
+
+    private boolean showIosCountdown() {
+        return useIosSlowMode() || (slowModeTimer >= Integer.MAX_VALUE - 1 && isIosLikeInputField()
+                && info != null && info.slowmode_seconds > 0 && editingMessageObject == null
+                && slowModeButton != null && !slowModeButton.isPremiumMode && !isSlowModeIgnored());
+    }
+
+    private boolean useIosSlowMode() {
+        return isIosLikeInputField() && slowModeTimer > 0 && slowModeTimer < Integer.MAX_VALUE - 1
+                && info != null && info.slowmode_seconds > 0 && editingMessageObject == null
+                && slowModeButton != null && !slowModeButton.isPremiumMode && !isSlowModeIgnored();
+    }
+
+    private void refreshSlowModeHint() {
+        String hint = showIosCountdown() && !TextUtils.isEmpty(slowModeButton.getText())
+                ? slowModeButton.getText().toString() : null;
+        if (!TextUtils.equals(iosSlowModeHint, hint)) {
+            if ((hint == null || iosSlowModeHint == null) && iosInputLayout && audioVideoButtonContainer != null && audioVideoSendButton != null) {
+                audioVideoButtonContainer.setAlpha(audioVideoButtonContainerForbidden || showIosCountdown() ? .5f : 1f);
+                audioVideoSendButton.setColorFilter(new PorterDuffColorFilter(getThemedColor(
+                        isIosRecordButtonDisabled() ? Theme.key_chat_messagePanelHint : Theme.key_glass_defaultIcon), PorterDuff.Mode.SRC_IN));
+            }
+            iosSlowModeHint = hint;
+            if (hint != null && slowModeButton.getVisibility() == VISIBLE) setSlowModeButtonVisible(false);
+            updateFieldHint(false);
+            if (sendButton != null) sendButton.invalidate();
+        }
+    }
+
     private boolean isSlowModeIgnored() {
         return isInScheduleMode() || animatorEphemeralMessageVisibility.getValue() || canQueueSlowModeMessages();
     }
@@ -13294,8 +13372,13 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
         updateSendButtonPaid();
         final CharSequence message = messageEditText == null ? "" : AndroidUtilities.getTrimmedString(messageEditText.getTextToUse());
+        if (showIosCountdown() && message.length() == 0 && !forceShowSendButton && !richDraftActive
+                && audioToSend == null && videoToSendMessageObject == null && !isLiveComment
+                && !animatorIsBlockedByStreaming.getValue() && audioVideoButtonContainer.getVisibility() != VISIBLE) {
+            animated = false;
+        }
         boolean shownSendButton = false;
-        if (slowModeTimer > 0 && slowModeTimer != Integer.MAX_VALUE && !isSlowModeIgnored()) {
+        if (slowModeTimer > 0 && slowModeTimer != Integer.MAX_VALUE && !isSlowModeIgnored() && !showIosCountdown()) {
             if (slowModeButton.getVisibility() != VISIBLE) {
                 if (animated) {
                     if (runningAnimationType == 5) {
@@ -13486,7 +13569,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     }
                 }
             }
-        } else if (message.length() > 0 || forceShowSendButton || richDraftActive || audioToSend != null || videoToSendMessageObject != null || slowModeTimer == Integer.MAX_VALUE && !isSlowModeIgnored() || isLiveComment && getStarsPrice() > 0 || animatorIsBlockedByStreaming.getValue()) {
+        } else if (message.length() > 0 || forceShowSendButton || richDraftActive || audioToSend != null || videoToSendMessageObject != null || slowModeTimer == Integer.MAX_VALUE && !isSlowModeIgnored() && !showIosCountdown() || isLiveComment && getStarsPrice() > 0 || animatorIsBlockedByStreaming.getValue()) {
             shownSendButton = true;
             final String caption = messageEditText == null ? null : messageEditText.getCaption();
             boolean showBotButton = caption != null && (getSendButtonInternal().getVisibility() == VISIBLE || expandStickersButton != null && expandStickersButton.getVisibility() == VISIBLE);
@@ -13918,7 +14001,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             getSendButtonInternal().getVisibility() == VISIBLE ||
             cancelBotButton.getVisibility() == VISIBLE ||
             expandStickersButton != null && expandStickersButton.getVisibility() == VISIBLE ||
-            slowModeButton.getVisibility() == VISIBLE
+            slowModeButton.getVisibility() == VISIBLE ||
+            showIosCountdown() && audioVideoButtonContainer.getVisibility() != VISIBLE
         ) {
             if (animated) {
                 if (runningAnimationType == 2) {
@@ -14153,7 +14237,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     private void setSlowModeButtonVisible(boolean visible) {
-        slowModeButton.setVisibility(visible ? VISIBLE : GONE);
+        slowModeButton.setVisibility(visible && !showIosCountdown() ? VISIBLE : GONE);
         updateSlowModeButtonLayout();
         if (iosInputLayout) requestLayout();
     }
@@ -15607,7 +15691,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             cancelBotButton.setScaleY(0.1f);
             cancelBotButton.setAlpha(0.0f);
             cancelBotButton.setVisibility(GONE);
-            if (slowModeTimer > 0 && !isSlowModeIgnored()) {
+            if (slowModeTimer > 0 && !isSlowModeIgnored() && !showIosCountdown()) {
                 if (slowModeTimer == Integer.MAX_VALUE) {
                     getSendButtonInternal().setScaleX(1.0f);
                     getSendButtonInternal().setScaleY(1.0f);
