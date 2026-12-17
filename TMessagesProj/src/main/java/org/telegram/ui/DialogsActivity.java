@@ -2020,7 +2020,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private int getSearchTopBarHeight() {
-        return isIosBottomSearch() ? (actionBar.getOccupyStatusBar() ? statusBarHeight : 0) : actionBar.getMeasuredHeight();
+        return isIosBottomSearch() ? statusBarHeight + dp(8) : actionBar.getMeasuredHeight();
     }
 
     private float getSearchFieldAdditionOffset() {
@@ -3534,6 +3534,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
             @Override
             public boolean dispatchTouchEvent(MotionEvent ev) {
+                if (isIosBottomSearch() && searching && !isActionModeShowed()) return false;
                 if (fragmentSearchField != null && fragmentSearchField.getAlpha() > 0 && animatorSearchVisible.getValue()) {
                     return false;
                 }
@@ -5863,7 +5864,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
             @Override
             public boolean dispatchTouchEvent(MotionEvent ev) {
-                return !actionBar.isActionModeShowed() && super.dispatchTouchEvent(ev);
+                return !(isIosBottomSearch() && searching) && !actionBar.isActionModeShowed() && super.dispatchTouchEvent(ev);
             }
         };
         dialogStoriesCell.setActionBar(actionBar);
