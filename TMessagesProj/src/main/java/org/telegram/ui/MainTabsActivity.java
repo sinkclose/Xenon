@@ -135,6 +135,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private float lastIosSearchBlur = Float.NaN;
     private float lastTabsSearchBlur = Float.NaN;
     private int iosSearchImeInset;
+    private final int[] searchWindowPosition = new int[2];
     private int iosSearchImeTargetInset;
     private int iosSearchImeAnimationCount;
     private android.animation.ValueAnimator iosSearchImeFallback;
@@ -1488,7 +1489,14 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             searchLp.bottomMargin = margin;
             iosBottomSearch.setLayoutParams(searchLp);
         }
-        float keyboardOffset = Math.max(0, iosSearchImeInset - navigationBarHeight) * p;
+        int imeOverlap = iosSearchImeInset;
+        if (settingsSearchOwner != null && imeOverlap > 0 && contentView.isLaidOut()) {
+            // Some window layouts already shorten or pan the pager for the IME.
+            contentView.getLocationInWindow(searchWindowPosition);
+            int bottomGap = contentView.getRootView().getHeight() - searchWindowPosition[1] - contentView.getHeight();
+            imeOverlap -= Math.max(0, bottomGap);
+        }
+        float keyboardOffset = Math.max(0, imeOverlap - navigationBarHeight) * p;
         int updateHeight = updateLayoutWrapper.isUpdateLayoutVisible() ? dp(UpdateLayoutWrapper.HEIGHT) : 0;
         iosBottomSearch.setTranslationY(-keyboardOffset - updateHeight * (1f - p));
         tabsView.setSearchSurface(enabled ? iosBottomSearch : null);
