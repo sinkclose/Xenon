@@ -5137,6 +5137,13 @@ if (feedIntegration != null) {
         }
         final boolean centeredPill = NekoConfig.useCenteredChatHeader() && !NonIslandHelper.chatElements();
         final boolean textOnlyPill = centeredPill && avatarPlacement != NekoConfig.AVATAR_PLACEMENT_CENTER;
+        // Saved Messages uses its options button, not the user's own portrait.
+        if (avatarPlacement == NekoConfig.AVATAR_PLACEMENT_RIGHT && chatMode == 0
+                && getDialogId() == getUserConfig().getClientUserId()) {
+            avatarContainer.getAvatarImageView().setVisibility(View.GONE);
+            avatarContainer.setCommunityItemVisible(false);
+        }
+        actionBar.avatarRightBigger = false;
         final boolean avatarRight = avatarPlacement == NekoConfig.AVATAR_PLACEMENT_RIGHT && !NonIslandHelper.chatElements() && avatarContainer.hasVisibleAvatar();
         avatarOnRight = avatarRight;
         updateChatBackUnread();
