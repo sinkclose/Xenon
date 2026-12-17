@@ -27,7 +27,8 @@ import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundPro
 public final class IosBottomSearchView extends FrameLayout {
     public interface ProgressListener { void onProgress(float progress); }
     private final Theme.ResourcesProvider provider;
-    private final FragmentSearchField field;
+    private final FragmentSearchField dialogsField;
+    private FragmentSearchField field;
     private final View searchButton;
     private final ImageView closeButton;
     private final android.graphics.drawable.Drawable loupe;
@@ -50,18 +51,18 @@ public final class IosBottomSearchView extends FrameLayout {
 
     public IosBottomSearchView(Context context, Theme.ResourcesProvider provider,
             FragmentSearchField field, BlurredBackgroundDrawableViewFactory factory,
-            Runnable open, Runnable close, ProgressListener listener, java.util.function.BooleanSupplier neutralTint) {
+            Runnable open, Runnable close, ProgressListener listener) {
         super(context);
         this.provider = provider;
-        this.field = field;
+        this.field = dialogsField = field;
         this.listener = listener;
         closeAction = close;
         setWillNotDraw(false);
         setClipChildren(false);
         setClipToPadding(false);
         loupe = context.getDrawable(R.drawable.outline_search_1_24).mutate();
-        fieldGlass = factory.create(this, BlurredBackgroundProviderImpl.mainTabs(provider, neutralTint));
-        closeGlass = factory.create(this, BlurredBackgroundProviderImpl.mainTabs(provider, neutralTint));
+        fieldGlass = factory.create(this, BlurredBackgroundProviderImpl.mainTabs(provider));
+        closeGlass = factory.create(this, BlurredBackgroundProviderImpl.mainTabs(provider));
         glassMembers = new BlurredBackgroundDrawable[]{fieldGlass, closeGlass};
         fieldGlass.setPadding(0);
         closeGlass.setPadding(0);
@@ -131,7 +132,22 @@ public final class IosBottomSearchView extends FrameLayout {
         applyProgress(progress);
     }
     public boolean isActive() { return active; }
-    public FragmentSearchField getField() { return field; }
+    public FragmentSearchField getField() { return dialogsField; }
+
+    public void showField(FragmentSearchField next) {
+        if (next == null) next = dialogsField;
+        if (field == next) return;
+        removeView(field);
+        if (Build.VERSION.SDK_INT >= 31) field.setRenderEffect(null);
+        field = next;
+        field.setEnabled(active);
+        lastTextBlur = Float.NaN;
+        field.setExternalSearchContainer(true);
+        field.setPadding(0, 0, 0, 0);
+        addView(field, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.TOP));
+        fieldTouch.setContentView(tabs != null ? tabs : field);
+        applyProgress(progress);
+    }
     public void closeSearch() { if (active) closeAction.run(); }
 
     public void setActive(boolean active, boolean animated) {
@@ -155,6 +171,10 @@ public final class IosBottomSearchView extends FrameLayout {
 
     private void applyProgress(float value) {
         progress = clamp(value);
+        if (!active && progress == 0 && field != dialogsField) {
+            showField(null);
+            return;
+        }
         float text = textProgress(progress);
         field.setAlpha(text);
         field.setVisibility(active || progress > 0f ? VISIBLE : INVISIBLE);
@@ -361,6 +381,7 @@ public final class IosBottomSearchView extends FrameLayout {
         fieldTouch.reset();
         closeTouch.reset();
         if (Build.VERSION.SDK_INT >= 31) field.setRenderEffect(null);
+        dialogsField.setExternalSearchContainer(false);
         field.setExternalSearchContainer(false);
         fieldGlass.setCallback(null);
         closeGlass.setCallback(null);

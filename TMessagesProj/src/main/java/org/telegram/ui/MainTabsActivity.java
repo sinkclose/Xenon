@@ -130,6 +130,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private MainTabsLayout tabsView;
     private zxc.iconic.xenon.helpers.IosBottomSearchView iosBottomSearch;
     private DialogsActivity iosSearchOwner;
+    private SettingsActivity settingsSearchOwner;
     private BlurredBackgroundDrawableViewFactory iosSearchFactory;
     private float lastIosSearchBlur = Float.NaN;
     private float lastTabsSearchBlur = Float.NaN;
@@ -426,7 +427,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         iBlur3FactoryGlass.setLiquidGlassEffectAllowed(!zxc.iconic.xenon.helpers.MainTabsUiHelper.isMaterial3NavigationBar());
         iosSearchFactory = iBlur3FactoryGlass;
 
-        tabsViewBackground = iBlur3FactoryGlass.create(tabsView, BlurredBackgroundProviderImpl.mainTabs(resourceProvider, this::isSettingsTabSelected));
+        tabsViewBackground = iBlur3FactoryGlass.create(tabsView, BlurredBackgroundProviderImpl.mainTabs(resourceProvider));
         if (!zxc.iconic.xenon.helpers.MainTabsUiHelper.isMaterial3NavigationBar()) {
             BlurredBackgroundDrawable lens = iBlur3FactoryGlass.create(tabsView, null);
             lens.setPadding(0);
@@ -835,7 +836,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
         blur3_invalidateBlur();
         checkSystemBarColors();
-        if (iosBottomSearch != null && getCurrentVisibleFragment() != iosSearchOwner) iosBottomSearch.closeSearch();
+        if (iosBottomSearch != null && getCurrentVisibleFragment() !=
+                (settingsSearchOwner != null ? settingsSearchOwner : iosSearchOwner)) {
+            iosBottomSearch.closeSearch();
+        }
         checkUi_tabsPosition();
     }
 
@@ -1007,19 +1011,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     public GlassTabView[] tabs;
     private List<MainTabsManager.Tab> currentTabsConfig = new ArrayList<>();
-    private boolean settingsTabSelected;
-
-    private boolean isSettingsTabSelected() {
-        return settingsTabSelected;
-    }
-
     public void selectTab(int position, boolean animated) {
-        final boolean settings = position >= 0 && position == MainTabsManager.getPosition(MainTabsManager.TabType.SETTINGS);
-        if (settingsTabSelected != settings) {
-            settingsTabSelected = settings;
-            if (tabsViewBackground != null) tabsViewBackground.updateColors();
-            if (iosBottomSearch != null) iosBottomSearch.updateSurfaceColors();
-        }
         if (tabsView != null && position >= 0 && position < tabs.length) {
             tabsView.setTabSelected(tabs[position], animated);
             return;
@@ -1238,7 +1230,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         cancelIosSearchImeFallback();
         animatorIosSearchVisible.cancel();
         if (iosBottomSearch != null) {
-            tabsView.setSearchSurface(null);
+            if (tabsView != null) tabsView.setSearchSurface(null);
+            settingsSearchOwner = null;
             iosBottomSearch.dispose();
             iosBottomSearch = null;
             iosSearchOwner = null;
@@ -1256,7 +1249,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         cancelIosSearchImeFallback();
         animatorIosSearchVisible.cancel();
         if (iosBottomSearch != null) {
-            tabsView.setSearchSurface(null);
+            if (tabsView != null) tabsView.setSearchSurface(null);
+            settingsSearchOwner = null;
             iosBottomSearch.dispose();
             iosBottomSearch = null;
             iosSearchOwner = null;
@@ -1369,9 +1363,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     private boolean isIosSearchDestinationDialogs() {
-        if (viewPager == null) return getCurrentVisibleFragment() instanceof DialogsActivity;
+        if (viewPager == null) return getCurrentVisibleFragment() instanceof DialogsActivity || getCurrentVisibleFragment() instanceof SettingsActivity;
         FragmentState destination = fragmentsArr.get(viewPager.getTransitionTargetPosition());
-        return destination != null && destination.fragment instanceof DialogsActivity;
+        return destination != null && (destination.fragment instanceof DialogsActivity || destination.fragment instanceof SettingsActivity);
     }
 
     private float updateIosSearchVisibility(float visibility) {
@@ -1437,11 +1431,14 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             searchLp.bottomMargin = margin;
             iosBottomSearch.setLayoutParams(searchLp);
         }
-        tabsView.setSearchSurface(enabled ? iosBottomSearch : null);
         float keyboardOffset = Math.max(0, iosSearchImeInset - navigationBarHeight) * p;
         int updateHeight = updateLayoutWrapper.isUpdateLayoutVisible() ? dp(UpdateLayoutWrapper.HEIGHT) : 0;
         iosBottomSearch.setTranslationY(-keyboardOffset - updateHeight * (1f - p));
-        if (iosSearchOwner != null) {
+        tabsView.setSearchSurface(enabled ? iosBottomSearch : null);
+        tabsView.invalidate();
+        if (settingsSearchOwner != null) {
+            settingsSearchOwner.setSearchKeyboardInset(Math.round(keyboardOffset));
+        } else if (iosSearchOwner != null) {
             iosSearchOwner.updateIosBottomSearchInset(navigationBarHeight + Math.round(keyboardOffset));
         }
     }
@@ -1469,20 +1466,39 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         public void attachIosBottomSearch(DialogsActivity owner, org.telegram.ui.Components.FragmentSearchField field, Runnable open, Runnable close) {
             if (!NekoConfig.iosBottomBar || iosSearchFactory == null || contentView == null) return;
             if (iosBottomSearch != null && iosBottomSearch.getField() == field) return;
+            if (settingsSearchOwner != null && iosBottomSearch != null) iosBottomSearch.closeSearch();
             if (iosBottomSearch != null) {
-                tabsView.setSearchSurface(null);
-            iosBottomSearch.dispose();
+                if (tabsView != null) tabsView.setSearchSurface(null);
+                iosBottomSearch.dispose();
                 AndroidUtilities.removeFromParent(iosBottomSearch);
             }
             iosSearchOwner = owner;
             lastIosSearchBlur = Float.NaN;
             iosBottomSearch = new zxc.iconic.xenon.helpers.IosBottomSearchView(getContext(), resourceProvider,
                     field, iosSearchFactory, () -> {
+                        if (getCurrentVisibleFragment() instanceof SettingsActivity settings) {
+                            settingsSearchOwner = settings;
+                            var input = settings.openBottomSearch(iosBottomSearch::closeSearch);
+                            iosBottomSearch.setActive(true, true);
+                            iosBottomSearch.showField(input);
+                            input.editText.requestFocus();
+                            AndroidUtilities.showKeyboard(input.editText);
+                            return;
+                        }
+                        iosBottomSearch.showField(null);
                         int chats = MainTabsManager.getPosition(MainTabsManager.TabType.CHATS);
                         if (owner == null) pendingIosSearchOpen = true;
                         if (chats >= 0 && getCurrentVisibleFragment() != owner) viewPager.setPosition(chats);
                         if (owner != null) open.run();
-                    }, close, progress -> checkUi_tabsPosition(), MainTabsActivity.this::isSettingsTabSelected);
+                    }, () -> {
+                        if (settingsSearchOwner == null) {
+                            close.run();
+                        } else {
+                            settingsSearchOwner.closeBottomSearch();
+                            settingsSearchOwner = null;
+                            iosBottomSearch.setActive(false, true);
+                        }
+                    }, progress -> checkUi_tabsPosition());
             iosBottomSearch.bindTabs(tabsView);
             contentView.addView(iosBottomSearch, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 72,
                     Gravity.BOTTOM, 20, 0, 20, 0));
@@ -1495,18 +1511,19 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         @Override
         public void setIosBottomSearchActive(boolean active, boolean animated) {
-            if (iosBottomSearch != null) iosBottomSearch.setActive(active, animated);
+            if (iosBottomSearch != null && settingsSearchOwner == null) iosBottomSearch.setActive(active, animated);
         }
 
         @Override public void setIosBottomSearchBackProgress(float progress) {
-            if (iosBottomSearch != null) iosBottomSearch.setPredictiveBackProgress(progress);
+            if (iosBottomSearch != null && settingsSearchOwner == null) iosBottomSearch.setPredictiveBackProgress(progress);
         }
 
         @Override
         public void detachIosBottomSearch(org.telegram.ui.Components.FragmentSearchField field) {
             if (iosBottomSearch != null && iosBottomSearch.getField() == field) {
-                tabsView.setSearchSurface(null);
-            iosBottomSearch.dispose();
+                if (settingsSearchOwner != null) iosBottomSearch.closeSearch();
+                if (tabsView != null) tabsView.setSearchSurface(null);
+                iosBottomSearch.dispose();
                 AndroidUtilities.removeFromParent(iosBottomSearch);
                 iosBottomSearch = null;
                 iosSearchOwner = null;
@@ -1809,6 +1826,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             }
         }
 
+        if (settingsSearchOwner != null && iosBottomSearch != null) iosBottomSearch.closeSearch();
         // Drop the fragment cache. ViewPagerFixed.rebuild(...) below will ask the adapter
         // for a fresh view at the new currentPosition, which will lazily call
         // createBaseFragmentAt(...) for any missing entry in fragmentsArr.

@@ -318,6 +318,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             }
         });
         searchItem.setSearchFieldHint(getString(R.string.Search));
+        if (hasMainTabs && zxc.iconic.xenon.NekoConfig.iosBottomBar) searchItem.setVisibility(View.GONE);
         searchItem.setContentDescription(getString(R.string.Search));
 
         otherItem = menu.addItem(1, R.drawable.ic_ab_other);
@@ -611,7 +612,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             return;
         }
         final boolean visible;
-        if (searchItem.isSearchFieldVisible2()) {
+        if (bottomSearchClose != null || searchItem.isSearchFieldVisible2()) {
             visible = true;
         } else if (listView.getChildCount() > 0) {
             final View firstChild = listView.getChildAt(0);
@@ -736,7 +737,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
     /** The list does not stop with the avatar half hidden: it scrolls on to the shown or the hidden avatar. */
     private void snapAvatarHide() {
-        if (avatarGooey == null || searchItem != null && searchItem.isSearchFieldVisible2() || avatarHideShown <= 0 || avatarHideShown >= 1) {
+        if (avatarGooey == null || searchItem != null && (bottomSearchClose != null || searchItem.isSearchFieldVisible2()) || avatarHideShown <= 0 || avatarHideShown >= 1) {
             return;
         }
         if (avatarHideShown >= 0.5f) {
@@ -768,7 +769,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
     private ArrayList<Integer> accountNumbers = new ArrayList<>();
     private void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
-        if (searchItem.isSearchFieldVisible2()) {
+        if (bottomSearchClose != null || searchItem.isSearchFieldVisible2()) {
             items.add(UItem.asSpace(ActionBar.getCurrentActionBarHeight()));
             search.fillItems(items);
             return;
@@ -1110,6 +1111,48 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     }
 
     private int navigationBarHeight;
+    private Runnable bottomSearchClose;
+    private org.telegram.ui.Components.FragmentSearchField bottomField;
+    private int searchKeyboardInset;
+
+    org.telegram.ui.Components.FragmentSearchField openBottomSearch(Runnable close) {
+        bottomSearchClose = close;
+        bottomField = new org.telegram.ui.Components.FragmentSearchField(getContext(), resourceProvider);
+        bottomField.setHintText(getString(R.string.Search), false);
+        bottomField.editText.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            public void afterTextChanged(android.text.Editable s) {
+                if (bottomSearchClose != null) search.search(query = s.toString());
+            }
+        });
+        animatorSearchPageVisible.setValue(true, true);
+        search.search(query = "");
+        updateActionBarVisible();
+        listView.adapter.update(false);
+        listView.scrollToPosition(0);
+        return bottomField;
+    }
+
+    void closeBottomSearch() {
+        if (bottomField == null) return;
+        bottomSearchClose = null;
+        AndroidUtilities.hideKeyboard(bottomField.editText);
+        bottomField.editText.clearFocus();
+        bottomField = null;
+        setSearchKeyboardInset(0);
+        animatorSearchPageVisible.setValue(false, true);
+        updateActionBarVisible();
+        listView.adapter.update(false);
+    }
+
+    void setSearchKeyboardInset(int inset) {
+        if (searchKeyboardInset == inset) return;
+        int padding = listView.getPaddingBottom() - searchKeyboardInset + inset;
+        searchKeyboardInset = inset;
+        listView.setPadding(0, listView.getPaddingTop(), 0, padding);
+    }
+
     private int additionNavigationBarHeight;
 
     @NonNull
@@ -1117,7 +1160,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         final Insets systemInsets = AndroidUtilities.getDefaultWindowInsets(insets, false);
         navigationBarHeight = systemInsets.bottom;
         updateActionBarFadeHeight(systemInsets.top);
-        BaseFragmentSimpleGlass.setListViewParams(listView, systemInsets.top, systemInsets.bottom, dp(12), additionNavigationBarHeight);
+        BaseFragmentSimpleGlass.setListViewParams(listView, systemInsets.top, systemInsets.bottom, dp(12), additionNavigationBarHeight + searchKeyboardInset);
         return WindowInsetsCompat.CONSUMED;
     }
 
@@ -1306,6 +1349,10 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
     @Override
     public boolean onBackPressed(boolean invoked) {
+        if (bottomSearchClose != null) {
+            if (invoked) bottomSearchClose.run();
+            return false;
+        }
         if (simpleActionBar.isSearchFieldVisible()) {
             if (invoked) simpleActionBar.closeSearchField();
             return false;
