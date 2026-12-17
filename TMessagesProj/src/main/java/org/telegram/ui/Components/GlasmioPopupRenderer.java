@@ -66,8 +66,7 @@ class GlasmioPopupRenderer {
 
     boolean captureBackdrop(View host, int[] windowLocation, boolean embedded) {
         if(captureDepth>0) return false;
-        if (!org.telegram.messenger.SharedConfig.chatBlurEnabled()
-                && !org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS)) return true;
+        if (!org.telegram.messenger.SharedConfig.chatBlurEnabled()) return true;
         host.getLocationOnScreen(location);
         offsetX=location[0]-windowLocation[0]; offsetY=location[1]-windowLocation[1];
         backdropScale = embedded ? .5f : 1f;
@@ -110,6 +109,17 @@ class GlasmioPopupRenderer {
         shader.setFloatUniform("secondaryRadii",f.sourceRadius,f.sourceRadius);
         shader.setFloatUniform("smoothing",f.smoothing);
     }
+    // A reaction strip shares the menu material and frozen preview background,
+    // but its icons and opening animation belong to ReactionsContainerLayout.
+    void drawPanel(Canvas canvas, GlasmioMenuMotion f, RectF bounds, float radius, int tint) {
+        f.separate = true;
+        f.contentProgress = 1f;
+        f.bounds.set(bounds);
+        f.sourceLobe.set(bounds);
+        f.radiusX = f.radiusY = f.sourceRadius = Math.min(radius, Math.min(bounds.width(), bounds.height()) / 2f);
+        draw(canvas, null, 0, 0, f, bounds, tint, null);
+    }
+
     void draw(Canvas canvas,View content,float contentX,float contentY,GlasmioMenuMotion f,RectF target,int tint,IosPopupInteraction interaction) {
         int group=f.separate && f.contentProgress < 1f
                 ? canvas.saveLayerAlpha(null,Math.round(255*f.contentProgress)) : canvas.save();
@@ -120,14 +130,14 @@ class GlasmioPopupRenderer {
                 w=Math.max(1,(int)Math.ceil(viewport.right)-left),h=Math.max(1,(int)Math.ceil(viewport.bottom)-top);
         field.update(f,left,top);
         boolean blurEnabled = org.telegram.messenger.SharedConfig.chatBlurEnabled();
-        boolean glassEnabled = org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS);
+        boolean glassEnabled = blurEnabled && org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS);
         boolean ios27 = glassEnabled && NekoConfig.ios27LiquidGlass;
         int sampleX = offsetX - left, sampleY = offsetY - top;
         Canvas c;
-        float scaleX = interaction.scale(target.width(), target.height(), true);
-        float scaleY = interaction.scale(target.width(), target.height(), false);
-        float originX = interaction.untransform(0, target, true) + left / scaleX - left;
-        float originY = interaction.untransform(0, target, false) + top / scaleY - top;
+        float scaleX = interaction == null ? 1f : interaction.scale(target.width(), target.height(), true);
+        float scaleY = interaction == null ? 1f : interaction.scale(target.width(), target.height(), false);
+        float originX = interaction == null ? 0f : interaction.untransform(0, target, true) + left / scaleX - left;
+        float originY = interaction == null ? 0f : interaction.untransform(0, target, false) + top / scaleY - top;
         if (!sampled.hasDisplayList() || sampled.getWidth() != w || sampled.getHeight() != h
                 || sampledOffsetX != sampleX || sampledOffsetY != sampleY || sampleTransform[0] != scaleX
                 || sampleTransform[1] != scaleY || sampleTransform[2] != originX || sampleTransform[3] != originY) {
@@ -228,17 +238,22 @@ class GlasmioPopupRenderer {
         if (direct) canvas.clipRect(0, 0, w, h);
         canvas.drawRenderNode(direct ? materialSurface : materialMask);
         canvas.restoreToCount(materialSave);
-        if (glassEnabled && !ios27 && highlight26 == null) {
+        float rimAlpha = optical && ios27 ? 0f : NekoConfig.getGlassRimStrength();
+        if (rimAlpha > 0 && highlight26 == null) {
             highlight26 = GlassShaderCache.acquireMenuHighlight26(onOpticsReady);
         }
-        if (glassEnabled && !ios27 && highlight26 != null) {
+        if (rimAlpha > 0 && highlight26 != null) {
             bind(highlight26,f,left,top);
             highlight26.setFloatUniform("lightAngle",(float)Math.toRadians(NekoConfig.getGlassGlareAngle()));
-            highlight26.setFloatUniform("lightFalloff",Math.max(.1f,NekoConfig.advancedGlassGlare));
+            highlight26.setFloatUniform("lightFalloff",NekoConfig.getGlassRimMode() == NekoConfig.GLASS_GLARE_SOLID ? .1f : Math.max(.1f, NekoConfig.getGlassGlare()));
             highlight26.setFloatUniform("pixelScale",AndroidUtilities.density);
-            paint.setShader(highlight26); paint.setBlendMode(android.graphics.BlendMode.PLUS); paint.setAlpha(42);
+            paint.setShader(highlight26); paint.setBlendMode(android.graphics.BlendMode.PLUS); paint.setAlpha(Math.round(255f * rimAlpha));
             int light=canvas.save(); canvas.translate(left,top); canvas.drawRect(0,0,w,h,paint); canvas.restoreToCount(light);
             paint.setShader(null); paint.setBlendMode(android.graphics.BlendMode.SRC_OVER);
+        }
+        if (content == null) {
+            canvas.restoreToCount(group);
+            return;
         }
         // The foreground has independent geometry, opacity and blur before the shared portal.
         rows.setPosition(0,0,content.getWidth(),content.getHeight());
