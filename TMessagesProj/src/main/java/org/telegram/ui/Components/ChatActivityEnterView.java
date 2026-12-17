@@ -5644,6 +5644,13 @@ public class ChatActivityEnterView extends FrameLayout implements
 
         sendButton = new SendButton(context, isInScheduleMode() ? R.drawable.input_schedule : R.drawable.send_plane_24, resourcesProvider, true) {
             @Override
+            protected float slowModeProgress() {
+                if (!useIosSlowMode()) return showIosCountdown() ? 1f : 0f;
+                long remaining = slowModeDeadlineRealtime - SystemClock.elapsedRealtime();
+                return Math.max(0f, Math.min(1f, remaining / (1000f * info.slowmode_seconds)));
+            }
+
+            @Override
             public boolean onTouchEvent(MotionEvent event) {
                 boolean handled = super.onTouchEvent(event);
                 if (handled && event.getActionMasked() == MotionEvent.ACTION_DOWN) {
@@ -21215,10 +21222,18 @@ public class ChatActivityEnterView extends FrameLayout implements
                 final long left = AI_PLAIN_MEDIA_GRACE - (SystemClock.uptimeMillis() - aiOwner.aiPlainMediaUptime);
                 if (left > 0) postInvalidateDelayed(left + 16);
             }
-            if (isNewDesignSendButton && !zxc.iconic.xenon.helpers.NonIslandHelper.chatElements()) {
+            float remaining = slowModeProgress();
+            long now = SystemClock.uptimeMillis();
+            if (remaining > 0f) lastOutlineFrame = now;
+            float lift = Math.max(0f, 1f - (now - lastOutlineFrame) / 220f);
+            if (lift > 0f) {
+                if (slowModeOutline == null) slowModeOutline = new SlowModeOutline();
+                slowModeOutline.draw(canvas, backgroundRect, backgroundPaint, remaining, lift * lift * (3 - 2 * lift));
+                postInvalidateOnAnimation();
+            } else if (isNewDesignSendButton && !zxc.iconic.xenon.helpers.NonIslandHelper.chatElements()) {
                 canvas.drawRoundRect(backgroundRect, dp(materialChatStyle ? 26 : RADIUS), dp(materialChatStyle ? 26 : RADIUS), backgroundPaint);
             }
-            if (aiFxOn) aiFx.drawUnder(canvas, backgroundRect, backgroundPaint.getColor());
+            if (aiFxOn && remaining <= 0f) aiFx.drawUnder(canvas, backgroundRect, backgroundPaint.getColor());
 
             final boolean inactive = isInactive();
             final Drawable drawable = inactive ? this.inactiveDrawable : this.drawable;
@@ -21598,6 +21613,52 @@ public class ChatActivityEnterView extends FrameLayout implements
 
         private final RectF backgroundRect = new RectF();
         private static final int RADIUS = 19;
+
+        protected float slowModeProgress() {
+            return 0f;
+        }
+
+        private long lastOutlineFrame = -1000;
+        private SlowModeOutline slowModeOutline;
+
+        private static final class SlowModeOutline {
+            final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+            final RectF rect = new RectF();
+            final android.graphics.Path perimeter = new android.graphics.Path();
+            final android.graphics.Path segment = new android.graphics.Path();
+            final android.graphics.PathMeasure measure = new android.graphics.PathMeasure();
+
+            SlowModeOutline() {
+                stroke.setStyle(Paint.Style.STROKE);
+                stroke.setStrokeWidth(dp(2));
+                stroke.setStrokeCap(Paint.Cap.ROUND);
+            }
+
+            void draw(Canvas canvas, RectF bounds, Paint fill, float progress, float lift) {
+                rect.set(bounds);
+                rect.inset(dp(2), dp(2));
+                float radius = Math.min(rect.width(), rect.height()) / 2f;
+                if (radius <= 0) return;
+                perimeter.rewind();
+                // Start at twelve o’clock, including on a wide send capsule.
+                float right = rect.right, left = rect.left, top = rect.top, bottom = rect.bottom;
+                perimeter.moveTo(rect.centerX(), top);
+                perimeter.lineTo(right - radius, top);
+                perimeter.arcTo(right - 2 * radius, top, right, bottom, -90, 180, false);
+                perimeter.lineTo(left + radius, bottom);
+                perimeter.arcTo(left, top, left + 2 * radius, bottom, 90, 180, false);
+                perimeter.close();
+                measure.setPath(perimeter, true);
+                segment.rewind();
+                if (progress >= 1f) segment.set(perimeter);
+                else measure.getSegment(0, measure.getLength() * progress, segment, true);
+                stroke.setColor(fill.getColor());
+                canvas.drawPath(segment, stroke);
+                rect.set(bounds);
+                rect.inset(dpf2(5) * lift, dpf2(5) * lift);
+                canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, fill);
+            }
+        }
 
         private void checkBackgroundRect() {
             final float margin = materialChatStyle ? 0 : dpf2(3);
