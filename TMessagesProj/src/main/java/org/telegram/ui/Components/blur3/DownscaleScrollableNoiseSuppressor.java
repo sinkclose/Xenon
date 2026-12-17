@@ -41,7 +41,8 @@ public class DownscaleScrollableNoiseSuppressor {
         k = captureScale(isLiquidGlassEnabled, allowNoiseSuppress, zxc.iconic.xenon.NekoConfig.blurStrength);
 
         this.allowNoiseSuppress = allowNoiseSuppress;
-        resultRenderNodes = new RenderNode[isLiquidGlassEnabled || !simpleMode ? 2 : 1];
+        // Keep the sharp and filtered planes on the same live strip composition.
+        resultRenderNodes = new RenderNode[isLiquidGlassEnabled ? 3 : simpleMode ? 1 : 2];
         for (int a = 0; a < resultRenderNodes.length; a++) {
             resultRenderNodes[a] = new RenderNode(null);
         }
@@ -89,6 +90,14 @@ public class DownscaleScrollableNoiseSuppressor {
         if (index == DRAW_GLASS && !LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS)) index = DRAW_FROSTED_GLASS;
         final boolean unblurred = !org.telegram.messenger.SharedConfig.chatBlurEnabled()
                 || org.telegram.utils.glass.source.GlassSourceRenderNode.isUnblurredCanvas(canvas);
+        if (isLiquidGlassEnabled && (index == DRAW_GLASS || index == DRAW_FROSTED_GLASS)) {
+            // A retained lens must not bake in a strip's translation. The strip
+            // can be reassigned to another region after a scroll or reattach.
+            RenderNode scene = resultRenderNodes[unblurred ? 2 : index == DRAW_GLASS ? 0 : 1];
+            if (!scene.hasDisplayList()) hasLostDisplayLists = true;
+            canvas.drawRenderNode(scene);
+            return;
+        }
         final int a;
         if (!isLiquidGlassEnabled && simpleMode) {
             a = 0;
@@ -401,7 +410,10 @@ public class DownscaleScrollableNoiseSuppressor {
     private RenderNode getRenderNode(int a, int b) {
         final SourcePart sourcePart = rectRenderNodes.get(b);
         if (isLiquidGlassEnabled && sourcePart.renderNodesForGlass != null) {
-            if (a == 3) {
+            if (a == 2) {
+                // Liquid captures always use the full-resolution grid (k == 1).
+                return sourcePart.renderNode;
+            } else if (a == 3) {
                 return (sourcePart.renderNodesForGlass.renderNodeRestored[0]);
             } else if (a == 0) {
                 return (sourcePart.renderNodesForGlass.renderNodeRestored[sourcePart.renderNodesForGlass.renderNodeRestored.length - 1]);
