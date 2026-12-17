@@ -363,7 +363,7 @@ public class VideoPlayerSeekBar {
         float left = thumbWidth / 2f, right = width - left;
         if (right <= left) return;
         float center = height / 2f;
-        float radius = AndroidUtilities.dpf2(pressed ? 5 : 4);
+        float radius = AndroidUtilities.dpf2(4);
         capsulePaint.setColor(0x55ffffff);
         canvas.drawRoundRect(left, center - radius, right, center + radius, radius, radius, capsulePaint);
         capsulePaint.setColor(0x88ffffff);

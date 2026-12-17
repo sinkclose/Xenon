@@ -63,6 +63,48 @@ final class FloatingMediaBar extends FrameLayout {
     private final TextView title, subtitle;
     private LiquidGlassInputGroup group;
     private boolean failed;
+    private final RectF[] chat = {new RectF(), new RectF(), new RectF()};
+    private final RectF[] frames = {new RectF(), new RectF(), new RectF()};
+    private final int[] location = new int[2];
+    private boolean linked;
+    private float transition = 1f;
+
+    void link(org.telegram.ui.ActionBar.ActionBar bar) {
+        linked = Build.VERSION.SDK_INT >= 33 && NekoConfig.fadeViewOtherActivities()
+                && org.telegram.ui.Components.NavigationHeaderButtons.copyChatBounds(bar, chat, location);
+        invalidate();
+    }
+
+    void transition(float value) {
+        if (transition == value) return;
+        transition = value;
+        invalidate();
+    }
+
+    View menuAnchor() {
+        return buttons[2];
+    }
+
+    private float interpolate(float source, float target) {
+        return source + (target - source) * transition;
+    }
+
+    private void updateFrames() {
+        boolean morph = linked && transition < 1;
+        if (morph) getLocationOnScreen(location);
+        for (int i = 0; i < 3; i++) {
+            View button = buttons[i];
+            RectF frame = frames[i], source = chat[i];
+            frame.set(button.getLeft(), button.getTop(), button.getRight(), button.getBottom());
+            if (morph && !source.isEmpty()) {
+                frame.set(interpolate(source.left - location[0], frame.left),
+                        interpolate(source.top - location[1], frame.top),
+                        interpolate(source.right - location[0], frame.right),
+                        interpolate(source.bottom - location[1], frame.bottom));
+            }
+            surfaces[i].setBounds(Math.round(frame.left), Math.round(frame.top), Math.round(frame.right), Math.round(frame.bottom));
+        }
+    }
     private final Runnable ready = this::invalidate;
 
     FloatingMediaBar(Context context, boolean header, BlurredBackgroundDrawableViewFactory factory, Theme.ResourcesProvider resources) {
@@ -80,7 +122,12 @@ final class FloatingMediaBar extends FrameLayout {
         }
         title = header ? label(16, 22, 2) : null;
         subtitle = header ? label(13, 18, 23) : null;
-        if (header) title.setTypeface(AndroidUtilities.bold());
+        if (header) {
+            title.setTypeface(zxc.iconic.xenon.helpers.TypefaceHelper.getActivityHeaderTypeface(false));
+            subtitle.setTypeface(zxc.iconic.xenon.helpers.TypefaceHelper.createRoundedTypeface(550, false));
+            // A non-clickable title loses UP/CANCEL when the parent starts paging.
+            buttons[1].setClickable(true);
+        }
         setVisibility(GONE);
     }
 
@@ -165,15 +212,28 @@ final class FloatingMediaBar extends FrameLayout {
     }
 
     @Override
+    protected void onVisibilityChanged(View changed, int visibility) {
+        super.onVisibilityChanged(changed, visibility);
+        if (visibility != VISIBLE && springs != null) {
+            for (LiquidTouchEffect spring : springs) if (spring != null) spring.reset();
+        }
+    }
+
+    @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
+        if (getAlpha() < .05f) return false;
         for (int i = 0; i < 3; i++) {
             if (springs[i] != null) springs[i].onTouchEvent(event, buttons[i].getVisibility() == VISIBLE);
         }
-        return super.dispatchTouchEvent(event);
+        boolean handled = super.dispatchTouchEvent(event);
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN && !handled) {
+            for (LiquidTouchEffect spring : springs) if (spring != null) spring.reset();
+        }
+        return handled;
     }
 
     private boolean drawConnected(Canvas canvas) {
-        if (!header || failed || Build.VERSION.SDK_INT < 33 || !canvas.isHardwareAccelerated()
+        if (!header || !linked || failed || Build.VERSION.SDK_INT < 33 || !canvas.isHardwareAccelerated()
                 || !NekoConfig.fadeViewOtherActivities() || !SharedConfig.chatBlurEnabled()
                 || !LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS)) return false;
         try {
@@ -200,6 +260,7 @@ final class FloatingMediaBar extends FrameLayout {
 
     @Override
     protected void dispatchDraw(Canvas canvas) {
+        updateFrames();
         for (int i = 0; i < 3; i++) LiquidTouchEffect.updateBackground(surfaces[i], springs[i], 0, 0);
         boolean connected = drawConnected(canvas);
         for (int i = 0; i < 3; i++) {
@@ -208,7 +269,12 @@ final class FloatingMediaBar extends FrameLayout {
             int save = canvas.save();
             if (springs[i] != null) springs[i].begin(canvas);
             if (!connected) surfaces[i].draw(canvas);
+            if (springs[i] != null) springs[i].drawHighlight(canvas, dp(23));
+            canvas.translate(frames[i].centerX() - button.getLeft() - button.getWidth() / 2f,
+                    frames[i].centerY() - button.getTop() - button.getHeight() / 2f);
             if (icons[i] == null) {
+                float scale = Math.min(1f, frames[i].width() / Math.max(1, button.getWidth()));
+                canvas.scale(scale, scale, button.getLeft() + button.getWidth() / 2f, button.getTop() + button.getHeight() / 2f);
                 drawChild(canvas, button, getDrawingTime());
             } else {
                 canvas.translate(button.getLeft() + button.getWidth() / 2f, button.getTop() + button.getHeight() / 2f);

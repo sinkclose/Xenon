@@ -49,6 +49,11 @@ public final class LiquidTouchEffect {
     private Runnable onNativeGlowReady;
     private float dragStrength = 1f;
     private float pressStrength = .66f;
+    private boolean fixedHeight;
+
+    public void setFixedHeight(boolean fixedHeight) {
+        this.fixedHeight = fixedHeight;
+    }
     private final Paint heldLight = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float pressDamping = .5f, pressStiffness = 300f;
     private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -266,11 +271,11 @@ public final class LiquidTouchEffect {
         float stretchX = .70f * dragScale * dragStrength * (float) Math.abs(Math.cos(angle) * offsetX / max) * max / width;
         float stretchY = .70f * dragScale * dragStrength * (float) Math.abs(Math.sin(angle) * offsetY / max) * min / max * min / height;
         scaleX = scale + stretchX;
-        scaleY = scale + stretchY;
+        scaleY = fixedHeight ? 1f : scale + stretchY;
         // Keep the trailing edge anchored while stretching toward the finger.
         translationX = min * .12f * (float) Math.tanh(.25f * dragStrength * offsetX / min)
                 + Math.signum(offsetX) * stretchX * width * .5f + (1f - scaleX) * bounds.centerX();
-        translationY = min * .12f * (float) Math.tanh(.25f * dragStrength * offsetY / min)
+        translationY = fixedHeight ? 0f : min * .12f * (float) Math.tanh(.25f * dragStrength * offsetY / min)
                 + Math.signum(offsetY) * stretchY * height * .5f + (1f - scaleY) * bounds.centerY();
     }
 

@@ -252,6 +252,7 @@ public class ActionBarPopupWindow extends PopupWindow {
             menu.setBackAlpha(255);
             for (int i = 0; i < menu.getItemsCount(); i++) {
                 View item = menu.getItemAt(i);
+                item.animate().cancel();
                 item.setAlpha(item.isEnabled() ? 1f : .5f);
                 item.setTranslationY(0);
             }
@@ -278,6 +279,7 @@ public class ActionBarPopupWindow extends PopupWindow {
 
     private boolean showIosSurface(View parent, View source, int screenX, int screenY) {
         if (!useIosMorph(source) || isShowing()) return false;
+        resetMenuAnimation(getContentView());
         measureIosContent(source);
         View root = source.getRootView();
         Rect visible = new Rect();
@@ -1554,6 +1556,7 @@ public class ActionBarPopupWindow extends PopupWindow {
     }
 
     public static class GapView extends FrameLayout {
+        private int regularGapColor;
 
         Drawable shadowDrawable;
         private boolean iosSurfaceContent;
@@ -1578,7 +1581,8 @@ public class ActionBarPopupWindow extends PopupWindow {
         }
 
         @Override public void setBackgroundColor(int color) {
-            super.setBackgroundColor(zxc.iconic.xenon.NekoConfig.material3Popups ? Color.TRANSPARENT : color);
+            regularGapColor = color;
+            super.setBackgroundColor(color);
         }
 
         public void setColor(int color) {
@@ -1587,7 +1591,9 @@ public class ActionBarPopupWindow extends PopupWindow {
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            if (zxc.iconic.xenon.NekoConfig.iosPopups) {
+            boolean custom = zxc.iconic.xenon.NekoConfig.iosPopups || zxc.iconic.xenon.NekoConfig.material3Popups;
+            super.setBackgroundColor(custom ? Color.TRANSPARENT : regularGapColor);
+            if (custom) {
                 heightMeasureSpec = View.MeasureSpec.makeMeasureSpec(dp(3), View.MeasureSpec.EXACTLY);
             }
             super.onMeasure(widthMeasureSpec, heightMeasureSpec);
@@ -1596,7 +1602,7 @@ public class ActionBarPopupWindow extends PopupWindow {
         @Override
         protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
-            if (shadowDrawable != null && !iosSurfaceContent && !zxc.iconic.xenon.NekoConfig.material3Popups) {
+            if (shadowDrawable != null && !iosSurfaceContent && !zxc.iconic.xenon.NekoConfig.iosPopups && !zxc.iconic.xenon.NekoConfig.material3Popups) {
                 shadowDrawable.setBounds(0, 0, getWidth(), getHeight());
                 shadowDrawable.draw(canvas);
             }

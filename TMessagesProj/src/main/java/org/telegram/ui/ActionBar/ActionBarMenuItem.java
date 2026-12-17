@@ -236,6 +236,11 @@ public class ActionBarMenuItem extends FrameLayout {
 
     private float transitionOffset;
     private View showSubMenuFrom;
+    private View popupAnchor;
+
+    public void setPopupAnchor(View anchor) {
+        popupAnchor = anchor;
+    }
     private boolean centeredSubMenu;
     private final Theme.ResourcesProvider resourcesProvider;
     public int searchItemPaddingStart;
@@ -2178,12 +2183,20 @@ public class ActionBarMenuItem extends FrameLayout {
         if (show) {
             popupLayout.scrollToTop();
         }
-        View fromView = showSubMenuFrom == null ? this : showSubMenuFrom;
+        View fromView = popupAnchor != null && popupAnchor.isShown() ? popupAnchor
+                : showSubMenuFrom == null ? this : showSubMenuFrom;
         if (show) {
             View animationSource = fromView;
             if (zxc.iconic.xenon.NekoConfig.iosPopups && parentMenu != null && parentMenu.parentActionBar != null)
                 animationSource = parentMenu.parentActionBar.getChatNavigationPopupAnchor(fromView);
             popupWindow.setAnimationSource(animationSource);
+        }
+        if (fromView == popupAnchor) {
+            int x = fromView.getWidth() - popupWindow.getContentView().getMeasuredWidth();
+            int y = zxc.iconic.xenon.NekoConfig.iosPopups ? -fromView.getHeight() : 0;
+            if (show) popupWindow.showAsDropDown(fromView, x, y);
+            else if (update) popupWindow.update(fromView, x, y, -1, -1);
+            return;
         }
         if (centeredSubMenu) {
             int x = (fromView.getWidth() - popupWindow.getContentView().getMeasuredWidth()) / 2;

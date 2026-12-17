@@ -573,7 +573,12 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
 
     public void refreshPopupStyle() {
         boolean material = zxc.iconic.xenon.NekoConfig.material3Popups;
-        if (materialPopupStyle == material) return;
+        // PhotoViewer caches both menus across changes of appearance.
+        setIosPopupStyle(zxc.iconic.xenon.NekoConfig.iosPopups);
+        if (materialPopupStyle == material) {
+            if (material && getBackground() != materialPopupBackground) updateBackground();
+            return;
+        }
         materialPopupStyle = material;
         if (!customItemHeight) itemHeight = iosPopupStyle ? 44 : material ? 56 : 48;
         updateBackground();

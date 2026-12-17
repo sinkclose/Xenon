@@ -283,6 +283,24 @@ public final class NavigationHeaderButtons {
         }
     }
 
+    /** Snapshot the actual animated capsules across the chat and viewer windows. */
+    public static boolean copyChatBounds(ActionBar bar, RectF[] out, int[] location) {
+        if (!modeEnabled() || bar == null || !bar.isChatHeader()) return false;
+        for (java.lang.ref.WeakReference<NavigationHeaderButtons> ref : owners.values()) {
+            NavigationHeaderButtons owner = ref.get();
+            if (owner == null || !owner.enabled || owner.currentBar != bar || owner.activeChatTitle == null) continue;
+            owner.host.getLocationOnScreen(location);
+            out[0].set(owner.bounds[0]);
+            out[2].set(owner.bounds[1]);
+            ChatTitle title = owner.activeChatTitle;
+            title.barTransform.mapRect(out[1], title.titleBounds);
+            out[1].offset(title.x, title.y);
+            for (RectF bounds : out) bounds.offset(location[0], location[1]);
+            return !out[1].isEmpty();
+        }
+        return false;
+    }
+
     public static MenuSource acquireMenuSource(View action) {
         for(java.lang.ref.WeakReference<NavigationHeaderButtons> reference:new java.util.ArrayList<>(owners.values())) {
             NavigationHeaderButtons owner=reference.get();
