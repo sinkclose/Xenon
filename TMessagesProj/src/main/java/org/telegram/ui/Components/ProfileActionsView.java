@@ -218,7 +218,7 @@ public class ProfileActionsView extends View {
         int w = getMeasuredWidth();
         if (w <= 0) return;
 
-        float betweenPadding = xpadding / 2f;
+        float betweenPadding = combineActions(activeCount) ? 0f : xpadding / 2f;
         float width = (w - betweenPadding * Math.max(0, activeCount - 1) - xpadding * 2f) / Math.max(1, activeCount);
 
         this.radialGradient = new RadialGradient(
@@ -246,9 +246,13 @@ public class ProfileActionsView extends View {
         invalidate();
     }
 
+    protected boolean combineActions(int count) {
+        return false;
+    }
+
     private float getItemWidth() {
         int w = getMeasuredWidth();
-        float betweenPadding = xpadding / 2f;
+        float betweenPadding = combineActions(activeCount) ? 0f : xpadding / 2f;
         return (w - betweenPadding * (activeCount - 1) - xpadding * 2f) / activeCount;
     }
 
@@ -307,7 +311,7 @@ public class ProfileActionsView extends View {
             return;
         }
 
-        final float betweenPadding = xpadding / 2f;
+        final float betweenPadding = combineActions(activeCount) ? 0f : xpadding / 2f;
         final float width = getItemWidth();
         float left = xpadding;
         float r = getRoundRadius();
@@ -340,7 +344,22 @@ public class ProfileActionsView extends View {
             return;
         }
 
-        for (int i = 0; i < c; i++) {
+        final boolean combined = combineActions(activeCount);
+        if (combined) {
+            float radius = height * .5f;
+            AndroidUtilities.rectTmp.set(xpadding, top, getMeasuredWidth() - xpadding, top + height);
+            if (!drawActionSurface(canvas, 0, AndroidUtilities.rectTmp, radius, alphaFraction1)) {
+                if (glassFactory != null) {
+                    drawGlass(canvas, AndroidUtilities.rectTmp, radius, alphaFraction1);
+                } else {
+                    int oldAlpha = paint.getAlpha();
+                    paint.setAlpha(Math.round(oldAlpha * alphaFraction1));
+                    canvas.drawRoundRect(AndroidUtilities.rectTmp, radius, radius, paint);
+                    paint.setAlpha(oldAlpha);
+                }
+            }
+        }
+        for (int i = 0; !combined && i < c; i++) {
             Action action = actions.get(i);
             if (action.isDeleted) {
                 continue;
@@ -377,7 +396,7 @@ public class ProfileActionsView extends View {
         float alphaFraction2 = Utilities.clamp01((fraction - 0.4f) / 0.6f);
         if (alphaFraction2 > 0f) {
             for (int i = 0; i < c; i++) {
-                int transform = cardPress == null ? -1 : cardPress.beginContent(canvas, i);
+                int transform = cardPress == null ? -1 : cardPress.beginContent(canvas, combined ? 0 : i);
                 drawAction(canvas, actions.get(i), fraction, alphaFraction2);
                 if (transform >= 0) canvas.restoreToCount(transform);
             }
@@ -404,6 +423,10 @@ public class ProfileActionsView extends View {
 
         action.text.setMaxWidth(action.rect.width() - dp(2));
         action.textScale = action.text.getLineCount() >= 3 ? 0.75f : action.text.getLineCount() >= 2 ? 0.85f : 1.0f;
+        if (combineActions(activeCount)) {
+            float inset = action == firstAction || action == lastAction ? dp(12) : dp(4);
+            action.textScale = Math.min(action.textScale, Math.max(0, action.rect.width() - inset) / Math.max(1f, action.text.getWidth()));
+        }
         final float drawableTop = Math.max(0, (targetHeight - normalizedTextHeight(action) * action.textScale) / 3f + dpf2(1.33f));
         action.setBounds(
             (int) (cx - drawableR),
@@ -999,7 +1022,7 @@ public class ProfileActionsView extends View {
         float callAnimateFromY = callView.getTop();
         if (isOpen) {
             int c = actions.size();
-            final float betweenPadding = xpadding / 2f;
+            final float betweenPadding = combineActions(activeCount) ? 0f : xpadding / 2f;
             final float width = getItemWidth();
             float left = xpadding;
 

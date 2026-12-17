@@ -4264,6 +4264,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
 
                 @Override
+                protected boolean combineActions(int count) {
+                    return count >= 6 && isRedesignedProfileEnabled();
+                }
+
+                @Override
                 protected boolean drawActionSurface(Canvas canvas, int index, RectF bounds, float radius, float alpha) {
                     if (isRedesignedProfileEnabled()) radius = Math.min(bounds.width(), bounds.height()) * .5f;
                     return drawProfileCard(canvas, this, index, bounds, radius, radius, alpha);

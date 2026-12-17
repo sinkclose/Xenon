@@ -89,17 +89,7 @@ public final class ProfileCardPress {
             return;
         }
         if (!active.isEmpty()) effect.setBounds(active.left, active.top, active.right, active.bottom);
-        if (actions && action == MotionEvent.ACTION_MOVE) {
-            // Bound the deformation without changing the coordinates used to decide clicks.
-            float limit = Math.min(active.width(), active.height()) * .65f;
-            MotionEvent drag = MotionEvent.obtain(event);
-            drag.setLocation(downX + Math.max(-limit, Math.min(limit, event.getX() - downX)),
-                    downY + Math.max(-limit, Math.min(limit, event.getY() - downY)));
-            effect.onTouchEvent(drag, true, true);
-            drag.recycle();
-        } else {
-            effect.onTouchEvent(event, true, true);
-        }
+        effect.onTouchEvent(event, true, true);
         if (action == MotionEvent.ACTION_DOWN) effect.setMinimumPressDuration(100);
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) tracking = false;
     }
