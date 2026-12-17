@@ -26,6 +26,8 @@ import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BackDrawable;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.NumberTextView;
 import org.telegram.ui.Cells.CreationTextCell;
 import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Components.ChatAttachAlert;
@@ -61,14 +63,20 @@ public class NekoEmojiSettingsActivity extends BaseNekoSettingsActivity implemen
 
     private ChatAttachAlert chatAttachAlert;
     private AlertDialog progressDialog;
+    private NumberTextView selectionCount;
 
     @Override
     public View createView(Context context) {
         View view = super.createView(context);
-        simpleActionBar.setBackButtonDrawable(new BackDrawable(false));
-        var actionMode = simpleActionBar.createActionMode();
+        actionBar.setBackButtonDrawable(new BackDrawable(false));
+        var actionMode = actionBar.createActionMode();
+        selectionCount = new NumberTextView(context);
+        selectionCount.setTextSize(18);
+        selectionCount.setTypeface(AndroidUtilities.bold());
+        selectionCount.setTextColor(getThemedColor(Theme.key_actionBarActionModeDefaultIcon));
+        actionMode.addView(selectionCount, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f, 72, 0, 0, 0));
 
-        simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
+        actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
                 if (id == -1) {
@@ -82,6 +90,7 @@ public class NekoEmojiSettingsActivity extends BaseNekoSettingsActivity implemen
         });
         actionMode.addItem(menu_share, R.drawable.msg_share);
         actionMode.addItem(menu_delete, R.drawable.msg_delete);
+        checkActionMode();
         return view;
     }
 
@@ -196,14 +205,14 @@ public class NekoEmojiSettingsActivity extends BaseNekoSettingsActivity implemen
 
     private void checkActionMode() {
         int selectedCount = getSelectedCount();
-        boolean actionModeShowed = simpleActionBar.isActionModeShowed();
+        boolean actionModeShowed = actionBar.isActionModeShowed();
         if (selectedCount > 0) {
-            simpleActionBar.setActionModeCount(selectedCount, actionModeShowed);
+            selectionCount.setNumber(selectedCount, actionModeShowed);
             if (!actionModeShowed) {
-                simpleActionBar.showActionMode();
+                actionBar.showActionMode();
             }
         } else if (actionModeShowed) {
-            simpleActionBar.hideActionMode();
+            actionBar.hideActionMode();
         }
     }
 
