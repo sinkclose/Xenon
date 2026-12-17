@@ -292,6 +292,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     private boolean plainBackCircle;
     private org.telegram.ui.Components.FadeHeaderButtonGlass fadeButtonGlass;
+    public boolean ownsDialogsSelection() {
+        return parentFragment instanceof org.telegram.ui.DialogsActivity && actionMode != null && isActionModeShowed();
+    }
+
     private boolean navigationButtonsOwned;
     private boolean drawingNavigationButton;
 
@@ -308,7 +312,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     public boolean areNavigationButtonsOwned() { return navigationButtonsOwned; }
 
-    public boolean isChatHeader() { return parentFragment instanceof org.telegram.ui.ChatActivity; }
+    public boolean isChatHeader() {
+        return parentFragment instanceof org.telegram.ui.ChatActivity
+                || parentFragment instanceof org.telegram.ui.ChannelAdminLogActivity;
+    }
 
     private boolean chatSidebarOpen;
 

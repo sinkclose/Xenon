@@ -339,7 +339,8 @@ public final class NavigationHeaderButtons {
                         ? String.valueOf(((ActionBarMenuItem) action).getNavigationIconKey()) : "header:done";
                 // SimpleActionBar reuses the same back view for selection. Retain the
                 // outgoing pixels separately so the group can animate both glyphs.
-                if (leading && bar instanceof SimpleActionBar simple && simple.isActionModeShowed()) {
+                if (leading && ((bar instanceof SimpleActionBar simple && simple.isActionModeShowed())
+                        || (bar instanceof ActionBar regular && regular.ownsDialogsSelection()))) {
                     visual = "selection:close";
                 }
                 if (chat && legacy.isChatNavigationAvatar(action)) visual = "chat:avatar";
@@ -504,7 +505,7 @@ public final class NavigationHeaderButtons {
 
     private boolean eligible(ActionBar bar) {
         if (bar == null || bar.getVisibility() != View.VISIBLE
-                || bar.isSearchFieldVisible() || bar.isActionModeShowed()) return false;
+                || (!bar.ownsDialogsSelection() && (bar.isSearchFieldVisible() || bar.isActionModeShowed()))) return false;
         return belongsToHost(bar);
     }
 
@@ -595,10 +596,12 @@ public final class NavigationHeaderButtons {
         trailingActions.clear();
         if (currentBar != null && currentBar.getWidth() > 0) {
             register(currentBar);
-            View back = currentBar.getBackButton();
+            boolean selecting = currentBar.ownsDialogsSelection();
+            ActionBarMenu menu = selecting ? currentBar.getActionMode() : currentBar.createMenu();
+            View back = selecting && menu.getChildAt(0) instanceof android.widget.ImageView
+                    ? menu.getChildAt(0) : currentBar.getBackButton();
             if (visible(back) && ((android.widget.ImageView) back).getDrawable() != null) leadingActions.add(back);
-            ActionBarMenu menu = currentBar.createMenu();
-            if (menu.getVisibility() == View.VISIBLE) {
+            if (selecting || menu.getVisibility() == View.VISIBLE) {
                 for (int i = 0; i < menu.getChildCount(); i++) {
                     View child = menu.getChildAt(i);
                     if (child instanceof ActionBarMenuItem && visible(child)) trailingActions.add(child);

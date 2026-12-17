@@ -208,6 +208,48 @@ public class ChannelAdminLogActivity extends BaseFragment implements Notificatio
     private ChatActivityChannelButtonsLayout bottomOverlayChat2;
     private FrameLayout emptyViewContainer;
     private ChatAvatarContainer avatarContainer;
+
+    private void applyHeaderPreferences() {
+        ActionBarMenu menu = actionBar.createMenu();
+        ActionBarMenuItem avatarAnchor = menu.getItem(-101);
+        if (avatarAnchor == null && NekoConfig.getChatAvatarPlacement() == NekoConfig.AVATAR_PLACEMENT_RIGHT) {
+            avatarAnchor = menu.addItemWithWidth(-101, 0, dp(56));
+            avatarAnchor.setOnClickListener(null);
+            avatarAnchor.setClickable(false);
+            avatarAnchor.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            avatarAnchor.getIconView().setVisibility(View.INVISIBLE);
+        }
+        boolean nonIsland = zxc.iconic.xenon.helpers.NonIslandHelper.chatElements();
+        int placement = nonIsland ? NekoConfig.AVATAR_PLACEMENT_LEFT : NekoConfig.getChatAvatarPlacement();
+        if (!NekoConfig.useCenteredChatHeader() && placement == NekoConfig.AVATAR_PLACEMENT_CENTER) {
+            placement = NekoConfig.AVATAR_PLACEMENT_LEFT;
+        }
+        boolean centered = NekoConfig.useCenteredChatHeader() && !nonIsland;
+        boolean textOnly = centered && placement != NekoConfig.AVATAR_PLACEMENT_CENTER;
+        boolean avatarOnRight = placement == NekoConfig.AVATAR_PLACEMENT_RIGHT;
+        actionBar.nonIsland = nonIsland || NekoConfig.materialChatElements;
+        actionBar.materialChatHeader = NekoConfig.materialChatElements;
+        actionBar.m3ChatHeader = NekoConfig.useCustomHeaderPill() && !nonIsland;
+        actionBar.centerChatHeader = centered && placement == NekoConfig.AVATAR_PLACEMENT_CENTER;
+        actionBar.textOnlyPill = textOnly;
+        actionBar.avatarRightBigger = avatarOnRight && NekoConfig.useBiggerChatAvatar();
+        avatarContainer.setM3HeaderMode(NekoConfig.useCustomHeaderPill());
+        avatarContainer.setBiggerAvatar(NekoConfig.useBiggerChatAvatar());
+        avatarContainer.setAvatarPlacement(placement);
+        avatarContainer.setTextOnlyPill(textOnly);
+        avatarContainer.setRightTextInset(textOnly || avatarOnRight ? dp(16) : 0);
+        avatarContainer.setRightAnchorView(avatarOnRight ? avatarAnchor : null);
+        if (avatarAnchor != null) avatarAnchor.setVisibility(avatarOnRight ? View.VISIBLE : View.GONE);
+        android.view.ViewGroup.MarginLayoutParams params = (android.view.ViewGroup.MarginLayoutParams) avatarContainer.getLayoutParams();
+        params.rightMargin = dp(avatarOnRight ? 6 : 52);
+        avatarContainer.setLayoutParams(params);
+        actionBar.setChatAvatarContainer(centered ? avatarContainer : null);
+        avatarContainer.setActionBar(actionBar);
+        avatarContainer.setTranslationX(0);
+        avatarContainer.setAvatarOffset(0);
+        avatarContainer.requestLayout();
+        actionBar.checkAvatarContainerWidth(false);
+    }
     private LinearLayout emptyLayoutView;
     private ImageView emptyImageView;
     private TextView emptyView;
@@ -990,6 +1032,7 @@ public class ChannelAdminLogActivity extends BaseFragment implements Notificatio
         avatarContainer.setTitle(currentChat.title);
         avatarContainer.setSubtitle(getString(R.string.EventLogAllEvents));
         avatarContainer.setChatAvatar(currentChat);
+        applyHeaderPreferences();
 
         fragmentView = new ChatActivityFragmentView(context) {
             @Override
@@ -2753,6 +2796,7 @@ public class ChannelAdminLogActivity extends BaseFragment implements Notificatio
     @Override
     public void onResume() {
         super.onResume();
+        if (avatarContainer != null) applyHeaderPreferences();
 
         activityResumeTime = System.currentTimeMillis();
         if (contentView != null) {

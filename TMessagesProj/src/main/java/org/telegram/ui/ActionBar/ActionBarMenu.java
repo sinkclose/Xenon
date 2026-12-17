@@ -87,8 +87,9 @@ public class ActionBarMenu extends LinearLayout implements LiquidTouchDispatcher
 
     @Override
     protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
-        if (!isActionMode && parentActionBar != null && parentActionBar.areNavigationButtonsOwned()
-                && child instanceof ActionBarMenuItem) return true;
+        if (parentActionBar != null && parentActionBar.areNavigationButtonsOwned()
+                && (!isActionMode || parentActionBar.ownsDialogsSelection())
+                && (child instanceof ActionBarMenuItem || (isActionMode && child instanceof android.widget.ImageView))) return true;
         // All toolbar icons share the pill's transform. The weighted selection
         // count/title child and the status-bar padding stay outside that surface.
         int save = child instanceof ActionBarMenuItem && liquidTouchAllowed()
