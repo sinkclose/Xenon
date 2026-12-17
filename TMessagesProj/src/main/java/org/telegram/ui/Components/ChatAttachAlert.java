@@ -7327,6 +7327,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         final CharSequence title = !pinned && spec.halfTitle != null ? spec.halfTitle : spec.title;
         final boolean half = !pinned && spec.halfTitle != null;
         final Runnable click = half ? spec.halfTitleClick : spec.titleClick;
+        simpleActionBar.setForceCenteredTitle(owner == photoLayout && !half);
         // the drop down (on glass) marks the title's menu (the albums); the half title's way to the preview and back
         // is plain text with its chevron
         final int titleArrow = click == null ? SimpleActionBar.TITLE_ARROW_NONE : half ? spec.halfTitleArrow : SimpleActionBar.TITLE_ARROW_MENU;

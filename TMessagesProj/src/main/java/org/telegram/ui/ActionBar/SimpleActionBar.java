@@ -2342,6 +2342,14 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
 
     /* Title and subtitle, centered between the back button and the menu */
 
+    private boolean forceCenteredTitle;
+
+    public void setForceCenteredTitle(boolean centered) {
+        if (forceCenteredTitle == centered) return;
+        forceCenteredTitle = centered;
+        titleLayout.requestLayout();
+    }
+
     private class TitleLayout extends FrameLayout {
         final SimpleTextView[] titleViews = new SimpleTextView[2];
         SimpleTextView subtitleView;
@@ -2652,7 +2660,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         }
 
         private int titleLeft(int width, int textWidth) {
-            if (zxc.iconic.xenon.NekoConfig.centerTitle) {
+            if (forceCenteredTitle || zxc.iconic.xenon.NekoConfig.centerTitle) {
                 final int centered = (width - textWidth) / 2;
                 final int right = width - sideInset;
                 return centered >= leadingInset && centered + textWidth <= right
