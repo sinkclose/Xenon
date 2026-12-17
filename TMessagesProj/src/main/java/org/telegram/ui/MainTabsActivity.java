@@ -1238,6 +1238,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         cancelIosSearchImeFallback();
         animatorIosSearchVisible.cancel();
         if (iosBottomSearch != null) {
+            tabsView.setSearchSurface(null);
             iosBottomSearch.dispose();
             iosBottomSearch = null;
             iosSearchOwner = null;
@@ -1255,6 +1256,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         cancelIosSearchImeFallback();
         animatorIosSearchVisible.cancel();
         if (iosBottomSearch != null) {
+            tabsView.setSearchSurface(null);
             iosBottomSearch.dispose();
             iosBottomSearch = null;
             iosSearchOwner = null;
@@ -1435,6 +1437,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             searchLp.bottomMargin = margin;
             iosBottomSearch.setLayoutParams(searchLp);
         }
+        tabsView.setSearchSurface(enabled ? iosBottomSearch : null);
         float keyboardOffset = Math.max(0, iosSearchImeInset - navigationBarHeight) * p;
         int updateHeight = updateLayoutWrapper.isUpdateLayoutVisible() ? dp(UpdateLayoutWrapper.HEIGHT) : 0;
         iosBottomSearch.setTranslationY(-keyboardOffset - updateHeight * (1f - p));
@@ -1467,7 +1470,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             if (!NekoConfig.iosBottomBar || iosSearchFactory == null || contentView == null) return;
             if (iosBottomSearch != null && iosBottomSearch.getField() == field) return;
             if (iosBottomSearch != null) {
-                iosBottomSearch.dispose();
+                tabsView.setSearchSurface(null);
+            iosBottomSearch.dispose();
                 AndroidUtilities.removeFromParent(iosBottomSearch);
             }
             iosSearchOwner = owner;
@@ -1479,6 +1483,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                         if (chats >= 0 && getCurrentVisibleFragment() != owner) viewPager.setPosition(chats);
                         if (owner != null) open.run();
                     }, close, progress -> checkUi_tabsPosition(), MainTabsActivity.this::isSettingsTabSelected);
+            iosBottomSearch.bindTabs(tabsView);
             contentView.addView(iosBottomSearch, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 72,
                     Gravity.BOTTOM, 20, 0, 20, 0));
             checkUi_tabsPosition();
@@ -1500,7 +1505,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         @Override
         public void detachIosBottomSearch(org.telegram.ui.Components.FragmentSearchField field) {
             if (iosBottomSearch != null && iosBottomSearch.getField() == field) {
-                iosBottomSearch.dispose();
+                tabsView.setSearchSurface(null);
+            iosBottomSearch.dispose();
                 AndroidUtilities.removeFromParent(iosBottomSearch);
                 iosBottomSearch = null;
                 iosSearchOwner = null;

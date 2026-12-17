@@ -92,11 +92,11 @@ public final class IosBottomSearchView extends FrameLayout {
     public static float barOffset(float tabsWidth, float progress, float presence, boolean rtl, float density) {
         float p = clamp(progress);
         return (rtl ? 1f : -1f) * clamp(presence)
-                * ((COLLAPSED_SIZE_DP + 8f) / 2f * density * (1f - p) + (tabsWidth + 24f * density) * p);
+                * ((COLLAPSED_SIZE_DP - 2f) / 2f * density * (1f - p) + (tabsWidth + 24f * density) * p);
     }
 
     public static float collapsedOffset(float availableWidth, float tabsWidth, boolean rtl, float density) {
-        float extra = Math.max(0f, (availableWidth - tabsWidth - (COLLAPSED_SIZE_DP + 8f) * density) / 2f);
+        float extra = Math.max(0f, (availableWidth - tabsWidth - (COLLAPSED_SIZE_DP - 2f) * density) / 2f);
         return rtl ? extra : -extra;
     }
 
@@ -213,7 +213,60 @@ public final class IosBottomSearchView extends FrameLayout {
         invalidate();
     }
 
-    private final Runnable onGlassGroupReady = this::postInvalidateOnAnimation;
+    private View tabs;
+    private boolean joined;
+    private final float[] origins = new float[4];
+    private final int[] coordinates = new int[2];
+    private final float[] joinedVisibility = {1f, 1f};
+    private final LiquidTouchEffect[] joinedEffects = {fieldTouch, null};
+    private final BlurredBackgroundDrawable[] joinedMembers = new BlurredBackgroundDrawable[2];
+
+    public void bindTabs(View view) {
+        tabs = view;
+        fieldTouch.setContentView(view);
+    }
+
+    private final Runnable onGlassGroupReady = () -> {
+        postInvalidateOnAnimation();
+        if (tabs != null) tabs.postInvalidateOnAnimation();
+    };
+
+    // The tabs and the magnifier keep independent hit areas and share one glass surface.
+    public boolean drawJoined(Canvas canvas, BlurredBackgroundDrawable panel, float puff, float scale) {
+        float pressure = Math.min(1f, Math.max(puff, fieldTouch.getPressProgress()));
+        boolean ready = pressure > .01f && tabs != null && isAttachedToWindow() && isShown() && getAlpha() >= .999f
+                && progress == 0f && !fieldBounds.isEmpty() && Build.VERSION.SDK_INT >= 33
+                && canvas.isHardwareAccelerated() && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);
+        if (ready && glassGroup == null) {
+            glassGroup = org.telegram.ui.Components.blur3.drawable.LiquidGlassInputGroup.acquirePrepared(2, onGlassGroupReady);
+        }
+        ready &= glassGroup != null;
+        if (joined != ready) {
+            joined = ready;
+            invalidate();
+        }
+        if (!joined) return false;
+        tabs.getLocationInWindow(coordinates);
+        int x = coordinates[0], y = coordinates[1];
+        getLocationInWindow(coordinates);
+        origins[0] = coordinates[0] - x;
+        origins[1] = coordinates[1] - y;
+        fieldGlass.setRadius(fieldBounds.height() / 2f);
+        fieldGlass.setBounds(Math.round(fieldBounds.left), Math.round(fieldBounds.top),
+                Math.round(fieldBounds.right), Math.round(fieldBounds.bottom));
+        fieldGlass.setAlpha(255);
+        fieldTouch.mapBounds(fieldBounds, glassBounds[0]);
+        glassBounds[0].offset(origins[0], origins[1]);
+        panel.setBounds(0, 0, tabs.getWidth(), tabs.getHeight());
+        glassBounds[1].set(panel.getPaddedBounds());
+        glassBounds[1].inset((1 - scale) * glassBounds[1].width() / 2f,
+                (1 - scale) * glassBounds[1].height() / 2f);
+        joinedMembers[0] = fieldGlass;
+        joinedMembers[1] = panel;
+        glassGroup.setPairMergeDistance(0, 1, AndroidUtilities.dp(5) * pressure);
+        glassGroup.draw(canvas, joinedMembers, glassBounds, joinedVisibility, joinedEffects, origins);
+        return true;
+    }
 
     @Override protected void onDraw(Canvas canvas) {
         final float closeAlpha = textProgress(progress);
@@ -223,7 +276,10 @@ public final class IosBottomSearchView extends FrameLayout {
             glassGroup = org.telegram.ui.Components.blur3.drawable.LiquidGlassInputGroup.acquirePrepared(2, onGlassGroupReady);
             if (glassGroup != null) glassGroup.setPairMergeDistance(0, 1, AndroidUtilities.dp(6));
         }
-        if (grouped && glassGroup != null) {
+        if (joined && progress == 0f) {
+            // The common surface has already been drawn under both controls.
+        } else if (grouped && glassGroup != null) {
+            glassGroup.setPairMergeDistance(0, 1, AndroidUtilities.dp(6));
             for (int i = 0; i < glassMembers.length; i++) {
                 RectF bounds = i == 0 ? fieldBounds : closeBounds;
                 glassMembers[i].setRadius(bounds.height() / 2f);
@@ -299,6 +355,8 @@ public final class IosBottomSearchView extends FrameLayout {
         super.onDetachedFromWindow();
     }
     public void dispose() {
+        bindTabs(null);
+        joined = false;
         if (transition != null) transition.cancel();
         fieldTouch.reset();
         closeTouch.reset();

@@ -402,6 +402,15 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private final Matrix liquidLightMatrix = new Matrix();
     private final RadialGradient liquidSpotlight = new RadialGradient(0, 0, 1,
             Color.WHITE, Color.TRANSPARENT, Shader.TileMode.CLAMP);
+    private zxc.iconic.xenon.helpers.IosBottomSearchView searchSurface;
+
+    public void setSearchSurface(zxc.iconic.xenon.helpers.IosBottomSearchView surface) {
+        if (searchSurface != surface) {
+            searchSurface = surface;
+            invalidate();
+        }
+    }
+
     private final org.telegram.ui.Components.ControlLensMotion loupe = new org.telegram.ui.Components.ControlLensMotion();
     private float puff, pressX, touchAnchor;
     private boolean panelDragging;
@@ -456,6 +465,11 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         float length = platterWidth();
         float expansion = length < 120 ? 16 : 16 - 12 * Math.min(1, Math.max(0, (58f - 44) / 116));
         return 1 + expansion * puff / length;
+    }
+
+    private boolean drawJoinedSurface(Canvas canvas) {
+        return searchSurface != null && getBackground() instanceof BlurredBackgroundDrawable panel
+                && searchSurface.drawJoined(canvas, panel, puff, barScale());
     }
 
     private BlurredBackgroundDrawable liquidLens;
@@ -630,9 +644,11 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                 && org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS);
         View resting = ios && glassEnabled && !drawCustomSelector ? findSelectedTab() : null;
         if ((!drawCustomSelector && resting == null) || MainTabsUiHelper.isMaterial3NavigationBar()) {
+            boolean joined = drawJoinedSurface(canvas);
             int save = canvas.save();
             canvas.scale(barScale(), barScale(), getWidth() / 2f, getHeight() / 2f);
-            super.draw(canvas);
+            if (joined) super.dispatchDraw(canvas);
+            else super.draw(canvas);
             canvas.restoreToCount(save);
             return;
         }
@@ -651,7 +667,8 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         float radius = Math.min(liquidBounds.width(), liquidBounds.height()) / 2f;
         liquidClip.rewind();
         liquidClip.addRoundRect(liquidBounds, radius, radius, Path.Direction.CW);
-        drawLiquidBarBackground(canvas);
+        boolean joined = drawJoinedSurface(canvas);
+        if (!joined) drawLiquidBarBackground(canvas);
         canvas.save();
         canvas.clipPath(liquidClip, android.graphics.Region.Op.DIFFERENCE);
         float panelScale = barScale();

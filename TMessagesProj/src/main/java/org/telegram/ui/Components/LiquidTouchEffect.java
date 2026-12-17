@@ -95,6 +95,8 @@ public final class LiquidTouchEffect {
         AndroidUtilities.runOnUIThread(releasePress, 180);
     }
 
+    public float getPressProgress() { return Math.max(0f, Math.min(1f, progress)); }
+
     public void setContentView(View view) {
         contentView = view;
     }
