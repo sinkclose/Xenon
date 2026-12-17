@@ -20367,7 +20367,32 @@ if (feedIntegration != null) {
         }
 
         private final IBlur3Capture mDrawListImpl = this::drawListImpl;
-        private final IBlur3Capture mDrawList = this::drawList;
+        private final IBlur3Capture mDrawList = this::drawGlassBackdrop;
+
+        // Fade recording calls drawList directly. Only the glass pass composites the finished fade.
+        private void drawGlassBackdrop(Canvas canvas, RectF position) {
+            drawList(canvas, position);
+            if (chatActivityFadeView == null || chatActivityFadeView.getVisibility() != VISIBLE
+                    || chatActivityFadeView.getWidth() == 0 || chatActivityFadeView.getHeight() == 0
+                    || fadeBlurSource != null && fadeBlurSource.inRecording()) return;
+            final int save = canvas.save();
+            glassSourceCaptureDepth++;
+            try {
+                canvas.clipRect(position);
+                canvas.translate(chatActivityFadeView.getX(), chatActivityFadeView.getY());
+                Rect clip = chatActivityFadeView.getClipBounds();
+                if (clip != null) canvas.clipRect(clip);
+                float alpha = chatActivityFadeView.getAlpha();
+                if (alpha < 1f) {
+                    canvas.saveLayerAlpha(0, 0, chatActivityFadeView.getWidth(), chatActivityFadeView.getHeight(),
+                            Math.round(255 * alpha));
+                }
+                chatActivityFadeView.draw(canvas);
+            } finally {
+                glassSourceCaptureDepth--;
+                canvas.restoreToCount(save);
+            }
+        }
 
         private final RectF tmpRectF2 = new RectF();
 
@@ -20413,7 +20438,7 @@ if (feedIntegration != null) {
                         // chat view is created (including failed onFragmentCreate).
                         final ChatActivityFragmentView childContent = container.chatActivity.contentView;
                         if (childContent != null) {
-                            Blur3Utils.captureRelativeParent(childContent.mDrawList, blurCanvas, position,
+                            Blur3Utils.captureRelativeParent(childContent::drawList, blurCanvas, position,
                                 childContent, this);
                         }
                     }
@@ -53271,12 +53296,12 @@ if (feedIntegration != null) {
         if (fadeBlurStockApplied) {
             chatActivityFadeView.setup(navbarContentDrawableFactory);
         } else {
-            chatActivityFadeView.setup(fadeBlurFactory, dimWallpaperDrawableFactory);
-            chatActivityFadeView.setOpaqueFade(true);
-            chatActivityFadeView.setDim(isChatFadeDimmingEnabled() ? NekoConfig.blurredFadeDimStrength * 255 / 100 : 0);
+            chatActivityFadeView.setup(fadeBlurFactory, dimWallpaperDrawableFactory, null, navbarContentDrawableFactory);
+            chatActivityFadeView.setOpaqueFadeTop(true);
+            chatActivityFadeView.setDimTop(isChatFadeDimmingEnabled() ? NekoConfig.blurredFadeDimStrength * 255 / 100 : 0);
         }
         chatActivityFadeView.setFadeHeightTop(dp(CHAT_FADE_FALLOFF_DP), fadeBlurStockApplied);
-        chatActivityFadeView.setFadeHeightBottom(dp(CHAT_FADE_FALLOFF_DP), fadeBlurStockApplied);
+        chatActivityFadeView.setFadeHeightBottom(dp(CHAT_FADE_FALLOFF_DP), true);
         chatActivityFadeView.invalidate();
     }
 
@@ -53375,12 +53400,10 @@ if (feedIntegration != null) {
         fadeBlurSource.setPixelation(pixelation);
         if (progressive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             final int top = chatActivityFadeView.getFadeZoneTop() - dp(CHAT_FADE_FALLOFF_DP);
-            final int bottom = chatActivityFadeView.getFadeZoneBottom();
             float topFraction = top > 0 ? Math.min(1f, top / (float) fh) : 1f;
-            float bottomFraction = bottom > 0 ? Math.min(1f, bottom / (float) fh) : 1f;
             fadeBlurSource.setProgressiveBlur(AndroidUtilities.dpf2(NekoConfig.progressiveFadeBlurMaxRadius) / pixelation,
                     Math.max(1, Math.round(fw / (float) pixelation)), Math.max(1, Math.round(fh / (float) pixelation)),
-                    topFraction, bottomFraction, NekoConfig.progressiveFadeBlurSamples);
+                    topFraction, 0f, NekoConfig.progressiveFadeBlurSamples);
         } else {
             fadeBlurSource.setBlur(AndroidUtilities.dpf2(NekoConfig.blurredFadeBlurStrength));
         }
@@ -53434,7 +53457,7 @@ if (feedIntegration != null) {
         fadeBlurSnapshotHeight = fh;
         lastFadeBlurSidebarOffset = sidebarOffset;
         chatActivityFadeView.setDimColor(wallpaperColor);
-        chatActivityFadeView.setDim(isChatFadeDimmingEnabled() ? NekoConfig.blurredFadeDimStrength * 255 / 100 : 0);
+        chatActivityFadeView.setDimTop(isChatFadeDimmingEnabled() ? NekoConfig.blurredFadeDimStrength * 255 / 100 : 0);
         chatActivityFadeView.invalidate();
     }
 

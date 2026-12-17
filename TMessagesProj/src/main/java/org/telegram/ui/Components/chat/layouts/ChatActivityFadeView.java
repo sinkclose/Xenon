@@ -120,10 +120,17 @@ public class ChatActivityFadeView extends View implements Theme.Colorable {
     }
 
     public void setup(BlurredBackgroundDrawableViewFactory factory, BlurredBackgroundDrawableViewFactory dimFactory, BlurredBackgroundColorProvider colorProvider) {
+        setup(factory, dimFactory, colorProvider, null);
+    }
+
+    public void setup(BlurredBackgroundDrawableViewFactory factory, BlurredBackgroundDrawableViewFactory dimFactory,
+                      BlurredBackgroundColorProvider colorProvider, BlurredBackgroundDrawableViewFactory bottomWallpaper) {
         if (fadeDrawableTop != null) fadeDrawableTop.setCallback(null);
         if (fadeDrawableBottom != null) fadeDrawableBottom.setCallback(null);
         fadeDrawableTop = createEdgeDrawable(factory, dimFactory, colorProvider, true);
-        fadeDrawableBottom = createEdgeDrawable(factory, dimFactory, colorProvider, false);
+        fadeDrawableBottom = bottomWallpaper == null
+                ? createEdgeDrawable(factory, dimFactory, colorProvider, false)
+                : createEdgeDrawable(bottomWallpaper, null, null, false);
         fadeDrawableTop.setCallback(this);
         fadeDrawableBottom.setCallback(this);
         checkBounds();
@@ -311,21 +318,29 @@ public class ChatActivityFadeView extends View implements Theme.Colorable {
     }
 
     public void setDim(int alpha) {
-        if (fadeDrawableTop instanceof BlurredBackgroundWithFadeDrawable) {
-            ((BlurredBackgroundWithFadeDrawable) fadeDrawableTop).setDimAlpha(alpha);
-        }
+        setDimTop(alpha);
         if (fadeDrawableBottom instanceof BlurredBackgroundWithFadeDrawable) {
             ((BlurredBackgroundWithFadeDrawable) fadeDrawableBottom).setDimAlpha(alpha);
+        }
+    }
+
+    public void setDimTop(int alpha) {
+        if (fadeDrawableTop instanceof BlurredBackgroundWithFadeDrawable) {
+            ((BlurredBackgroundWithFadeDrawable) fadeDrawableTop).setDimAlpha(alpha);
         }
         invalidate();
     }
 
     public void setOpaqueFade(boolean opaqueFade) {
-        if (fadeDrawableTop instanceof BlurredBackgroundWithFadeDrawable) {
-            ((BlurredBackgroundWithFadeDrawable) fadeDrawableTop).setOpaqueFade(opaqueFade);
-        }
+        setOpaqueFadeTop(opaqueFade);
         if (fadeDrawableBottom instanceof BlurredBackgroundWithFadeDrawable) {
             ((BlurredBackgroundWithFadeDrawable) fadeDrawableBottom).setOpaqueFade(opaqueFade);
+        }
+    }
+
+    public void setOpaqueFadeTop(boolean opaqueFade) {
+        if (fadeDrawableTop instanceof BlurredBackgroundWithFadeDrawable) {
+            ((BlurredBackgroundWithFadeDrawable) fadeDrawableTop).setOpaqueFade(opaqueFade);
         }
         invalidate();
     }
