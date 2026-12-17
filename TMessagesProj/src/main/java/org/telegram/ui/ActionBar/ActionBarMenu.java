@@ -756,6 +756,17 @@ public class ActionBarMenu extends LinearLayout implements LiquidTouchDispatcher
                             if (glassMode) {
                                 mlp.leftMargin = -dp(5);
                                 mlp.rightMargin = -dp(5);
+                                if (parentActionBar != null && parentActionBar.avatarRightBigger
+                                        && parentActionBar.isChatNavigationAvatar(view) && mlp.width > 0) {
+                                    // Leave the avatar's center 29dp from the edge even for
+                                    // a 56dp hit target. The menu itself is inset by 10dp.
+                                    int edgeToCenter = dp(29);
+                                    int radius = parentActionBar.areNavigationButtonsOwned() ? dp(22) : dp(23);
+                                    mlp.rightMargin = edgeToCenter - dp(10) - mlp.width / 2;
+                                    // The visual gap equals edgeToCenter minus the avatar radius.
+                                    int previousCenter = dp(48) / 2 - dp(5);
+                                    mlp.leftMargin = edgeToCenter + radius - previousCenter - mlp.width / 2;
+                                }
                             }
                         }
                     }
@@ -796,8 +807,12 @@ public class ActionBarMenu extends LinearLayout implements LiquidTouchDispatcher
         for (int a = 0, N = getChildCount(); a < N; a++) {
             final View view = getChildAt(a);
             if (view instanceof ActionBarMenuItem && view.getVisibility() == View.VISIBLE) {
-                final float left = view.getX();
-                final float right = left + view.getWidth();
+                // A wider avatar hit target does not widen the visible end cap.
+                final boolean avatar = parentActionBar != null && parentActionBar.isChatNavigationAvatar(view)
+                        && (parentActionBar.avatarRightBigger || parentActionBar.areNavigationButtonsOwned());
+                final float inset = avatar ? (view.getWidth() - dp(48)) / 2f : 0f;
+                final float left = view.getX() + inset;
+                final float right = view.getX() + view.getWidth() - inset;
                 mLeft = Math.min(mLeft, left);
                 mRight = Math.max(mRight, right);
                 found = true;

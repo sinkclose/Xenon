@@ -345,15 +345,20 @@ public final class NavigationHeaderButtons {
                 views.put(key, action);
             }
             float gap = AndroidUtilities.dp(8);
-            if (chat && actions.size() > 1) {
+            int count = actions.size();
+            boolean detached = chat && !leading && legacy.avatarRightBigger && count > 1
+                    && legacy.isChatNavigationAvatar(actions.get(count - 1));
+            int grouped = detached ? count - 1 : count;
+            if (chat && grouped > 1) {
                 float first = actionCenter(actions.get(0), bar, true);
-                float last = actionCenter(actions.get(actions.size() - 1), bar, true);
+                float last = actionCenter(actions.get(grouped - 1), bar, true);
                 float span = 0;
-                for (float width : widths.values()) span += width;
-                span -= (actionWidth(actions.get(0)) + actionWidth(actions.get(actions.size() - 1))) / 2f;
-                gap = (last - first - span) / (actions.size() - 1);
+                for (int i = 0; i < grouped; i++) span += actionWidth(actions.get(i));
+                span -= (actionWidth(actions.get(0)) + actionWidth(actions.get(grouped - 1))) / 2f;
+                gap = (last - first - span) / (grouped - 1);
             }
-            motion.retarget(widths, gap);
+            // Keep the avatar gap separate from the tighter icon spacing inside the pill.
+            motion.retarget(widths, gap, detached ? AndroidUtilities.dp(7) : gap);
             if (!actions.isEmpty()) {
                 View edge = actions.get(leading ? 0 : actions.size() - 1);
                 float targetInset = AndroidUtilities.dp(12);

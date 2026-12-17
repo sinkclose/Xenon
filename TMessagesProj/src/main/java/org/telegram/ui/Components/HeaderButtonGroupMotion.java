@@ -39,11 +39,17 @@ public final class HeaderButtonGroupMotion {
     }
 
     public void retarget(LinkedHashMap<String, Float> actions, float gap) {
+        retarget(actions, gap, gap);
+    }
+
+    public void retarget(LinkedHashMap<String, Float> actions, float gap, float lastGap) {
         List<String> keys = new ArrayList<>(actions.keySet());
         if (signature == null && keys.isEmpty()) return;
         boolean changed = !keys.equals(signature);
         boolean initialized = signature != null;
-        float targetWidth = gap * Math.max(0, actions.size() - 1);
+        float extra = actions.size() > 1 ? lastGap - gap : 0f;
+        String lastKey = actions.isEmpty() ? null : keys.get(keys.size() - 1);
+        float targetWidth = gap * Math.max(0, actions.size() - 1) + extra;
         for (float buttonWidth : actions.values()) targetWidth += buttonWidth;
         if (changed && initialized) {
             pulse.trigger();
@@ -51,6 +57,7 @@ public final class HeaderButtonGroupMotion {
             int matches = 0;
             float nextX = 0;
             for (Map.Entry<String, Float> action : actions.entrySet()) {
+                if (action.getKey().equals(lastKey)) nextX += extra;
                 Float oldX = positions.get(action.getKey());
                 if (oldX != null) {
                     sum += anchorRight ? oldX - (targetWidth - nextX - action.getValue()) : nextX - oldX;
@@ -66,6 +73,7 @@ public final class HeaderButtonGroupMotion {
         signature = keys;
         float nextX = 0;
         for (Map.Entry<String, Float> action : actions.entrySet()) {
+            if (action.getKey().equals(lastKey)) nextX += extra;
             Layer layer = layers.get(action.getKey());
             if (layer == null) { layer = new Layer(); layers.put(action.getKey(), layer); }
             layer.width = action.getValue();
