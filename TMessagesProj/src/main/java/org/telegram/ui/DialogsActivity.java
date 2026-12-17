@@ -1424,6 +1424,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             final boolean materialHeader = dialogsMaterialHeaderEnabled();
             final int listClipTop = (int) (-getY() + top + actionBarHeight);
             final int compactHeaderBottom = top + actionBar.getHeight();
+            final boolean progressive = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                    && NekoConfig.blurredFadeViewEnabled() && NekoConfig.progressiveFadeBlurEnabled();
+            final int fadeInset = progressive ? 0 : dp(8);
             final int dimBottom = getIos27DimmingBottom(compactHeaderBottom + Math.round(materialDialogsExtraHeight()), getY());
             if (progressiveFadeController != null && canvas.isHardwareAccelerated()
                     && !org.telegram.ui.Components.IosPopupMorph.isCapturingBackdrop()) {
@@ -1441,12 +1444,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 progressiveFadeController.setProgressiveBlurZoneTop(materialHeader ? fadeZone : -1);
                 final int visibleFadeZone = materialHeader
                         ? Math.max(Math.max(actionBar.getBottom(), listClipTop), foldersBottom) + dp(12) : fadeZone;
-                progressiveFadeController.setIos27Dimming(NekoConfig.ios27DimmingEnabled(), dimBottom,
+                progressiveFadeController.setIos27Dimming(NekoConfig.ios27DimmingEnabled(), dimBottom - fadeInset,
                         getThemedColor(Theme.key_windowBackgroundGray));
                 progressiveFadeController.setIos27SeparatorSource(viewPages[0].listView, ios27DialogsFirstPosition());
-                final boolean progressive = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                        && NekoConfig.progressiveFadeBlurEnabled();
-                progressiveFadeController.setFadeZoneTop(progressive ? visibleFadeZone : visibleFadeZone - dp(12));
+                progressiveFadeController.setFadeZoneTop(progressive ? visibleFadeZone : visibleFadeZone - dp(12) - fadeInset);
                 View currentPage = viewPages[0];
                 View extraPage = viewPages.length > 1 && viewPages[1].getVisibility() == View.VISIBLE ? viewPages[1] : null;
                 if (capturePage != currentPage || capturePageExtra != extraPage) {
@@ -1463,7 +1464,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         ? Math.max(actionBar.getBottom(), listClipTop) + dp(12)
                         : Math.max(compactHeaderBottom + getInlineSearchHeight() + dp(SEARCH_TABS_HEIGHT),
                                 listClipTop + dp(48));
-                dialogsTopDimOverlay.setPosition(0, NekoConfig.ios27DimmingEnabled() ? dimBottom : fadeZone);
+                dialogsTopDimOverlay.setPosition(0, (NekoConfig.ios27DimmingEnabled() ? dimBottom : fadeZone) - fadeInset);
                 dialogsTopDimOverlay.setIos27SeparatorSource(viewPages[0].listView, ios27DialogsFirstPosition());
                 dialogsTopDimOverlay.setColor(NekoConfig.blurredFadeDimming
                         ? Theme.multAlpha(getThemedColor(Theme.key_windowBackgroundGray),
