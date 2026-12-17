@@ -125,7 +125,13 @@ public final class NavigationTransition {
                 float width = incoming.getWidth();
                 float distance = style == NekoConfig.ANIMATION_STYLE_SLIDE ? width : AndroidUtilities.dp(96);
                 incoming.setTranslationX(open ? width * (1f - eased) : -distance * (1f - eased));
-                outgoing.setTranslationX(open ? -distance * eased : width * eased);
+                float parallax = eased;
+                if (open && style == NekoConfig.ANIMATION_STYLE_IOS && eased > 0f && eased < .18f) {
+                    // Start the previous page at rest and rejoin the configured curve with matching velocity.
+                    float t = eased / .18f;
+                    parallax *= t * (2f - t);
+                }
+                outgoing.setTranslationX(open ? -distance * parallax : width * eased);
             }
         }
     }
