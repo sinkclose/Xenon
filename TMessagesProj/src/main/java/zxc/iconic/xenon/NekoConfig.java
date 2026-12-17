@@ -360,6 +360,8 @@ public class NekoConfig {
     // Change only this default when the seasonal rollout ends. A saved choice always wins.
     private static final boolean DEFAULT_SNOW_IN_CHATS = true;
     public static boolean snowInChats = DEFAULT_SNOW_IN_CHATS;
+    public static boolean floatingBottomSheets;
+    public static boolean glassBottomSheets;
     public static boolean glassSheetButtons;
     public static boolean disableBlurBs = false;
     public static int blurPixelation = 0;
@@ -462,6 +464,8 @@ public class NekoConfig {
             blurAnimationDuration = preferences.getInt("blurAnimationDuration", 500);
             blurSmoothly = preferences.getBoolean("blurSmoothly", false);
             snowInChats = preferences.getBoolean("snowInChats", DEFAULT_SNOW_IN_CHATS);
+            floatingBottomSheets = preferences.getBoolean("floatingBottomSheets", false);
+            glassBottomSheets = preferences.getBoolean("glassBottomSheets", false);
             glassSheetButtons = preferences.getBoolean("glassSheetButtons", false);
             disableBlurBs = preferences.getBoolean("disableBlurBs", false);
             blurPixelation = preferences.getInt("blurPixelation", 0);
@@ -1951,6 +1955,18 @@ public class NekoConfig {
         snowInChats = !snowInChats;
         ApplicationLoader.applicationContext.getSharedPreferences("nekoconfig", Activity.MODE_PRIVATE)
                 .edit().putBoolean("snowInChats", snowInChats).apply();
+    }
+
+    public static void toggleFloatingBottomSheets() {
+        floatingBottomSheets = !floatingBottomSheets;
+        ApplicationLoader.applicationContext.getSharedPreferences("nekoconfig", Activity.MODE_PRIVATE)
+                .edit().putBoolean("floatingBottomSheets", floatingBottomSheets).apply();
+    }
+
+    public static void toggleGlassBottomSheets() {
+        glassBottomSheets = !glassBottomSheets;
+        ApplicationLoader.applicationContext.getSharedPreferences("nekoconfig", Activity.MODE_PRIVATE)
+                .edit().putBoolean("glassBottomSheets", glassBottomSheets).apply();
     }
 
     public static void toggleGlassSheetButtons() {

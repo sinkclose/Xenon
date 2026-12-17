@@ -243,7 +243,22 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
      * NinePatchDrawable does not report the color filter it was given (getColorFilter() returns null), which made the
      * "is the sheet background still the themed one" check fail, so default sheet backgrounds never followed theme switches.
      */
-    private static class FilterTrackingDrawable extends android.graphics.drawable.DrawableWrapper {
+    private class FilterTrackingDrawable extends android.graphics.drawable.DrawableWrapper {
+        private org.telegram.ui.Components.SheetGlassBackground glass;
+
+        @Override public void draw(Canvas canvas) {
+            if (zxc.iconic.xenon.NekoConfig.glassBottomSheets && android.os.Build.VERSION.SDK_INT >= 31
+                    && containerView != null && canvas.isHardwareAccelerated() && getAlpha() == 255) {
+                if (glass == null) glass = new org.telegram.ui.Components.SheetGlassBackground(containerView, resourcesProvider);
+                Rect rect = getBounds();
+                float radius = dp(22);
+                if (glass.draw(canvas, containerView, attachedFragment == null ? null : attachedFragment.getFragmentView(),
+                        rect.left + backgroundPaddingLeft, rect.top + backgroundPaddingTop,
+                        rect.right - backgroundPaddingLeft, rect.bottom, radius, radius * container.floatingFraction())) return;
+            }
+            super.draw(canvas);
+        }
+
         private ColorFilter colorFilter;
 
         FilterTrackingDrawable(Drawable drawable) {
@@ -1006,8 +1021,54 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
             }
         }
 
+        private final android.graphics.Matrix floatingMatrix = new android.graphics.Matrix();
+        private final android.graphics.Matrix inverseFloatingMatrix = new android.graphics.Matrix();
+        private final android.graphics.Path floatingClip = new android.graphics.Path();
+
+        private float floatingFraction() {
+            if (!zxc.iconic.xenon.NekoConfig.floatingBottomSheets || containerView == null) return 0;
+            int edge = containerView.getTop() + Math.max(0, shadowDrawable.getBounds().top + backgroundPaddingTop);
+            return Math.max(0f, Math.min(1f, (edge - getStatusBarHeight() - dp(1)) / (float) dp(96)));
+        }
+
+        private boolean prepareFloatingTransform() {
+            float fraction = floatingFraction();
+            if (fraction <= 0) return false;
+            getSheetDrawingBounds(sheetDrawingBounds);
+            sheetDrawingBounds.top += Math.max(0, shadowDrawable.getBounds().top + backgroundPaddingTop);
+            float gap = dp(7) * fraction;
+            if (sheetDrawingBounds.width() <= 2 * gap || sheetDrawingBounds.height() <= gap) return false;
+            floatingMatrix.setScale(1 - 2 * gap / sheetDrawingBounds.width(), 1 - gap / sheetDrawingBounds.height(),
+                    sheetDrawingBounds.centerX(), sheetDrawingBounds.top);
+            return true;
+        }
+
+        @Override public boolean dispatchTouchEvent(MotionEvent event) {
+            if (!prepareFloatingTransform() || !floatingMatrix.invert(inverseFloatingMatrix)) return super.dispatchTouchEvent(event);
+            MotionEvent local = MotionEvent.obtain(event);
+            try {
+                local.transform(inverseFloatingMatrix);
+                return super.dispatchTouchEvent(local);
+            } finally {
+                local.recycle();
+            }
+        }
+
         @Override
         protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+            if (child == containerView && prepareFloatingTransform()) {
+                int save = canvas.save();
+                try {
+                    canvas.concat(floatingMatrix);
+                    floatingClip.rewind();
+                    float radius = dp(22) * floatingFraction();
+                    floatingClip.addRoundRect(sheetDrawingBounds, radius, radius, android.graphics.Path.Direction.CW);
+                    canvas.clipPath(floatingClip);
+                    return super.drawChild(canvas, child, drawingTime);
+                } finally {
+                    canvas.restoreToCount(save);
+                }
+            }
             if (child == containerView && hasContinuousNavigationBackground()
                     && child.getVisibility() == View.VISIBLE && child.getAlpha() > 0f) {
                 // Extend the actual sheet drawable under the transparent system bar.

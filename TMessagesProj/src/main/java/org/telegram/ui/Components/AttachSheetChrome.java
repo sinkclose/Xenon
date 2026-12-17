@@ -46,7 +46,11 @@ final class AttachSheetChrome {
      * squares at the top of the screen its corners fill in, except {@code hole}, which a layout covers itself. Then the
      * handle.
      */
-    void drawBehind(@NonNull Canvas canvas, @NonNull AttachSheetMetrics m, int width, float handleAlpha, int handleColor, @Nullable RectF hole) {
+    private SheetGlassBackground glass;
+    private android.view.View host;
+
+    void drawBehind(android.view.View host, @NonNull Canvas canvas, @NonNull AttachSheetMetrics m, int width, float handleAlpha, int handleColor, @Nullable RectF hole) {
+        this.host = host;
         final int top = Math.round(m.sheetTop);
         if (hole == null) {
             drawBackground(canvas, m, width, top);
@@ -81,6 +85,12 @@ final class AttachSheetChrome {
     }
 
     private void drawBackground(@NonNull Canvas canvas, @NonNull AttachSheetMetrics m, int width, int top) {
+        if (zxc.iconic.xenon.NekoConfig.glassBottomSheets && android.os.Build.VERSION.SDK_INT >= 31 && canvas.isHardwareAccelerated()) {
+            if (glass == null) glass = new SheetGlassBackground(host, null);
+            if (glass.draw(canvas, host, null, (int) m.columnLeft, top, (int) m.columnRight, m.containerHeight,
+                    dp(22) * m.round, zxc.iconic.xenon.NekoConfig.floatingBottomSheets
+                            ? dp(26) * Math.max(0f, Math.min(1f, m.sheetTop / dp(96))) : 0)) return;
+        }
         background.setAlpha(255);
         background.setBounds(0, top - backgroundPaddingTop, width, m.containerHeight + dp(45) + backgroundPaddingTop);
         background.draw(canvas);

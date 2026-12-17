@@ -530,6 +530,8 @@
     <string name="DeletedMessage">deleted</string>
     <string name="RoundedBulletin">Round bulletin</string>
     <string name="SnowInChats">Snow in chats</string>
+    <string name="FloatingBottomSheets">Floating bottom sheets</string>
+    <string name="GlassBottomSheets">Glass bottom sheets</string>
     <string name="ApplyGlassToButtons">Apply glass to buttons</string>
     <string name="TestBottomSheet">Test BottomSheet</string>
     <string name="TestBottomSheetTitle">hi</string>

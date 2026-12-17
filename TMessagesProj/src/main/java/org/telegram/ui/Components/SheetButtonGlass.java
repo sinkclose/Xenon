@@ -24,11 +24,9 @@ public final class SheetButtonGlass implements BlurredBackgroundColorProvider {
     private final GlassSourceRenderNode source = new GlassSourceRenderNode(null);
     private final BlurredBackgroundDrawable glass = new BlurredBackgroundDrawable(source);
     private final LiquidTouchEffect touch;
-    private final int[] location = new int[2];
     private final android.graphics.Path outline = new android.graphics.Path();
     private final android.graphics.Paint fill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-    private int tint, base, lastX, lastY;
-    private Drawable backdrop;
+    private int tint;
 
     public static SheetButtonGlass attach(View host) {
         if (!NekoConfig.glassSheetButtons || Build.VERSION.SDK_INT < 31 || !host.isHardwareAccelerated()) return null;
@@ -155,6 +153,7 @@ public final class SheetButtonGlass implements BlurredBackgroundColorProvider {
         touch.setPressStrength(.38f);
         touch.setDragStrength(.55f);
         glass.setPadding(0);
+        glass.setHasPadding(false);
         glass.setColorProvider(this);
         glass.setLiquidGlassEffectAllowed();
         glass.setEffectReadyListener(host::postInvalidateOnAnimation);
@@ -191,35 +190,13 @@ public final class SheetButtonGlass implements BlurredBackgroundColorProvider {
             color = androidx.core.graphics.ColorUtils.compositeColors(color, Theme.getColor(Theme.key_dialogBackground) | 0xff000000);
         }
         color |= 0xff000000;
-        int pad = dp(16);
-        int background = Theme.getColor(Theme.key_dialogBackground);
-        host.getLocationInWindow(location);
-        int x = location[0], y = location[1];
-        Drawable layer = null;
-        for (ViewParent p = host.getParent(); p instanceof View parent; p = p.getParent()) {
-            if (parent.getBackground() != null) {
-                layer = parent.getBackground();
-                parent.getLocationInWindow(location);
-                x -= location[0];
-                y -= location[1];
-                break;
-            }
-        }
-        if (base != background || tint != color || backdrop != layer || lastX != x || lastY != y ||
-                source.needUpdateDisplayList(w + pad * 2, h + pad * 2)) {
-            base = background;
+        // A button owns its tint. Sampling the sheet again feeds its inset shadow into the lens.
+        int pad = dp(32);
+        if (tint != color || source.needUpdateDisplayList(w + pad * 2, h + pad * 2)) {
             tint = color;
-            backdrop = layer;
-            lastX = x;
-            lastY = y;
             Canvas recording = source.beginRecording(w + pad * 2, h + pad * 2);
             try {
-                recording.drawColor(base);
-                if (layer != null) {
-                    recording.translate(pad - x, pad - y);
-                    layer.draw(recording);
-                }
-                recording.drawColor(Theme.multAlpha(color, .64f));
+                recording.drawColor(color);
             } finally {
                 source.endRecording();
             }
@@ -231,7 +208,6 @@ public final class SheetButtonGlass implements BlurredBackgroundColorProvider {
         glass.setBounds(0, 0, w, h);
         glass.setRadius(radius);
         touch.setBounds(0, 0, w, h);
-        LiquidTouchEffect.updateBackground(glass, touch, 0, 0);
         int save = canvas.save();
         touch.begin(canvas);
         outline.rewind();
@@ -247,7 +223,7 @@ public final class SheetButtonGlass implements BlurredBackgroundColorProvider {
     }
 
     // The opaque base owns the tint. Let the refracted material contribute above it.
-    public int getBackgroundColor() { return Theme.multAlpha(tint, .68f); }
+    public int getBackgroundColor() { return Color.TRANSPARENT; }
     public int getStrokeColorTop() { return 0x36ffffff; }
     public int getStrokeColorBottom() { return 0x18ffffff; }
     public int getShadowColor() { return Color.TRANSPARENT; }

@@ -2118,7 +2118,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                         drawDim(canvas, m.columnLeft, -m.windowHeight, m.columnRight, m.containerHeight + dp(45));
                     }
                     final float handle = 1f - halfShown;
-                    sheetChrome.drawBehind(canvas, sheetMetrics, getMeasuredWidth(), handle, getThemedColor(Theme.key_sheet_scrollUp), getSheetBackgroundHole());
+                    sheetChrome.drawBehind(containerView, canvas, sheetMetrics, getMeasuredWidth(), handle, getThemedColor(Theme.key_sheet_scrollUp), getSheetBackgroundHole());
                 }
                 super.dispatchDraw(canvas);
                 drawPredictiveBottomFill(canvas);
@@ -6544,10 +6544,10 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
     private final Paint pickerShell = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private boolean locatePickerSource() {
-        if (!(photoLayout instanceof ChatAttachAlertPhotoLayoutV2) || (!iosPickerCard && currentAttachLayout != photoLayout)
+        if (!NekoConfig.floatingBottomSheets || (!iosPickerCard && currentAttachLayout != photoLayout)
                 || !(baseFragment instanceof ChatActivity chat)) return false;
         ChatActivityEnterView input = chat.getChatActivityEnterView();
-        if (input == null || !input.isIosLikeInputField()) return false;
+        if (input == null) return false;
         android.widget.ImageView button = input.getAttachButton();
         if (button == null || !button.isShown() || button.getWidth() == 0 || button.getHeight() == 0) return false;
         pickerIcon = button.getDrawable();
@@ -6690,7 +6690,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         iosPickerCard = false;
         pickerContent = 1f;
         boolean morph = locatePickerSource();
-        iosPickerCard = morph;
+        iosPickerCard = NekoConfig.floatingBottomSheets;
         int fromTranslationY = morph ? 0 : super.containerView.getMeasuredHeight();
         super.containerView.setTranslationY(fromTranslationY);
 
@@ -7100,7 +7100,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         m.sheetTop = AttachSheetMetrics.lerp(Math.max(base, 0), 0, m.pin) - m.openOvershoot;
         m.round = 1f - m.pin;
         m.backgroundColor = sheetBackgroundColor;
-        m.backgroundOpaque = Color.alpha(sheetBackgroundColor) == 255 && !inBubbleMode;
+        m.backgroundOpaque = !NekoConfig.glassBottomSheets && Color.alpha(sheetBackgroundColor) == 255 && !inBubbleMode;
         computeSheetPanels(m);
         if (m.commit(currentAttachLayout, nextAttachLayout)) {
             applyingMetrics = true;

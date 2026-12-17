@@ -23,6 +23,8 @@ public class NekoBlurSettingsActivity extends BaseNekoSettingsActivity {
 
     private boolean advancedSettings;
 
+    private final int floatingSheetsRow = rowId++;
+    private final int glassSheetsRow = rowId++;
     private final int glassSheetButtonsRow = rowId++;
     private final int testBottomSheetRow = rowId++;
     private final int blurOverlayRow = rowId++;
@@ -66,6 +68,10 @@ public class NekoBlurSettingsActivity extends BaseNekoSettingsActivity {
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         items.add(UItem.asButton(testBottomSheetRow, R.drawable.msg_settings, LocaleController.getString(R.string.TestBottomSheet)).slug("testBottomSheet"));
         items.add(UItem.asShadow(null));
+        items.add(UItem.asCheck(floatingSheetsRow, LocaleController.getString(R.string.FloatingBottomSheets))
+                .setChecked(NekoConfig.floatingBottomSheets).slug("floatingBottomSheets"));
+        items.add(UItem.asCheck(glassSheetsRow, LocaleController.getString(R.string.GlassBottomSheets))
+                .setChecked(NekoConfig.glassBottomSheets).slug("glassBottomSheets"));
         items.add(UItem.asCheck(glassSheetButtonsRow, LocaleController.getString(R.string.ApplyGlassToButtons))
                 .setChecked(NekoConfig.glassSheetButtons).slug("glassSheetButtons"));
         items.add(UItem.asCheck(blurOverlayRow, LocaleController.getString(R.string.BlurOverlay)).setChecked(NekoConfig.blurOverlay).slug("blurOverlay"));
@@ -115,6 +121,11 @@ public class NekoBlurSettingsActivity extends BaseNekoSettingsActivity {
             builder.setCustomView(content);
             BottomSheet sheet = builder.show();
             button.setOnClickListener(v -> sheet.dismiss());
+        } else if (id == floatingSheetsRow || id == glassSheetsRow) {
+            if (id == floatingSheetsRow) NekoConfig.toggleFloatingBottomSheets();
+            else NekoConfig.toggleGlassBottomSheets();
+            item.checked = id == floatingSheetsRow ? NekoConfig.floatingBottomSheets : NekoConfig.glassBottomSheets;
+            if (view instanceof TextCheckCell cell) cell.setChecked(item.checked);
         } else if (id == glassSheetButtonsRow) {
             NekoConfig.toggleGlassSheetButtons();
             item.checked = NekoConfig.glassSheetButtons;
