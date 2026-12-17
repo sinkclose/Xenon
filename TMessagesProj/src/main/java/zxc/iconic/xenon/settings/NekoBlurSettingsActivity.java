@@ -23,6 +23,7 @@ public class NekoBlurSettingsActivity extends BaseNekoSettingsActivity {
 
     private boolean advancedSettings;
 
+    private final int glassSheetButtonsRow = rowId++;
     private final int testBottomSheetRow = rowId++;
     private final int blurOverlayRow = rowId++;
     private final int replaceDialogsWithSheetRow = rowId++;
@@ -65,6 +66,8 @@ public class NekoBlurSettingsActivity extends BaseNekoSettingsActivity {
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         items.add(UItem.asButton(testBottomSheetRow, R.drawable.msg_settings, LocaleController.getString(R.string.TestBottomSheet)).slug("testBottomSheet"));
         items.add(UItem.asShadow(null));
+        items.add(UItem.asCheck(glassSheetButtonsRow, LocaleController.getString(R.string.ApplyGlassToButtons))
+                .setChecked(NekoConfig.glassSheetButtons).slug("glassSheetButtons"));
         items.add(UItem.asCheck(blurOverlayRow, LocaleController.getString(R.string.BlurOverlay)).setChecked(NekoConfig.blurOverlay).slug("blurOverlay"));
         items.add(UItem.asCheck(replaceDialogsWithSheetRow, LocaleController.getString(R.string.ReplaceDialogsWithSheet)).setChecked(NekoConfig.replaceDialogsWithSheet).slug("replaceDialogsWithSheet"));
         items.add(UItem.asCheck(blurPopupInChatRow, LocaleController.getString(R.string.BlurPopupInChat)).setChecked(NekoConfig.blurPopupInChat).slug("blurPopupInChat"));
@@ -101,9 +104,21 @@ public class NekoBlurSettingsActivity extends BaseNekoSettingsActivity {
             textView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
             textView.setGravity(android.view.Gravity.LEFT | android.view.Gravity.CENTER_VERTICAL);
             textView.setPadding(AndroidUtilities.dp(24), AndroidUtilities.dp(16), AndroidUtilities.dp(24), AndroidUtilities.dp(16));
-            content.addView(textView);
+            android.widget.LinearLayout preview = new android.widget.LinearLayout(getParentActivity());
+            preview.setOrientation(android.widget.LinearLayout.VERTICAL);
+            preview.addView(textView);
+            org.telegram.ui.Stories.recorder.ButtonWithCounterView button =
+                    new org.telegram.ui.Stories.recorder.ButtonWithCounterView(getParentActivity(), null);
+            button.setText(LocaleController.getString(R.string.OK), false);
+            preview.addView(button, org.telegram.ui.Components.LayoutHelper.createLinear(-1, 48, 16, 0, 16, 16));
+            content.addView(preview);
             builder.setCustomView(content);
-            builder.show();
+            BottomSheet sheet = builder.show();
+            button.setOnClickListener(v -> sheet.dismiss());
+        } else if (id == glassSheetButtonsRow) {
+            NekoConfig.toggleGlassSheetButtons();
+            item.checked = NekoConfig.glassSheetButtons;
+            if (view instanceof TextCheckCell cell) cell.setChecked(item.checked);
         } else if (id == blurOverlayRow) {
             NekoConfig.toggleBlurOverlay();
             item.checked = NekoConfig.blurOverlay;

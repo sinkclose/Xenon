@@ -355,6 +355,7 @@ public class NekoConfig {
     public static int blurOverlayRefreshInterval = 2;
     public static int blurAnimationDuration = 500;
     public static boolean blurSmoothly = false;
+    public static boolean glassSheetButtons;
     public static boolean disableBlurBs = false;
     public static int blurPixelation = 0;
     public static boolean replaceDialogsWithSheet = false;
@@ -455,6 +456,7 @@ public class NekoConfig {
             blurOverlayRefreshInterval = preferences.getInt("blurOverlayRefreshInterval", 2);
             blurAnimationDuration = preferences.getInt("blurAnimationDuration", 500);
             blurSmoothly = preferences.getBoolean("blurSmoothly", false);
+            glassSheetButtons = preferences.getBoolean("glassSheetButtons", false);
             disableBlurBs = preferences.getBoolean("disableBlurBs", false);
             blurPixelation = preferences.getInt("blurPixelation", 0);
             replaceDialogsWithSheet = preferences.getBoolean("replaceDialogsWithSheet", false);
@@ -1931,6 +1933,12 @@ public class NekoConfig {
         SharedPreferences.Editor editor = preferences.edit();
         editor.putBoolean("blurSmoothly", blurSmoothly);
         editor.apply();
+    }
+
+    public static void toggleGlassSheetButtons() {
+        glassSheetButtons = !glassSheetButtons;
+        ApplicationLoader.applicationContext.getSharedPreferences("nekoconfig", Activity.MODE_PRIVATE)
+                .edit().putBoolean("glassSheetButtons", glassSheetButtons).apply();
     }
 
     public static void toggleDisableBlurBs() {

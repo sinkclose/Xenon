@@ -529,6 +529,7 @@
     <string name="SaveDeletedMessagesDesc">Save messages when they are deleted</string>
     <string name="DeletedMessage">deleted</string>
     <string name="RoundedBulletin">Round bulletin</string>
+    <string name="ApplyGlassToButtons">Apply glass to buttons</string>
     <string name="TestBottomSheet">Test BottomSheet</string>
     <string name="TestBottomSheetTitle">hi</string>
     <string name="TestBottomSheetText">:3</string>

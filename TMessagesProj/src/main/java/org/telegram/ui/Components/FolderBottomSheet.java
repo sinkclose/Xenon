@@ -713,6 +713,38 @@ public class FolderBottomSheet extends BottomSheetWithRecyclerListView {
         AnimatedFloat countAlphaAnimated = new AnimatedFloat(350, CubicBezierInterpolator.EASE_OUT_QUINT);
         private View rippleView;
         private ShapeDrawable background;
+        private org.telegram.ui.Components.SheetButtonGlass sheetGlass;
+
+        @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            sheetGlass = org.telegram.ui.Components.SheetButtonGlass.attach(this);
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            if (sheetGlass != null) sheetGlass.detach();
+            sheetGlass = null;
+            super.onDetachedFromWindow();
+        }
+
+        @Override
+        public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+            if (sheetGlass != null) sheetGlass.touch(event);
+            return super.dispatchTouchEvent(event);
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            if (sheetGlass == null || !canvas.isHardwareAccelerated() || getWidth() == 0 || getHeight() == 0) {
+                super.draw(canvas);
+                return;
+            }
+            int save = sheetGlass.begin(canvas, background.getPaint().getColor(), dp(8));
+            // This control paints all its content, including the counter and loading state, in onDraw.
+            onDraw(canvas);
+            if (save >= 0) canvas.restoreToCount(save);
+        }
 
         public Button(Context context, String string) {
             super(context);
@@ -885,7 +917,7 @@ public class FolderBottomSheet extends BottomSheetWithRecyclerListView {
 
         @Override
         protected void onDraw(Canvas canvas) {
-            rippleView.draw(canvas);
+            if (sheetGlass == null || !canvas.isHardwareAccelerated()) rippleView.draw(canvas);
 
             if (loadingT > 0) {
                 if (loadingDrawable == null) {

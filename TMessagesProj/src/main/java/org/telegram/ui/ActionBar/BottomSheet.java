@@ -1310,6 +1310,58 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
         private ImageView imageView;
         private ImageView imageView2;
         int currentType;
+        private org.telegram.ui.Components.SheetButtonGlass sheetGlass;
+        private Drawable originalFill, originalRipple;
+
+        @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            if (currentType != 2) return;
+            sheetGlass = org.telegram.ui.Components.SheetButtonGlass.attach(this);
+            if (sheetGlass != null) {
+                originalFill = textView.getBackground();
+                originalRipple = getBackground();
+                textView.setBackground(null);
+                setBackground(null);
+            }
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            if (sheetGlass != null) {
+                sheetGlass.detach();
+                sheetGlass = null;
+                textView.setBackground(originalFill);
+                setBackground(originalRipple);
+            }
+            super.onDetachedFromWindow();
+        }
+
+        @Override
+        public boolean dispatchTouchEvent(MotionEvent event) {
+            if (sheetGlass != null) {
+                MotionEvent local = MotionEvent.obtain(event);
+                local.offsetLocation(-textView.getX(), -textView.getY());
+                sheetGlass.touch(local);
+                local.recycle();
+            }
+            return super.dispatchTouchEvent(event);
+        }
+
+        @Override
+        protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+            if (sheetGlass == null || child != textView || !canvas.isHardwareAccelerated()) {
+                return super.drawChild(canvas, child, drawingTime);
+            }
+            int save = canvas.save();
+            canvas.translate(child.getX(), child.getY());
+            sheetGlass.begin(canvas, getThemedColor(Theme.key_featuredStickers_addButton), AndroidUtilities.dp(6),
+                    child.getWidth(), child.getHeight());
+            canvas.translate(-child.getX(), -child.getY());
+            boolean result = super.drawChild(canvas, child, drawingTime);
+            canvas.restoreToCount(save);
+            return result;
+        }
 
         public BottomSheetCell(Context context, int type) {
             this(context, type, null);
