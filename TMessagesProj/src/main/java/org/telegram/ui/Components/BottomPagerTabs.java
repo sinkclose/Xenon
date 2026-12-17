@@ -186,8 +186,8 @@ public class BottomPagerTabs extends View {
 
     @Override
     public boolean dispatchTouchEvent(android.view.MotionEvent event) {
-        segmentLens.touch(event);
-        return super.dispatchTouchEvent(event);
+        if (!zxc.iconic.xenon.NekoConfig.iosSegments) return super.dispatchTouchEvent(event);
+        return segmentLens.dispatch(event, null, true, null, super::dispatchTouchEvent);
     }
 
     private void drawSegments(Canvas canvas) {

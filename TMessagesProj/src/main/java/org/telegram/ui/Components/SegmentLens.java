@@ -67,7 +67,13 @@ final class SegmentLens {
             return true;
         }
         touch(event);
-        return children.send(event);
+        boolean handled = children.send(event);
+        if (down && !scrollable && event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            // Keep the selected capsule until UP/CANCEL even outside the strip.
+            host.getParent().requestDisallowInterceptTouchEvent(true);
+            return true;
+        }
+        return handled;
     }
 
     // Only take a horizontal drag starting on the current capsule. A scrollable
@@ -75,13 +81,9 @@ final class SegmentLens {
     boolean slide(MotionEvent event, Pick pick) {
         if (!NekoConfig.iosSegments || pick == null) return false;
         int action = event.getActionMasked();
-        if (down && !sliding && action == MotionEvent.ACTION_MOVE) {
-            float dx = Math.abs(event.getX() - start), dy = Math.abs(event.getY() - startY);
-            if (dy > slop && dy >= dx) down = false;
-            else if (dx > slop && dx > dy) {
-                sliding = true;
-                host.getParent().requestDisallowInterceptTouchEvent(true);
-            }
+        if (down && !sliding && action == MotionEvent.ACTION_MOVE && Math.abs(event.getX() - start) > slop) {
+            sliding = true;
+            host.getParent().requestDisallowInterceptTouchEvent(true);
         }
         if (!sliding) return false;
         finger = event.getX();
@@ -127,7 +129,8 @@ final class SegmentLens {
                 break;
             case MotionEvent.ACTION_MOVE:
                 finger = event.getX();
-                if (Math.abs(event.getY() - startY) > slop || scrollable && Math.abs(finger - start) > slop) {
+                if ((scrollable || !down) && (Math.abs(event.getY() - startY) > slop
+                        || Math.abs(finger - start) > slop)) {
                     cancelled = true;
                     pressed = down = false;
                 }

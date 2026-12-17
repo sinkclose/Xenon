@@ -89,8 +89,8 @@ public class FilledTabsView extends View {
 
     @Override
     public boolean dispatchTouchEvent(android.view.MotionEvent event) {
-        segmentLens.touch(event);
-        return super.dispatchTouchEvent(event);
+        if (!zxc.iconic.xenon.NekoConfig.iosSegments) return super.dispatchTouchEvent(event);
+        return segmentLens.dispatch(event, null, true, null, super::dispatchTouchEvent);
     }
 
     @Override
@@ -180,13 +180,15 @@ public class FilledTabsView extends View {
         if (tabs == null || bounds == null) return false;
         int index = -1;
         for (int i = 0; i < bounds.length; ++i) {
-            if (bounds[i].contains(event.getX(), event.getY())) {
+            float y = zxc.iconic.xenon.NekoConfig.iosSegments && lastPressedIndex >= 0
+                    ? bounds[i].centerY() : event.getY();
+            if (bounds[i].contains(event.getX(), y)) {
                 index = i;
                 break;
             }
         }
 
-        if (index >= 0 && index != lastPressedIndex) {
+        if (event.getActionMasked() != MotionEvent.ACTION_CANCEL && index >= 0 && index != lastPressedIndex) {
             lastPressedIndex = index;
             if (onTabClick != null) {
                 onTabClick.run(index);

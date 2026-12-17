@@ -602,6 +602,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         gestureInitialTab = selected;
         touchAnchor = Math.max(-.5f, Math.min(.5f, (x - getCenterX(touched)) / Math.max(1, touched.getWidth())));
         liquidTouchDown = true;
+        if (zxc.iconic.xenon.NekoConfig.iosBottomBar) requestDisallowInterceptTouchEvent(true);
         liftUntil = zxc.iconic.xenon.NekoConfig.iosBottomBar ? android.os.SystemClock.uptimeMillis() + 220 : 0;
         AndroidUtilities.cancelRunOnUIThread(restoreDrawSelector);
         if (!drawCustomSelector) {
