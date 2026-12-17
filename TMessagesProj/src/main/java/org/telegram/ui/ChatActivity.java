@@ -363,6 +363,7 @@ import org.telegram.ui.iv.RichEditor;
 import org.telegram.ui.iv.RichEditorListView;
 import org.telegram.ui.iv.RichHtml;
 import org.telegram.utils.glass.GlassEngine;
+import org.telegram.utils.glass.positions.GlassPositionsMerger;
 import org.telegram.utils.glass.positions.GlassPositionsArray;
 
 import zxc.iconic.xenon.BackButtonMenuRecent;
@@ -4042,6 +4043,9 @@ if (feedIntegration != null) {
             glassEngine.setGlassInvalidationListener(this::invalidateBlurCaptures);
             if (scrollableViewNoiseSuppressor != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 glassEngine.addNoiseSuppressor(scrollableViewNoiseSuppressor);
+                // Merge before padding so two overlapping strips never composite the same messages twice.
+                glassEngine.setPositionsMerger(new GlassPositionsMerger(GlassPositionsMerger.Distance.INFINITE,
+                        GlassPositionsMerger.Distance.px(2 * dp(48) + 32)));
             }
 
             glassBackgroundDrawableFactory.setGlassEngine(glassEngine);
@@ -33636,6 +33640,7 @@ if (feedIntegration != null) {
         if (!fadeBlurStockApplied) startFadeBlurContinuousUpdates();
         if (chatActivityFadeView != null) checkUi_topFade();
         invalidateFadeBlur();
+        getGlassEngine().invalidatePositions();
         if (actionBar != null) actionBar.setLiquidTouchEnabled(NekoConfig.liquidChatElementsEnabled());
         if (chatInputViewsContainer != null) chatInputViewsContainer.setLiquidTouchEnabled(NekoConfig.liquidChatElementsEnabled());
         if (sideControlsButtonsLayout != null) sideControlsButtonsLayout.setLiquidTouchEnabled(NekoConfig.liquidChatElementsEnabled());
@@ -53467,6 +53472,9 @@ if (feedIntegration != null) {
         }
         // Content changes must reach the engine even when the list does not scroll.
         // A single stationary row only re-records the glass over it.
+        if (BitwiseUtils.hasFlag(flags, BLUR_INVALIDATE_FLAG_POSITIONS | BLUR_INVALIDATE_FLAG_CLIP)) {
+            getGlassEngine().invalidatePositions();
+        }
         if (flags != 0) {
             getGlassEngine().invalidateContent(flags == BLUR_INVALIDATE_FLAG_CONTENT_REGION ? glassMessageDirtyRect : null);
         }
@@ -53498,7 +53506,8 @@ if (feedIntegration != null) {
             return;
         }
 
-        if (BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_POSITIONS)) {
+        if (BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_POSITIONS | GlassEngine.FLAG_INVALIDATED_SCROLL_EDGES)
+                || scrollableViewNoiseSuppressor.getRenderNodesCount() == 0) {
             GlassPositionsArray glassPositionsArray = glassEngine.getAllVisibleDrawablesWithDisplayListPositionsMerged();
             glassPositionsArray.outset(dp(48), dp(48));
             glassPositionsArray.clip(0, 0, contentView.getWidth(), contentView.getHeight());
