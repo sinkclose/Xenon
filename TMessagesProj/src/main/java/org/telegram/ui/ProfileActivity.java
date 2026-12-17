@@ -2708,7 +2708,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         detachHeaderGlassPreDrawListener();
         super.onFragmentDestroy();
         if (nekoHeaderBlur != null) {
+            if (headerMediaList != null) headerMediaList.removeOnScrollListener(headerMediaScrollListener);
             nekoHeaderBlur.detach();
+            headerMediaList = null;
         }
         if (simpleActionBar != null) {
             simpleActionBar.setFadeButtonGlass(null);
@@ -4495,12 +4497,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     if (RecyclerListView.bottom(row) <= bounds.top || RecyclerListView.top(row) >= bounds.bottom) continue;
                     int position = getChildAdapterPosition(row);
                     if (position < 0) continue;
-                    if (position == channelInfoRow || position == userInfoRow || position == bioRow || position == addMemberRow) {
-                        return drawProfileCard(canvas, this, -2 - position, bounds, top, bottom, alpha);
+                    if (position >= membersStartRow && position < membersEndRow) {
+                        return !NekoConfig.m3SectionsStyle && drawProfileCard(canvas, this, -2 - membersStartRow, bounds, top, bottom, alpha);
                     }
-                    if (position >= membersStartRow && position < membersEndRow && !NekoConfig.m3SectionsStyle) {
-                        return drawProfileCard(canvas, this, -2 - membersStartRow, bounds, top, bottom, alpha);
-                    }
+                    // Use the section decoration's own boundaries for every profile card,
+                    // including channel previews, contacts and newly introduced action rows.
+                    if (row == sharedMediaLayout) return false;
+                    return drawProfileCard(canvas, this, -2 - position, bounds, top, bottom, alpha);
                 }
                 return false;
             }
@@ -6202,6 +6205,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
             @Override
             public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
+                if (nekoHeaderBlur != null && dy != 0) nekoHeaderBlur.requestCapture();
                 if (isRedesignedProfileEnabled()) {
                     // Continue fading after the header has reached its minimum
                     // height; reverse scrolling restores exactly the same state.
@@ -6661,6 +6665,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 nekoHeaderBlur.setProgressiveBlurZoneTop(edge + dp(31));
                 nekoHeaderBlur.setIos27Dimming(NekoConfig.ios27DimmingEnabled(), edge, color);
                 nekoHeaderBlur.setFadeViewVisibility(blur ? View.VISIBLE : View.GONE);
+                if (blur) nekoHeaderBlur.startContinuousUpdates();
+                else nekoHeaderBlur.stopContinuousUpdates();
             }
         }
         final boolean material = NekoConfig.materialActivityHeaders;
@@ -8677,7 +8683,24 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private ViewTreeObserver headerGlassObserver;
+    private RecyclerListView headerMediaList;
+    private final RecyclerView.OnScrollListener headerMediaScrollListener = new RecyclerView.OnScrollListener() {
+        @Override
+        public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
+            if (nekoHeaderBlur != null && dy != 0) nekoHeaderBlur.requestCapture();
+        }
+    };
     private final ViewTreeObserver.OnPreDrawListener headerGlassPreDrawListener = () -> {
+        if (nekoHeaderBlur != null) {
+            RecyclerListView mediaList = sharedMediaLayout == null ? null : sharedMediaLayout.getCurrentListView();
+            if (headerMediaList != mediaList) {
+                if (headerMediaList != null) headerMediaList.removeOnScrollListener(headerMediaScrollListener);
+                headerMediaList = mediaList;
+                if (mediaList != null) mediaList.addOnScrollListener(headerMediaScrollListener);
+                nekoHeaderBlur.setCaptureViews(listView, mediaList == null ? null : java.util.Collections.singletonList(mediaList));
+                nekoHeaderBlur.requestCapture();
+            }
+        }
         if (cardSource != null && isRedesignedProfileEnabled() && SharedConfig.chatBlurEnabled()) {
             contentView.getLocationInWindow(cardRootLocation);
             refreshCardPosition(actionsView, 0);
@@ -8772,6 +8795,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             nekoHeaderBlur = new org.telegram.ui.Components.ProgressiveFadeBlurController(contentView, listView,
                     contentView.indexOfChild(avatarContainer2), () -> getThemedColor(Theme.key_windowBackgroundGray));
             nekoHeaderBlur.setContentCapture(contentView, iBlur3Capture);
+            nekoHeaderBlur.setCaptureOnDraw();
             nekoHeaderBlur.setUniformBlurAllowed(true);
             nekoHeaderBlur.setFadeHeightTop(dp(HEADER_FADE_FALLOFF_DP), false);
             nekoHeaderBlur.setIos27SeparatorSource(listView);

@@ -32,7 +32,7 @@ public final class ProfileCardPress {
         effect = new LiquidTouchEffect(host);
         actions = host instanceof ProfileActionsView;
         onReady = host::postInvalidateOnAnimation;
-        effect.setDragStrength(actions ? 1f : 0f);
+        effect.setDragStrength(actions ? 2.5f : 0f);
         effect.setPressStrength(actions ? 1.4f : 0f);
         effect.setPressSpring(1f, 450f);
         effect.setGlowAttackStiffness(480f);
@@ -79,7 +79,7 @@ public final class ProfileCardPress {
             tracking = active != null;
         }
         if (!tracking) return;
-        if (action == MotionEvent.ACTION_MOVE && (Math.abs(event.getX() - downX) > slop ||
+        if (!actions && action == MotionEvent.ACTION_MOVE && (Math.abs(event.getX() - downX) > slop ||
                 Math.abs(event.getY() - downY) > slop)) {
             MotionEvent cancel = MotionEvent.obtain(event);
             cancel.setAction(MotionEvent.ACTION_CANCEL);
@@ -89,7 +89,17 @@ public final class ProfileCardPress {
             return;
         }
         if (!active.isEmpty()) effect.setBounds(active.left, active.top, active.right, active.bottom);
-        effect.onTouchEvent(event, true, true);
+        if (actions && action == MotionEvent.ACTION_MOVE) {
+            // Bound the deformation without changing the coordinates used to decide clicks.
+            float limit = Math.min(active.width(), active.height()) * .65f;
+            MotionEvent drag = MotionEvent.obtain(event);
+            drag.setLocation(downX + Math.max(-limit, Math.min(limit, event.getX() - downX)),
+                    downY + Math.max(-limit, Math.min(limit, event.getY() - downY)));
+            effect.onTouchEvent(drag, true, true);
+            drag.recycle();
+        } else {
+            effect.onTouchEvent(event, true, true);
+        }
         if (action == MotionEvent.ACTION_DOWN) effect.setMinimumPressDuration(100);
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) tracking = false;
     }

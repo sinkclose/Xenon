@@ -451,7 +451,7 @@ public class ProfileActionsView extends View {
         updateBounds(action);
 
         final float textH = normalizedTextHeight(action) * action.textScale;
-        final float textY = action.bounds.bottom + action.bounds.top - textH / 2.0f - dp(4.66f);
+        final float textY = action.bounds.bottom + action.bounds.top - textH / 2.0f - dp(cardPress != null ? 8 : 4.66f);
         canvas.save();
         canvas.scale(action.textScale, action.textScale, cx, textY + textH / 2.0f);
         action.text.draw(canvas, cx - action.text.getWidth() / 2f, textY, textColor, alpha);
@@ -633,7 +633,8 @@ public class ProfileActionsView extends View {
                 return true;
             }
         }
-        return hit != null;
+        // Continue receiving the drag after the click itself was cancelled.
+        return hit != null || (eventAction == MotionEvent.ACTION_MOVE && cardPress != null);
     }
 
     @Override
