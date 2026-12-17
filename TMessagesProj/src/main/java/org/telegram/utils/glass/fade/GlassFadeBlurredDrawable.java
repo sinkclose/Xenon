@@ -32,6 +32,7 @@ import org.telegram.utils.glass.GlassDrawable;
 import org.telegram.utils.glass.GlassSettings;
 import org.telegram.utils.glass.source.GlassSource;
 import org.telegram.utils.glass.source.GlassSourceEmpty;
+import org.telegram.utils.glass.source.GlassSourceRenderNode;
 
 import java.util.Arrays;
 
@@ -92,6 +93,10 @@ public class GlassFadeBlurredDrawable extends GlassDrawable {
             overlayOnlyImpl = new ImplLegacy(false);
         }
         onGlassSettingsChanged(getGlassSettings());
+    }
+
+    public boolean usesSource(GlassSource input) {
+        return source == input;
     }
 
     private static SourceType resolveSourceType(@NonNull GlassSource source) {
@@ -197,9 +202,65 @@ public class GlassFadeBlurredDrawable extends GlassDrawable {
         invalidateSelf();
     }
 
+    private boolean blurAllowed = true;
+    private float edgeRadius = -1f;
+    private int edgePixelation = 1, edgeSamples;
+    private GlassSourceRenderNode edgeNode;
+
+    /** A negative radius keeps the shared glass blur. Zero samples select uniform blur. */
+    public void setEdgeBlur(boolean enabled, float radius, int pixelation, int samples) {
+        if (blurAllowed == enabled && edgeRadius == radius && edgePixelation == pixelation && edgeSamples == samples) return;
+        blurAllowed = enabled;
+        edgeRadius = radius;
+        edgePixelation = Math.max(1, pixelation);
+        edgeSamples = samples;
+        onGlassSettingsChanged(getGlassSettings());
+        shaderDirty = true;
+        invalidateSelf();
+    }
+
+    @RequiresApi(31)
+    private void drawEdgeSource(Canvas canvas, RectF bounds) {
+        if (edgeRadius < 0f) {
+            source.draw(canvas, bounds.left, bounds.top, bounds.right, bounds.bottom);
+            return;
+        }
+        // Only record the strip behind this edge. The buttons keep their own blur.
+        if (edgeNode == null) {
+            edgeNode = new GlassSourceRenderNode(null);
+            edgeNode.setOnProgressiveBlurReadyListener(() -> {
+                shaderDirty = true;
+                invalidateSelf();
+            });
+        }
+        int width = Math.max(1, Math.round(bounds.width()));
+        int height = Math.max(1, Math.round(bounds.height()));
+        edgeNode.setPixelation(edgePixelation);
+        if (Build.VERSION.SDK_INT >= 33 && edgeSamples > 0) {
+            boolean top = direction == GlassFadeDirection.TOP;
+            edgeNode.setProgressiveBlur(edgeRadius / edgePixelation,
+                    Math.max(1, Math.round(width / (float) edgePixelation)),
+                    Math.max(1, Math.round(height / (float) edgePixelation)),
+                    top ? 1f : 0f, top ? 0f : 1f, edgeSamples);
+        } else {
+            edgeNode.setPlainBlur(edgeRadius / edgePixelation);
+        }
+        Canvas recording = edgeNode.beginRecording(width, height);
+        try {
+            recording.translate(-bounds.left, -bounds.top);
+            source.drawUnblurred(recording, bounds.left, bounds.top, bounds.right, bounds.bottom);
+        } finally {
+            edgeNode.endRecording();
+        }
+        canvas.save();
+        canvas.translate(bounds.left, bounds.top);
+        edgeNode.draw(canvas, 0, 0, width, height);
+        canvas.restore();
+    }
+
     @Override
     protected void onGlassSettingsChanged(GlassSettings glassSettings) {
-        final Impl newImpl = glassSettings.isBlurEnabled ? blurredImpl : overlayOnlyImpl;
+        final Impl newImpl = blurAllowed && glassSettings.isBlurEnabled ? blurredImpl : overlayOnlyImpl;
         if (impl != newImpl) {
             if (impl != null) {
                 impl.discard();
@@ -294,6 +355,7 @@ public class GlassFadeBlurredDrawable extends GlassDrawable {
     }
 
     private boolean canDrawDownsampled() {
+        if (edgeRadius >= 0f) return false;
         final boolean supported = downsampledSource != null
                 && downsampledSource.isDownsampledSourceSupported()
                 && downsampledSource.getDownsample() > 0;
@@ -583,8 +645,7 @@ public class GlassFadeBlurredDrawable extends GlassDrawable {
             } else {
                 canvas.save();
                 canvas.translate(-boundsRelativeRoot.left, -boundsRelativeRoot.top);
-                source.draw(canvas, boundsRelativeRoot.left, boundsRelativeRoot.top,
-                        boundsRelativeRoot.right, boundsRelativeRoot.bottom);
+                drawEdgeSource(canvas, boundsRelativeRoot);
                 canvas.restore();
             }
             canvas.drawRect(0f, 0f, width, height, maskPaint);
@@ -727,8 +788,7 @@ public class GlassFadeBlurredDrawable extends GlassDrawable {
             } else {
                 canvas.save();
                 canvas.translate(-boundsRelativeRoot.left, -boundsRelativeRoot.top);
-                source.draw(canvas, boundsRelativeRoot.left, boundsRelativeRoot.top,
-                        boundsRelativeRoot.right, boundsRelativeRoot.bottom);
+                drawEdgeSource(canvas, boundsRelativeRoot);
                 canvas.restore();
             }
             contentNode.endRecording();

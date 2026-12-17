@@ -1,5 +1,6 @@
 package org.telegram.utils.glass;
 
+import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.Build;
@@ -14,6 +15,8 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager.widget.ViewPager;
 
 import org.telegram.messenger.LiteMode;
+import org.telegram.utils.glass.fade.GlassFadeBlurredDrawable;
+import org.telegram.utils.glass.source.GlassSource;
 import org.telegram.messenger.postdrawcompat.OnPostDrawListener;
 import org.telegram.messenger.postdrawcompat.ViewOnPostDrawListener;
 import org.telegram.ui.ActionBar.Theme;
@@ -67,6 +70,27 @@ public class GlassEngine {
     };
 
     private final ArrayList<ViewPositionState> viewPositionStates = new ArrayList<>();
+
+    // A fade can only be replayed over its own independent pre-glass source.
+    boolean drawCaptureFades(@Nullable Canvas canvas, RectF area, GlassSource input) {
+        boolean found = false;
+        for (int i = 0; i < viewPositionStates.size(); i++) {
+            ViewPositionState state = viewPositionStates.get(i);
+            if (!state.visible || !(state.drawable instanceof GlassFadeBlurredDrawable)
+                    || !RectF.intersects(area, state.drawableBoundsRelativeRoot)
+                    || !((GlassFadeBlurredDrawable) state.drawable).usesSource(input)) continue;
+            if (canvas == null) return true;
+            found = true;
+            int save = canvas.save();
+            canvas.translate(state.drawable.getSourceOffsetX(), state.drawable.getSourceOffsetY());
+            if (state.view.getAlpha() < 1f) {
+                canvas.saveLayerAlpha(null, Math.round(255 * state.view.getAlpha()));
+            }
+            state.drawable.draw(canvas);
+            canvas.restoreToCount(save);
+        }
+        return found;
+    }
 
     /** Glasses side by side share a capture; glasses far apart vertically (a header and the tabs) get one each. */
     private GlassPositionsMerger positionsMerger = new GlassPositionsMerger(GlassPositionsMerger.Distance.INFINITE, GlassPositionsMerger.Distance.dp(48));

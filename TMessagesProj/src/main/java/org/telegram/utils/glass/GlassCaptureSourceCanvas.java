@@ -176,10 +176,10 @@ public class GlassCaptureSourceCanvas {
         }
     }
 
-    public void invalidate() {
+    public void invalidate(GlassEngine engine) {
         for (int a = 0; a < positionsCount; a++) {
             final Position position = positions.get(a);
-            position.capture(capture, frostedFilteredRequested, rootView.getWidth(), rootView.getHeight());
+            position.capture(capture, frostedFilteredRequested, rootView.getWidth(), rootView.getHeight(), engine, blurredSource);
         }
 
         debugRenderNode.setPosition(0, 0, rootView.getWidth(), rootView.getHeight());
@@ -219,7 +219,9 @@ public class GlassCaptureSourceCanvas {
                 final RectF normalizedPositionWithOffset =
                         position.getNormalizedPositionWithOffset(index);
                 final int downsample = position.getDownsample(index);
-                final RenderNode renderNode = unblurred ? position.sharpNode : position.getRenderNode(index);
+                final RenderNode renderNode = unblurred
+                        ? (index == SourceIndex.BLURRED ? position.sharpNode : position.glassInput)
+                        : position.getRenderNode(index);
 
                 canvas.save();
                 canvas.clipRect(position.originalPosition);
@@ -295,7 +297,7 @@ public class GlassCaptureSourceCanvas {
 
         @Override
         public void drawUnblurred(@NonNull Canvas canvas, float left, float top, float right, float bottom) {
-            drawInline(canvas, SourceIndex.BLURRED, true, left, top, right, bottom);
+            drawInline(canvas, index == SourceIndex.BLURRED ? index : SourceIndex.GLASS, true, left, top, right, bottom);
         }
 
         @Override
@@ -355,6 +357,7 @@ public class GlassCaptureSourceCanvas {
         public final RectF normalizedPositionFrostedGlassWithOffset = new RectF();
 
         public final RenderNode sharpNode;
+        private RenderNode glassInput, fadedInput, fadedBlur;
         public final RenderNode renderNode;
         public final RenderNode renderNodeGlass;
         public final RenderNode renderNodeGlassFrosted;
@@ -377,6 +380,7 @@ public class GlassCaptureSourceCanvas {
 
         public Position(int index) {
             sharpNode = new RenderNode("cap-sharp-" + index);
+            glassInput = sharpNode;
             renderNode = new RenderNode("cap-" + index);
             renderNode.setUseCompositingLayer(true, null);
             renderNodeGlass = new RenderNode("glass-" + index);
@@ -438,8 +442,9 @@ public class GlassCaptureSourceCanvas {
                 this.glassDownsample = glassDownsample;
                 appliedGlassRaw = glassRaw;
                 glassRadius = blurRadiusForDownsample(glassRaw, glassDownsample);
-                renderNode.setRenderEffect(glassRadius > 0f ? RenderEffect.createBlurEffect(
-                        glassRadius, glassRadius, Shader.TileMode.CLAMP) : null);
+                glassEffect = glassRadius > 0f ? RenderEffect.createBlurEffect(
+                        glassRadius, glassRadius, Shader.TileMode.CLAMP) : null;
+                renderNode.setRenderEffect(glassEffect);
             }
             if (this.frostedGlassDownsample != frostedGlassDownsample || appliedFrostedRaw != frostedRaw) {
                 this.frostedGlassDownsample = frostedGlassDownsample;
@@ -478,7 +483,10 @@ public class GlassCaptureSourceCanvas {
             originalPosition.set(position);
         }
 
-        public void capture(IBlur3Capture capture, boolean frostedFiltered, int rootWidth, int rootHeight) {
+        private RenderEffect glassEffect;
+
+        public void capture(IBlur3Capture capture, boolean frostedFiltered, int rootWidth, int rootHeight,
+                            GlassEngine engine, GlassSource fadeSource) {
             final int padding = blurPadding(glassRadius, glassDownsample)
                     + blurPadding(frostedGlassRadius, frostedGlassDownsample)
                     + normalizationDownsample / 2 + 1;
@@ -516,9 +524,35 @@ public class GlassCaptureSourceCanvas {
             recordingCanvas.drawRenderNode(sharpNode);
             renderNode.endRecording();
 
+            // Fades read sharpNode/renderNode. Keep those nodes free of their own output.
+            glassInput = sharpNode;
+            RenderNode glassBlur = renderNode;
+            if (engine.drawCaptureFades(null, normalizedPositionGlassWithOffset, fadeSource)) {
+                if (fadedInput == null) {
+                    fadedInput = new RenderNode("cap-after-fade");
+                    fadedBlur = new RenderNode("cap-after-fade-blur");
+                }
+                fadedInput.setPosition(0, 0, glassWidth, glassHeight);
+                recordingCanvas = fadedInput.beginRecording();
+                try {
+                    recordingCanvas.drawRenderNode(sharpNode);
+                    recordingCanvas.scale(1f / glassDownsample, 1f / glassDownsample);
+                    recordingCanvas.translate(-normalizedPositionGlassWithOffset.left, -normalizedPositionGlassWithOffset.top);
+                    engine.drawCaptureFades(recordingCanvas, normalizedPositionGlassWithOffset, fadeSource);
+                } finally {
+                    fadedInput.endRecording();
+                }
+                fadedBlur.setPosition(0, 0, glassWidth, glassHeight);
+                fadedBlur.setRenderEffect(glassEffect);
+                recordingCanvas = fadedBlur.beginRecording();
+                recordingCanvas.drawRenderNode(fadedInput);
+                fadedBlur.endRecording();
+                glassInput = fadedInput;
+                glassBlur = fadedBlur;
+            }
             renderNodeGlass.setPosition(0, 0, glassWidth, glassHeight);
             recordingCanvas = renderNodeGlass.beginRecording();
-            recordingCanvas.drawRenderNode(renderNode);
+            recordingCanvas.drawRenderNode(glassBlur);
             renderNodeGlass.endRecording();
 
             renderNodeGlassFrosted.setPosition(
@@ -541,7 +575,7 @@ public class GlassCaptureSourceCanvas {
             if (frostedFiltered) {
                 renderNodeFiltered.setPosition(0, 0, glassWidth, glassHeight);
                 recordingCanvas = renderNodeFiltered.beginRecording();
-                recordingCanvas.drawRenderNode(renderNode);
+                recordingCanvas.drawRenderNode(glassBlur);
                 renderNodeFiltered.endRecording();
 
                 renderNodeFrostedFiltered.setPosition(

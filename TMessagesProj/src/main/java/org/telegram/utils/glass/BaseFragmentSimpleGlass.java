@@ -314,7 +314,7 @@ public class BaseFragmentSimpleGlass {
             glassCaptureSourceCanvas.setRootView(contentView);
             glassCaptureSourceCanvas.setAllowDownsample(!glassEngine.hasScrollEdges());
             glassCaptureSourceCanvas.setOffset(glassEngine.getScrollOffsetX(), glassEngine.getScrollOffsetY());
-            glassCaptureSourceCanvas.invalidate();
+            glassCaptureSourceCanvas.invalidate(glassEngine);
         }
 
         if (onCaptured != null) {

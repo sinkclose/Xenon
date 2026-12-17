@@ -9448,7 +9448,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         glassCaptureSourceCanvas.setAllowDownsample(!glassEngine.hasScrollEdges());
         glassCaptureSourceCanvas.setOffset(glassEngine.getScrollOffsetX(), glassEngine.getScrollOffsetY());
         glassCaptureGeneration++;
-        glassCaptureSourceCanvas.invalidate();
+        glassCaptureSourceCanvas.invalidate(glassEngine);
     }
 
     /** Counts the recordings of the capture: what a layout learns in one (e.g. that a part of it is under a glass) is per recording. */
