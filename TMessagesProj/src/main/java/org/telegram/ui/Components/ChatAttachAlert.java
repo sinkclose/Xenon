@@ -7012,10 +7012,34 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
     }
 
     /** The fades' bounds and alphas from the metrics, in the fade host's coordinates. */
+    private int sheetFadeDim = -1;
+
+    private void updateMediaPickerFades() {
+        final AttachAlertLayout layout = nextAttachLayout != null ? nextAttachLayout : currentAttachLayout;
+        final boolean media = layout != null && (layout == photoLayout || layout == photoPreviewLayout);
+        final boolean blur = !media || NekoConfig.blurredFadeViewEnabled();
+        final boolean progressive = media && Build.VERSION.SDK_INT >= 33 && NekoConfig.progressiveFadeBlurEnabled();
+        final float radius = media ? dpf2(progressive ? NekoConfig.progressiveFadeBlurMaxRadius
+                : NekoConfig.blurredFadeBlurStrength) : -1f;
+        final int samples = progressive ? NekoConfig.progressiveFadeBlurSamples : 0;
+        final int pixelation = media ? Math.max(progressive ? 2 : 1, NekoConfig.blurredFadePixelation) : 1;
+        topFadeDrawable.setEdgeBlur(blur, radius, pixelation, samples);
+        bottomFadeDrawable.setEdgeBlur(blur, radius, pixelation, samples);
+        final int dim = !media ? 160 : NekoConfig.blurredFadeDimming ? NekoConfig.blurredFadeDimStrength * 255 / 100 : 0;
+        if (sheetFadeDim != dim) {
+            sheetFadeDim = dim;
+            topFadeDrawable.setOverlayAlpha(dim);
+            bottomFadeDrawable.setOverlayAlpha(dim);
+            topFadeDrawable.setOverlayOnlyAlpha(media ? dim : 210);
+            bottomFadeDrawable.setOverlayOnlyAlpha(media ? dim : 210);
+        }
+    }
+
     private void applySheetFades(AttachSheetMetrics m) {
         if (fadeHost == null || topFadeDrawable == null) {
             return;
         }
+        updateMediaPickerFades();
         final int dx = fadeHost.getLeft(), dy = fadeHost.getTop();
         fadeBounds.set(m.columnLeft, (int) Math.max(m.sheetTop, 0), m.columnRight, (int) Math.ceil(m.topFadeBottom));
         fadeBounds.offset(-dx, -dy);
