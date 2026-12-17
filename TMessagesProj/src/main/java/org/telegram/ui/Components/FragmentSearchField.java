@@ -92,7 +92,8 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
             @Override
             public boolean onKeyDown(int keyCode, KeyEvent event) {
                 if (keyCode == KeyEvent.KEYCODE_DEL && editText.length() == 0 && hasRemovableFilters()) {
-                    if (hasRemovableFilters()) {
+                    if (externalSearchContainer) editText.getText().clear();
+            if (hasRemovableFilters()) {
                         FiltersView.MediaFilterData filterToRemove = currentSearchFilters.get(currentSearchFilters.size() - 1);
                         if (searchFiltersListener != null) {
                             searchFiltersListener.onSearchFilterCleared(filterToRemove);
@@ -161,7 +162,7 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
                     }
                 }
                 clearSearchFilters();
-            } else if (onCloseSearch != null) {
+            } else if (!externalSearchContainer && onCloseSearch != null) {
                 onCloseSearch.run();
             } else {
                 editText.getText().clear();
