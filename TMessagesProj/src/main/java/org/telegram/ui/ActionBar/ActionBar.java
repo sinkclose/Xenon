@@ -235,7 +235,6 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     private boolean glassMode;
     private boolean glassOnlyBack;
-    private boolean glassModeIsForum;
 
     private ChatAvatarContainer chatAvatarContainer;
     public boolean doNotDrawCenterGlass;
@@ -393,10 +392,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
         final int radius = dp(23);
         surface.setBounds((int) bounds.left, (int) bounds.top, (int) bounds.right, (int) bounds.bottom);
-        if (glassModeIsForum) {
-            final float leftRadius = lerp(dp(18.33f), radius, searchFieldVisibleAlpha);
-            surface.setRadius(leftRadius, radius, radius, leftRadius);
-        }
+        surface.setRadius(radius);
         surface.updateColors();
         drawTitleSurface(canvas, surface, scaleX, scaleY, translationX, translationY);
     }
@@ -548,7 +544,6 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         setBackground(null);
         setClipChildren(false);
         glassMode = true;
-        glassModeIsForum = isForum;
         glassFactory = factory;
         glassColorProvider = colorProvider;
 
@@ -564,11 +559,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             .setRadius(dp(glassRadius))
             .setPadding(dp(glassPadding));
         if (!nonIsland) {
-            if (isForum) {
-                glassDrawable.setRadius(dp(18.33f), dp(23), dp(23), dp(18.33f));
-            } else {
-                glassDrawable.setRadius(dp(23));
-            }
+            glassDrawable.setRadius(dp(23));
         }
 
         glassDrawableBack = factory.create(this)
@@ -1955,13 +1946,6 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         ValueAnimator alphaUpdate = ValueAnimator.ofFloat(searchFieldVisibleAlpha, visible ? 1f : 0f);
         alphaUpdate.addUpdateListener(anm -> {
             searchFieldVisibleAlpha = (float) anm.getAnimatedValue();
-
-            if (glassDrawable != null && glassModeIsForum) {
-                final float r1 = dp(23);
-                final float r2 = lerp(dp(18.33f), dp(23), searchFieldVisibleAlpha);
-                glassDrawable.setRadius(r2, r1, r1, r2);
-                invalidate();
-            }
 
             if (glassMode && menu != null) {
                 menu.setTranslationX(-lerp((float) dp(10), dp(5), searchFieldVisibleAlpha));

@@ -22134,6 +22134,27 @@ if (feedIntegration != null) {
         }
     }
 
+    private void updateCommentsTitle() {
+        String title = threadMessageObject != null && threadMessageObject.hasReplies()
+                ? LocaleController.formatPluralString("Comments", threadMessageObject.getRepliesCount())
+                : LocaleController.getString(R.string.CommentsTitle);
+        TLRPC.Dialog dialog = getMessagesController().dialogs_dict.get(dialog_id);
+        int ttl = chatInfo != null ? chatInfo.ttl_period : dialog != null ? dialog.ttl_period : 0;
+        if (ttl > 0) title += " (" + shortAutoDeleteTime(ttl) + ")";
+        avatarContainer.setTitle(title);
+    }
+
+    private static String shortAutoDeleteTime(int seconds) {
+        int day = 24 * 60 * 60;
+        if (seconds >= 365 * day) return seconds / (365 * day) + LocaleController.getString(R.string.SecretChatTimerYears);
+        if (seconds >= 30 * day) return seconds / (30 * day) + LocaleController.getString(R.string.SecretChatTimerMonths);
+        if (seconds >= 7 * day) return seconds / (7 * day) + LocaleController.getString(R.string.SecretChatTimerWeeks);
+        if (seconds >= day) return seconds / day + LocaleController.getString(R.string.SecretChatTimerDays);
+        if (seconds >= 3600) return seconds / 3600 + LocaleController.getString(R.string.SecretChatTimerHours);
+        if (seconds >= 60) return seconds / 60 + LocaleController.getString(R.string.SecretChatTimerMinutes);
+        return seconds + LocaleController.getString(R.string.SecretChatTimerSeconds);
+    }
+
     private void checkActionBarMenu(boolean animated) {
         if (currentEncryptedChat != null && !(currentEncryptedChat instanceof TLRPC.TL_encryptedChat) ||
                 currentChat != null && (chatMode != 0 || threadMessageId != 0 || chatInfo == null || chatInfo.ttl_period == 0) ||
@@ -22163,6 +22184,9 @@ if (feedIntegration != null) {
                 avatarContainer.setTime(currentEncryptedChat.ttl, animated);
             } else if (userInfo != null) {
                 avatarContainer.setTime(userInfo.ttl_period, animated);
+            } else if (threadMessageId != 0 && !isTopic && isComments) {
+                avatarContainer.hideTimeItem(false);
+                updateCommentsTitle();
             } else if (chatInfo != null) {
                 avatarContainer.setTime(chatInfo.ttl_period, animated);
             }
@@ -22897,11 +22921,7 @@ if (feedIntegration != null) {
             if (isTopic) {
                 updateTopicHeader();
             } else if (isComments) {
-                if (threadMessageObject.hasReplies()) {
-                    avatarContainer.setTitle(LocaleController.formatPluralString("Comments", threadMessageObject.getRepliesCount()));
-                } else {
-                    avatarContainer.setTitle(LocaleController.getString(R.string.CommentsTitle));
-                }
+                updateCommentsTitle();
             } else {
                 avatarContainer.setTitle(LocaleController.formatPluralString("Replies", threadMessageObject.getRepliesCount()));
             }
@@ -31976,11 +31996,7 @@ if (feedIntegration != null) {
             if (isTopic) {
                 updateTopicHeader();
             } else if (isComments) {
-                if (threadMessageObject != null && threadMessageObject.hasReplies()) {
-                    avatarContainer.setTitle(LocaleController.formatPluralString("Comments", threadMessageObject.getRepliesCount()));
-                } else {
-                    avatarContainer.setTitle(LocaleController.getString(R.string.CommentsTitle));
-                }
+                updateCommentsTitle();
             } else if (threadMessageObject != null) {
                 avatarContainer.setTitle(LocaleController.formatPluralString("Replies", threadMessageObject.getRepliesCount()));
             }

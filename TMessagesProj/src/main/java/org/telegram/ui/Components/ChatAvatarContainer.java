@@ -1256,6 +1256,10 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                 int subtitleHeight = subtitleTextView != null ? subtitleTextView.getTextHeight()
                         : animatedSubtitleTextView.getTextHeight();
                 int titleTop = centerY - (titleHeight + subtitleHeight) / 2;
+                if (parentFragment != null && parentFragment.isComments && getSubtitleTextView().getVisibility() == INVISIBLE) {
+                    // The typing animation leaves a translation even with no visible subtitle.
+                    titleTop = centerY - titleHeight / 2 - Math.round(titleTextView.getTranslationY());
+                }
                 viewTop = titleTop - dp(m3 ? 2.5f : 1.66f);
                 subtitleTop = titleTop + titleHeight;
             } else {
