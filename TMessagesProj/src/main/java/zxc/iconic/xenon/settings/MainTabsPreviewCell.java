@@ -118,6 +118,12 @@ public class MainTabsPreviewCell extends FrameLayout {
         }
     }
 
+    static boolean canToggle(java.util.List<MainTabsManager.Tab> tabs, MainTabsManager.Tab target) {
+        if (!target.enabled) return true;
+        for (MainTabsManager.Tab tab : tabs) if (tab != target && tab.enabled) return true;
+        return false;
+    }
+
     private class TabsAdapter extends RecyclerListView.SelectionAdapter {
 
         private final Context context;
@@ -195,8 +201,6 @@ public class MainTabsPreviewCell extends FrameLayout {
 
             MainTabsManager.Tab tab = tabs.get(position);
 
-            // CHATS и PROFILE нельзя отключить
-            boolean canDisable = tab.type != MainTabsManager.TabType.CHATS && tab.type != MainTabsManager.TabType.PROFILE;
             if (zxc.iconic.xenon.helpers.MainTabsUiHelper.isMaterial3NavigationBar()) {
                 boolean horizontal = zxc.iconic.xenon.helpers.MainTabsUiHelper.useHorizontalItems(MainTabsPreviewCell.this.getMeasuredWidth());
                 tabView.setMaterial3Horizontal(horizontal);
@@ -205,7 +209,8 @@ public class MainTabsPreviewCell extends FrameLayout {
             tabView.setAlpha(tab.enabled ? 1.0f : 0.45f);
 
             tabView.setOnClickListener(v -> {
-                if (editMode && canDisable) {
+                if (editMode) {
+                    if (!canToggle(tabs, tab)) return;
                     tab.enabled = !tab.enabled;
                     tabView.setAlpha(tab.enabled ? 1.0f : 0.45f);
                     if (onChanged != null) {
