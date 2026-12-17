@@ -2137,6 +2137,110 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     private boolean canEditAvatar;
     private boolean isEvent;
     private int sharedMediaType;
+    private CombinedEdge olderMedia, newerMedia;
+
+    private boolean canCombine(MessageObject message) {
+        if (!NekoConfig.combinedPhotoViewer || currentDialogId == 0 || currentFiltered
+                || message == null || message.getDialogId() != currentDialogId || message.scheduled
+                || message.isQuickReply() || message.isSponsored() || message.eventId != 0
+                || placeProvider != null && placeProvider.forceAllInGroup()) return false;
+        int type = MediaDataController.getMediaType(message.messageOwner);
+        return type == MediaDataController.MEDIA_PHOTOVIDEO || type == MediaDataController.MEDIA_GIF;
+    }
+
+    private void startCombined(MessageObject anchor) {
+        needSearchImageInArr = false;
+        sharedMediaType = MediaDataController.MEDIA_PHOTOVIDEO;
+        imagesArr.clear();
+        imagesArr.add(anchor);
+        imagesByIds[0].clear();
+        imagesByIds[1].clear();
+        imagesByIds[0].put(anchor.getId(), anchor);
+        olderMedia = new CombinedEdge(anchor.getId(), false);
+        newerMedia = new CombinedEdge(anchor.getId(), true);
+    }
+
+    // Consume only the common interval of both search results. A sparse GIF page
+    // can span many pages of photos, so keep its unused tail for the next merge.
+    private final class CombinedEdge {
+        final boolean newer;
+        final boolean encrypted = DialogObject.isEncryptedDialog(currentDialogId);
+        final ArrayList<MessageObject> photos = new ArrayList<>(), gifs = new ArrayList<>();
+        final boolean[] done = new boolean[2], pending = new boolean[2];
+        final int[] cursor;
+        long dialog = currentDialogId;
+
+        CombinedEdge(int anchor, boolean newer) {
+            this.newer = newer;
+            cursor = new int[]{anchor, anchor};
+        }
+
+        int compare(int a, int b) {
+            return newer != encrypted ? Integer.compare(a, b) : Integer.compare(b, a);
+        }
+
+        void load() {
+            boolean prepend = newer == opennedFromMedia;
+            int distance = prepend ? currentIndex : imagesArr.size() - currentIndex - 1;
+            if (distance > 6) return;
+            if (done[0] && done[1] && photos.isEmpty() && gifs.isEmpty()
+                    && !newer && dialog != mergeDialogId && mergeDialogId != 0) {
+                dialog = mergeDialogId;
+                cursor[0] = cursor[1] = 0;
+                done[0] = done[1] = false;
+            }
+            for (int i = 0; i < 2; i++) {
+                if (done[i] || pending[i] || !(i == 0 ? photos : gifs).isEmpty()) continue;
+                pending[i] = true;
+                MediaDataController.getInstance(currentAccount).loadMedia(dialog, 40,
+                        newer ? 0 : cursor[i], newer ? cursor[i] : 0,
+                        i == 0 ? MediaDataController.MEDIA_PHOTOVIDEO : MediaDataController.MEDIA_GIF,
+                        topicId, 1, classGuid, 0, currentFilterTag, null);
+            }
+        }
+
+        void accept(long uid, int type, ArrayList<MessageObject> page, boolean end) {
+            int i = type == MediaDataController.MEDIA_GIF ? 1 : 0;
+            if (uid != dialog || !pending[i]) return;
+            pending[i] = false;
+            ArrayList<MessageObject> queue = i == 0 ? photos : gifs;
+            int previous = cursor[i];
+            for (MessageObject item : page) {
+                if (previous != 0 && compare(item.getId(), previous) <= 0) continue;
+                if (cursor[i] == 0 || compare(item.getId(), cursor[i]) > 0) cursor[i] = item.getId();
+                if (!item.isHiddenSensitive()) queue.add(item);
+            }
+            done[i] = end || cursor[i] == previous;
+            queue.sort((a, b) -> compare(b.getId(), a.getId()));
+            boolean prepend = newer == opennedFromMedia;
+            int added = 0;
+            while ((!photos.isEmpty() || done[0]) && (!gifs.isEmpty() || done[1])
+                    && (!photos.isEmpty() || !gifs.isEmpty())) {
+                boolean photo = gifs.isEmpty() || !photos.isEmpty() && compare(
+                        photos.get(photos.size() - 1).getId(), gifs.get(gifs.size() - 1).getId()) <= 0;
+                ArrayList<MessageObject> source = photo ? photos : gifs;
+                MessageObject item = source.remove(source.size() - 1);
+                int bucket = uid == currentDialogId ? 0 : 1;
+                if (imagesByIds[bucket].get(item.getId()) != null) continue;
+                imagesByIds[bucket].put(item.getId(), item);
+                imagesArr.add(prepend ? 0 : imagesArr.size(), item);
+                added++;
+            }
+            if (prepend) {
+                currentIndex += added;
+                switchingToIndex += added;
+            }
+            if (added > 0) {
+                if (animationInProgress == 0) {
+                    if (prepend) setIndexToImage(leftImage, currentIndex - 1, leftCropTransform);
+                    else setIndexToImage(rightImage, currentIndex + 1, rightCropTransform);
+                }
+                if (countView != null) countView.set(currentIndex + 1, imagesArr.size(), false);
+                containerView.invalidate();
+            }
+            load();
+        }
+    }
     private long topicId;
     private long currentDialogId;
     private ReactionsLayoutInBubble.VisibleReaction currentFilterTag;
@@ -4496,6 +4600,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 }
             }
         } else if (id == NotificationCenter.mediaCountDidLoad) {
+            if (olderMedia != null) return;
             long uid = (Long) args[0];
             long topicId = (Long) args[1];
             if (this.topicId == topicId && (uid == currentDialogId || uid == mergeDialogId)) {
@@ -4518,6 +4623,11 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             long uid = (Long) args[0];
             int guid = (Integer) args[3];
             if ((uid == currentDialogId || uid == mergeDialogId) && guid == classGuid) {
+                if (olderMedia != null) {
+                    ((boolean) args[6] ? newerMedia : olderMedia).accept(uid, (int) args[4],
+                            (ArrayList<MessageObject>) args[2], (boolean) args[5]);
+                    return;
+                }
                 loadingMoreImages = false;
                 int loadIndex = uid == currentDialogId ? 0 : 1;
                 ArrayList<MessageObject> arr = (ArrayList<MessageObject>) args[2];
@@ -14086,7 +14196,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 return ImageLocation.getForWebFile(WebFile.createWithWebDocument(((TLRPC.TL_messageMediaInvoice) MessageObject.getMedia(message.messageOwner)).webPhoto));
             } else if (message.getDocument() != null) {
                 TLRPC.Document document = message.getDocument();
-                if (sharedMediaType == MediaDataController.MEDIA_GIF || MessageObject.isStickerDocument(document)) {
+                if (sharedMediaType == MediaDataController.MEDIA_GIF || olderMedia != null && message.isGif() || MessageObject.isStickerDocument(document)) {
                     return ImageLocation.getForDocument(document);
                 } else if (MessageObject.isDocumentHasThumb(message.getDocument())) {
                     TLRPC.PhotoSize thumb = FileLoader.getClosestPhotoSizeWithSize(document.thumbs, 90);
@@ -14277,6 +14387,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
     private void onPhotoShow(final MessageObject messageObject, final TLRPC.FileLocation fileLocation, ImageLocation imageLocation, ImageLocation videoLocation, final ArrayList<MessageObject> messages, final ArrayList<SecureDocument> documents, final List<Object> photos, int index, final PlaceProviderObject object) {
         classGuid = ConnectionsManager.generateClassGuid();
+        olderMedia = newerMedia = null;
         customTitle = null;
         disableSelection = false;
         currentMessageObject = null;
@@ -14572,6 +14683,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 } else if (isEmbedVideo && messageObject.eventId == 0) {
                     setItemVisible(sendItem, true, false);
                 }
+                if (needSearchImageInArr && canCombine(messageObject)) startCombined(messageObject);
                 setImageIndex(0);
             }
         } else if (documents != null) {
@@ -14669,6 +14781,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 }
             } else {
                 totalImagesCount = imagesArr.size();
+            }
+            if (canCombine(openingObject) && totalImagesCount == 0) {
+                startCombined(openingObject);
+                index = 0;
             }
             setImageIndex(index);
         } else if (photos != null) {
@@ -14791,7 +14907,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         }
 
         dialogPhotos = null;
-        if (currentAnimation == null && !isEvent) {
+        if (olderMedia == null && currentAnimation == null && !isEvent) {
             if (currentDialogId != 0 && totalImagesCount == 0 && currentMessageObject != null && !currentMessageObject.scheduled) {
                 /*if (currentFilterTag != null && TextUtils.isEmpty(currentFilterQuery)) {
                     if (needSearchImageInArr && isFirstLoading) {
@@ -15102,6 +15218,13 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 if (countView != null) {
                     countView.updateShow(true, animated);
                     countView.set(1 + switchingToIndex, imagesArr.size());
+                }
+            } else if (olderMedia != null) {
+                olderMedia.load();
+                newerMedia.load();
+                if (countView != null) {
+                    countView.updateShow(true, animated);
+                    countView.set(switchingToIndex + 1, imagesArr.size());
                 }
             } else if (totalImagesCount + totalImagesCountMerge != 0 && !needSearchImageInArr) {
                 if (opennedFromMedia) {
@@ -17375,7 +17498,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 ImageLocation videoThumb = null;
                 if (messageObject != null) {
                     parentObject = messageObject;
-                    if (sharedMediaType == MediaDataController.MEDIA_GIF) {
+                    if (sharedMediaType == MediaDataController.MEDIA_GIF || olderMedia != null && messageObject.isGif()) {
                         TLRPC.Document document = messageObject.getDocument();
                         TLRPC.VideoSize videoSize = MessageObject.getDocumentVideoThumb(document);
                         if (videoSize != null) {
@@ -17398,7 +17521,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     parentObject = null;
                 }
                 if (videoThumb != null) {
-                    String filter = sharedMediaType == MediaDataController.MEDIA_GIF ? ImageLoader.AUTOPLAY_FILTER : null;
+                    String filter = ImageLoader.AUTOPLAY_FILTER;
                     imageReceiver.setImage(imageLocation, filter, videoThumb, null, placeHolder == null ? ImageLocation.getForObject(thumbLocation, photoObject) : null, "b", placeHolder != null ? new BitmapDrawable(placeHolder.bitmap) : null, size[0], null, parentObject, cacheOnly ? 1 : 0);
                     imageReceiver.setAllowStartAnimation(true);
                 } else {
@@ -17406,7 +17529,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     if (avatarsDialogId != 0) {
                         filter = imageLocation.imageType == FileLoader.IMAGE_TYPE_ANIMATION ? ImageLoader.AUTOPLAY_FILTER : null;
                     } else {
-                        filter = null;
+                        filter = olderMedia != null && messageObject != null && messageObject.isGif() ? ImageLoader.AUTOPLAY_FILTER : null;
                     }
                     boolean autoDownload = (DownloadController.getInstance(currentAccount).getAutodownloadMask() & DownloadController.AUTODOWNLOAD_TYPE_PHOTO) != 0;
                     boolean needFullImage = autoDownload || currentIndex == index || FileLoader.getInstance(currentAccount).getPathToAttach(fileLocation).exists();
@@ -18038,7 +18161,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         }
                         skipFirstBufferingProgress = injectingVideoPlayer == null && !FileLoader.getInstance(messageObject.currentAccount).isLoadingVideo(messageObject.getDocument(), true) && (currentAnimation.hasBitmap() || !FileLoader.getInstance(messageObject.currentAccount).isLoadingVideo(messageObject.getDocument(), false));
                         currentAnimation = null;
-                    } else if (messageObject.getWebPagePhotos(null, null).size() > 1) {
+                    } else if (canCombine(messageObject) || messageObject.getWebPagePhotos(null, null).size() > 1) {
                         currentAnimation = null;
                     }
                 }

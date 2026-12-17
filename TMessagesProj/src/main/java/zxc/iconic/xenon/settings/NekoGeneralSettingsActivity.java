@@ -59,6 +59,7 @@ public class NekoGeneralSettingsActivity extends BaseNekoSettingsActivity {
 
     private final int externalStreamingProtocolRow = rowId++;
 
+    private final int combinedPhotoViewerRow = rowId++;
     private final int disabledInstantCameraRow = rowId++;
     private final int askBeforeCallRow = rowId++;
     private final int openArchiveOnPullRow = rowId++;
@@ -202,6 +203,7 @@ public class NekoGeneralSettingsActivity extends BaseNekoSettingsActivity {
         }
 
         items.add(UItem.asHeader(LocaleController.getString(R.string.General)));
+        items.add(UItem.asCheck(combinedPhotoViewerRow, "Combined photo viewer").slug("combinedPhotoViewer").setChecked(NekoConfig.combinedPhotoViewer));
         items.add(UItem.asCheck(disabledInstantCameraRow, LocaleController.getString(R.string.DisableInstantCamera)).slug("disabledInstantCamera").setChecked(NekoConfig.disableInstantCamera));
         items.add(UItem.asCheck(askBeforeCallRow, LocaleController.getString(R.string.AskBeforeCalling)).slug("askBeforeCall").setChecked(NekoConfig.askBeforeCall));
         items.add(UItem.asCheck(openArchiveOnPullRow, LocaleController.getString(R.string.OpenArchiveOnPull)).slug("openArchiveOnPull").setChecked(NekoConfig.openArchiveOnPull));
@@ -225,6 +227,11 @@ public class NekoGeneralSettingsActivity extends BaseNekoSettingsActivity {
                 if (UserConfig.getInstance(a).isClientActivated()) {
                     ConnectionsManager.getInstance(a).checkConnection();
                 }
+            }
+        } else if (id == combinedPhotoViewerRow) {
+            NekoConfig.toggleCombinedPhotoViewer();
+            if (view instanceof TextCheckCell) {
+                ((TextCheckCell) view).setChecked(NekoConfig.combinedPhotoViewer);
             }
         } else if (id == disabledInstantCameraRow) {
             NekoConfig.toggleDisabledInstantCamera();

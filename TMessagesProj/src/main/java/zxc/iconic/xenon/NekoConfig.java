@@ -249,6 +249,7 @@ public class NekoConfig {
     public static boolean materialSliders = false;
     public static boolean iosSliders = false;
     public static boolean iosBottomBar = false;
+    public static boolean combinedPhotoViewer;
     public static boolean iosPopups = false;
     public static boolean material3Popups = false;
     public static boolean chatBackIncludeMuted;
@@ -705,6 +706,7 @@ public class NekoConfig {
             }
             disableScrimBlur = preferences.getBoolean("disableScrimBlur", false);
             iosBottomBar = preferences.getBoolean("iosBottomBar", false);
+            combinedPhotoViewer = preferences.getBoolean("combinedPhotoViewer", false);
             iosPopups = preferences.getBoolean("iosPopups", false);
             material3Popups = preferences.getBoolean("material3Popups", false) && !iosPopups;
             material3BottomNavigationBar = preferences.getBoolean("material3BottomNavigationBar", false) && !iosBottomBar;
@@ -1112,6 +1114,12 @@ public class NekoConfig {
         if (material3Popups) iosPopups = false;
         ApplicationLoader.applicationContext.getSharedPreferences("nekoconfig", Activity.MODE_PRIVATE)
                 .edit().putBoolean("material3Popups", material3Popups).putBoolean("iosPopups", iosPopups).apply();
+    }
+
+    public static void toggleCombinedPhotoViewer() {
+        combinedPhotoViewer = !combinedPhotoViewer;
+        ApplicationLoader.applicationContext.getSharedPreferences("nekoconfig", Activity.MODE_PRIVATE)
+                .edit().putBoolean("combinedPhotoViewer", combinedPhotoViewer).apply();
     }
 
     public static void toggleIosPopups() {
