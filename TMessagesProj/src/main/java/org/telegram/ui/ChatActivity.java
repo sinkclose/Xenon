@@ -45861,6 +45861,21 @@ if (feedIntegration != null) {
                 }
             } else if (button.id == BotInlineKeyboard.ButtonCustom.SUGGESTION_EDIT) {
                 createMenu(cell, true, false, cell.getLastTouchX(), cell.getLastTouchY(), true, false, true);
+            } else if (button.id == BotInlineKeyboard.ButtonCustom.COPY_LOGIN_CODE) {
+                if (dialog_id != 777000 || getContext() == null) return;
+                String code = messageObject.telegramLoginCode();
+                if (code == null) return;
+                ClipData clip = ClipData.newPlainText("Code", code);
+                if (Build.VERSION.SDK_INT >= 24) {
+                    android.os.PersistableBundle extras = new android.os.PersistableBundle();
+                    extras.putBoolean("android.content.extra.IS_SENSITIVE", true);
+                    clip.getDescription().setExtras(extras);
+                }
+                android.content.ClipboardManager clipboard = (android.content.ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+                if (clipboard != null) {
+                    clipboard.setPrimaryClip(clip);
+                    BulletinFactory.of(ChatActivity.this).createCopyBulletin(LocaleController.getString(R.string.CodeCopied)).show();
+                }
             } else if (button.id == BotInlineKeyboard.ButtonCustom.OPEN_MESSAGE_THREAD) {
                 topicsTabs.selectTopic(messageObject.getTopicId(), true);
             }

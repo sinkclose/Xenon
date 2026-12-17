@@ -4717,6 +4717,33 @@ public class MessageObject {
         return !isRestrictedMessage && !isRepostPreview && messageOwner != null && (!linksHidden && messageOwner.reply_markup instanceof TLRPC.TL_replyInlineMarkup && !((TLRPC.TL_replyInlineMarkup) messageOwner.reply_markup).rows.isEmpty() || getInlineBotButtons() != null);
     }
 
+    private static final Pattern TELEGRAM_LOGIN_CODE = Pattern.compile("(?<![\\p{L}\\d-])([0-9]{5,6})(?![\\p{L}\\d-])");
+
+    public String telegramLoginCode() {
+        if (messageOwner == null || messageOwner.out || messageOwner.fwd_from != null
+                || !(messageOwner.from_id instanceof TLRPC.TL_peerUser) || messageOwner.from_id.user_id != 777000
+                || getDialogId() != 777000 || TextUtils.isEmpty(messageOwner.message)) return null;
+        String text = messageOwner.message;
+        Matcher match = TELEGRAM_LOGIN_CODE.matcher(text);
+        if (!match.find()) return null;
+        int start = match.start(), end = match.end();
+        if (start > 120 || match.find()) return null;
+        // A formatted code or a code directly following a localized prompt.
+        boolean marked = false;
+        if (messageOwner.entities != null) {
+            for (TLRPC.MessageEntity entity : messageOwner.entities) {
+                if (entity.offset >= end || entity.offset + entity.length <= start) continue;
+                if (entity instanceof TLRPC.TL_messageEntityUrl || entity instanceof TLRPC.TL_messageEntityTextUrl
+                        || entity instanceof TLRPC.TL_messageEntityPhone) return null;
+                if (entity.offset == start && entity.length == end - start &&
+                        (entity instanceof TLRPC.TL_messageEntityCode || entity instanceof TLRPC.TL_messageEntityBold)) marked = true;
+            }
+        }
+        String prefix = text.substring(0, start).trim();
+        if (!marked && !prefix.endsWith(":") && !prefix.endsWith("：")) return null;
+        return text.substring(start, end);
+    }
+
     public void measureInlineBotButtons() {
         if (isRestrictedMessage) {
             return;
@@ -4735,6 +4762,7 @@ public class MessageObject {
             builder.addSeparator();
             builder.addSuggestionKeyboard();
         }
+        if (telegramLoginCode() != null) builder.addCopyLoginCode();
         if (builder.isNotEmpty()) {
             inlineKeyboardSource = builder.build();
         }
