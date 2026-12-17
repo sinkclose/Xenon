@@ -96,6 +96,12 @@ public class BlurredBackgroundDrawableViewFactory {
 
 
     private boolean isLiquidGlassEffectAllowed;
+    private boolean flatRimEnabled;
+
+    public void setFlatRimEnabled(boolean enabled) {
+        flatRimEnabled = enabled;
+    }
+
 
     public void setLiquidGlassEffectAllowed(boolean liquidGlassEffectAllowed) {
         isLiquidGlassEffectAllowed = liquidGlassEffectAllowed;
@@ -165,6 +171,7 @@ public class BlurredBackgroundDrawableViewFactory {
                 if (current != null) current.invalidate();
             });
         }
+        if (flatRimEnabled) drawable.setFlatRimEnabled(true);
         if (isLiquidGlassEffectAllowed) {
             // drawn while the glass settings have it on
             drawable.setLiquidGlassEffectAllowed();

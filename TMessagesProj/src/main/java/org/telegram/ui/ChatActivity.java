@@ -2983,6 +2983,9 @@ public class ChatActivity extends BaseFragment implements
 
             glassBackgroundDrawableFactory = new BlurredBackgroundDrawableViewFactory(navbarContentSourceWallpaper);
             glassBackgroundDrawableFactoryFrosted = new BlurredBackgroundDrawableViewFactory(navbarContentSourceWallpaper);
+            if (!NonIslandHelper.chatElements() && !NekoConfig.materialChatElements) {
+                glassBackgroundDrawableFactory.setFlatRimEnabled(true);
+            }
         }
         navbarContentDrawableFactory = new BlurredBackgroundDrawableViewFactory(navbarContentSourceWallpaper);
         navbarContentDrawableFactory.setLinkedViewsRef(glassAttachedViews);
@@ -31050,7 +31053,8 @@ if (feedIntegration != null) {
                 };
             }
             openAnimationEnded = false;
-            if (chatInputViewsContainer != null) chatInputViewsContainer.glassUnionPaused = true;
+            // Flat groups need no moving backdrop. Keep their contour stable throughout entry.
+            if (chatInputViewsContainer != null) chatInputViewsContainer.glassUnionPaused = SharedConfig.chatBlurEnabled();
             if (!backward) {
                 openAnimationStartTime = SystemClock.elapsedRealtime();
             }

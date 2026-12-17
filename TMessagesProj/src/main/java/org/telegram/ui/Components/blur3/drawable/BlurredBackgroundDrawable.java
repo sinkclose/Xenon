@@ -528,7 +528,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         GlassRim edge;
         if (!org.telegram.messenger.SharedConfig.chatBlurEnabled()
                 || !org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS)) {
-            if (!liquidGlassEffectAllowed && rim == null) return;
+            if (!liquidGlassEffectAllowed && !flatRimEnabled && rim == null) return;
             Rect bounds = boundProps.boundsWithPadding;
             if (!boundProps.hasArrow() && rimRenderer.drawFlatEdge(canvas, bounds.left, bounds.top,
                     bounds.right, bounds.bottom, boundProps.radii, alpha, onFlatRimReady)) return;
@@ -868,6 +868,15 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     /* Liquid glass and the glass settings */
 
     private boolean liquidGlassEffectAllowed;
+    private boolean flatRimEnabled;
+
+    /** A static chat surface can have a rim without a refractive source. */
+    public void setFlatRimEnabled(boolean enabled) {
+        if (flatRimEnabled == enabled) return;
+        flatRimEnabled = enabled;
+        invalidateSelf();
+    }
+
     private int glassSettingsGeneration = GlassEngine.getGlassSettingsGenerationId();
 
     /** The screen wants the liquid glass here: it is drawn while the glass settings have it on (Android 13+). */
