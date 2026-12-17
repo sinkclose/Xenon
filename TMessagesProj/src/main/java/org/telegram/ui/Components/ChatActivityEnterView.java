@@ -1143,8 +1143,13 @@ public class ChatActivityEnterView extends FrameLayout implements
             scheduledButton.setTranslationX(scheduledButton.getTranslationX());
         }
         audioVideoButtonContainer.setTranslationX(dp(64) * iosInputProgress);
-        // Leave the invisible recording container as a state-machine predecessor for send.
-        audioVideoButtonContainer.setAlpha(audioVideoButtonContainerForbidden ? 0.5f : 1f);
+        audioVideoButtonContainer.setAlpha(audioVideoButtonContainerForbidden || showIosCountdown() ? 0.5f : 1f);
+        if (showIosCountdown() && iosInputProgress == 0 && !recordingAudioVideo && messageEditText != null && messageEditText.length() == 0) {
+            audioVideoSendButton.setVisibility(VISIBLE);
+            audioVideoSendButton.setScaleX(1f);
+            audioVideoSendButton.setScaleY(1f);
+            audioVideoSendButton.setAlpha(1f);
+        }
         audioVideoSendButton.setColorFilter(new PorterDuffColorFilter(getThemedColor(
                 isIosRecordButtonDisabled() ? Theme.key_chat_messagePanelHint : Theme.key_glass_defaultIcon), PorterDuff.Mode.SRC_IN));
         if (attachButton != null && !recordingAudioVideo) {
