@@ -19,7 +19,7 @@ import org.telegram.messenger.AndroidUtilities;
 final class IosPopupInteraction {
     private final View root;
     private final Runnable invalidate;
-    private View selected;
+    private View selected, lastFeedbackItem;
     private float downY, downX, pull;
     private float press, offsetX, offsetY;
     private final SpringAnimation[] flex = new SpringAnimation[3];
@@ -119,6 +119,7 @@ final class IosPopupInteraction {
             if (action != MotionEvent.ACTION_DOWN && !(forwarded && action == MotionEvent.ACTION_MOVE)) return forwarded;
             if (hit == null && !forwarded) return false;
             tracking = true;
+            lastFeedbackItem = null;
             downY = event.getRawY(); downX = event.getRawX();
             if(feedback!=null && allowDeformation) {
                 flex[0].animateToFinalPosition(1);
@@ -150,13 +151,24 @@ final class IosPopupInteraction {
         if (selected == hit) return;
         if (selected != null) selected.setPressed(false);
         selected = hit;
-        if (selected != null) selected.setPressed(true);
+        if (selected != null) {
+            selected.setPressed(true);
+            if (tracking && selected != lastFeedbackItem) {
+                if (lastFeedbackItem != null) {
+                    root.performHapticFeedback(android.os.Build.VERSION.SDK_INT >= 27
+                            ? android.view.HapticFeedbackConstants.TEXT_HANDLE_MOVE
+                            : android.view.HapticFeedbackConstants.CLOCK_TICK);
+                }
+                lastFeedbackItem = selected;
+            }
+        }
         invalidate.run();
     }
 
     private void finish(boolean click) {
         View item = selected;
         tracking = false;
+        lastFeedbackItem = null;
         root.removeCallbacks(scrollFrame);
         select(null);
         deformation.animateToFinalPosition(0);
@@ -165,6 +177,7 @@ final class IosPopupInteraction {
     }
 
     void release() {
+        lastFeedbackItem = null;
         tracking = false;
         root.removeCallbacks(scrollFrame);
         select(null);
