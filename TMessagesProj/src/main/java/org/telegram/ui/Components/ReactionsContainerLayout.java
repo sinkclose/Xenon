@@ -618,44 +618,60 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
         listAdapter.updateItems(animated);
     }
 
-    private GlasmioPopupRenderer popupMaterial;
-    private GlasmioMenuMotion panelShape;
-    private final int[] panelLocation = new int[2];
-    private boolean popupMaterialFailed;
+    private boolean usesPopupPanel() {
+        return zxc.iconic.xenon.NekoConfig.iosPopups && (type == TYPE_DEFAULT || type == TYPE_TAGS);
+    }
 
-    private boolean drawPopupMaterial(Canvas canvas) {
-        if (android.os.Build.VERSION.SDK_INT < 33 || !canvas.isHardwareAccelerated()
-                || !zxc.iconic.xenon.NekoConfig.iosPopups || popupMaterialFailed
-                || (type != TYPE_DEFAULT && type != TYPE_TAGS) || rect.isEmpty()) return false;
-        View host = this;
-        while (!(host instanceof IosPopupMorph.Backdrop)) {
-            if (!(host.getParent() instanceof View)) {
-                // A standalone PopupWindow has no preview ancestor. Never record our own tree.
-                host = fragment == null ? null : fragment.getFragmentView();
-                if (host == null || !host.isAttachedToWindow() || host.getRootView() == getRootView()) return false;
-                break;
+    private final PopupPanel popupPanel = new PopupPanel();
+
+    // Each window needs its own RenderNodes and screen offset during the crossfade.
+    public final class PopupPanel {
+        private GlasmioPopupRenderer popupMaterial;
+        private GlasmioMenuMotion panelShape;
+        private final int[] panelLocation = new int[2];
+        private boolean popupMaterialFailed;
+
+        public boolean draw(Canvas canvas, View surface, RectF bounds, float radius, int alpha) {
+            if (android.os.Build.VERSION.SDK_INT < 33 || !canvas.isHardwareAccelerated()
+                    || !usesPopupPanel() || popupMaterialFailed || bounds.isEmpty()) return false;
+            View host = ReactionsContainerLayout.this;
+            while (!(host instanceof IosPopupMorph.Backdrop)) {
+                if (!(host.getParent() instanceof View)) {
+                    // A standalone PopupWindow has no preview ancestor. Never record our own tree.
+                    host = fragment == null ? null : fragment.getFragmentView();
+                    if (host == null || !host.isAttachedToWindow() || host.getRootView() == surface.getRootView()) return false;
+                    break;
+                }
+                host = (View) host.getParent();
             }
-            host = (View) host.getParent();
+            int save = canvas.save();
+            try {
+                if (popupMaterial == null) {
+                    popupMaterial = new GlasmioPopupRenderer(surface::postInvalidateOnAnimation);
+                    panelShape = new GlasmioMenuMotion();
+                }
+                if (!popupMaterial.preparePortalShaders()) return false;
+                surface.getLocationOnScreen(panelLocation);
+                popupMaterial.captureBackdrop(host, panelLocation, true);
+                if (alpha < 255) canvas.saveLayerAlpha(null, alpha);
+                popupMaterial.drawPanel(canvas, panelShape, bounds, radius,
+                        Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, resourcesProvider));
+                return true;
+            } catch (RuntimeException error) {
+                org.telegram.messenger.FileLog.e(error);
+                popupMaterialFailed = true;
+                return false;
+            } finally {
+                canvas.restoreToCount(save);
+            }
         }
-        int save = canvas.save();
-        try {
-            if (popupMaterial == null) {
-                popupMaterial = new GlasmioPopupRenderer(this::postInvalidateOnAnimation);
-                panelShape = new GlasmioMenuMotion();
+
+        public void release() {
+            if (android.os.Build.VERSION.SDK_INT >= 33 && popupMaterial != null) {
+                popupMaterial.release();
+                popupMaterial = null;
+                panelShape = null;
             }
-            if (!popupMaterial.preparePortalShaders()) return false;
-            getLocationOnScreen(panelLocation);
-            popupMaterial.captureBackdrop(host, panelLocation, true);
-            if (bgPaint.getAlpha() < 255) canvas.saveLayerAlpha(null, bgPaint.getAlpha());
-            popupMaterial.drawPanel(canvas, panelShape, rect, radius,
-                    Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, resourcesProvider));
-            return true;
-        } catch (RuntimeException error) {
-            org.telegram.messenger.FileLog.e(error);
-            popupMaterialFailed = true;
-            return false;
-        } finally {
-            canvas.restoreToCount(save);
         }
     }
 
@@ -774,7 +790,7 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
             }
             if (type == TYPE_STORY || delegate.drawBackground()) {
                 delegate.drawRoundRect(canvas, rect, radius, getX(), getY(), 255, false);
-            } else if (!drawPopupMaterial(canvas)) {
+            } else if (!popupPanel.draw(canvas, this, rect, radius, bgPaint.getAlpha())) {
                 if (blurredBackgroundDrawable != null) {
                     rect.round(AndroidUtilities.rectTmp2);
                     AndroidUtilities.rectTmp2.inset(-dp(8), -dp(8));
@@ -948,7 +964,7 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
     }
 
     private void drawBubbles(Canvas canvas, float br, float cPr, float sr, int alpha) {
-        if (type == TYPE_STORY) {
+        if (type == TYPE_STORY || usesPopupPanel()) {
             return;
         }
         canvas.save();
@@ -2468,11 +2484,7 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
 
     @Override
     protected void onDetachedFromWindow() {
-        if (android.os.Build.VERSION.SDK_INT >= 33 && popupMaterial != null) {
-            popupMaterial.release();
-            popupMaterial = null;
-            panelShape = null;
-        }
+        popupPanel.release();
         super.onDetachedFromWindow();
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.emojiLoaded);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.chatInfoDidLoad);

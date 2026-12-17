@@ -864,6 +864,16 @@ public class CustomEmojiReactionsWindow {
         float enterTransitionScalePy = 0;
 
         private final Path clipPath = new Path();
+        private ReactionsContainerLayout.PopupPanel popupPanel;
+
+        @Override
+        protected void onDetachedFromWindow() {
+            if (popupPanel != null) {
+                popupPanel.release();
+                popupPanel = null;
+            }
+            super.onDetachedFromWindow();
+        }
 
         @Override
         protected void dispatchDraw(Canvas canvas) {
@@ -886,18 +896,21 @@ public class CustomEmojiReactionsWindow {
                 shadow.setAlpha((int) (Utilities.clamp(progressClpamped / 0.05f, 1f, 0f) * 255));
                 shadow.setBounds((int) drawingRect.left - shadowPad.left, (int) drawingRect.top - shadowPad.top, (int) drawingRect.right + shadowPad.right, (int) drawingRect.bottom + shadowPad.bottom);
 
-                if (blurredBackgroundDrawable != null) {
-                    AndroidUtilities.rectTmp.set(drawingRect);
-                    AndroidUtilities.rectTmp.round(AndroidUtilities.rectTmp2);
-                    AndroidUtilities.rectTmp2.inset(-dp(8), -dp(8));
+                if (popupPanel == null) popupPanel = reactionsContainerLayout.new PopupPanel();
+                if (!popupPanel.draw(canvas, this, drawingRect, radius, backgroundPaint.getAlpha())) {
+                    if (blurredBackgroundDrawable != null) {
+                        AndroidUtilities.rectTmp.set(drawingRect);
+                        AndroidUtilities.rectTmp.round(AndroidUtilities.rectTmp2);
+                        AndroidUtilities.rectTmp2.inset(-dp(8), -dp(8));
 
-                    blurredBackgroundDrawable.setBounds(AndroidUtilities.rectTmp2);
-                    blurredBackgroundDrawable.setAlpha(backgroundPaint.getAlpha());
-                    blurredBackgroundDrawable.setRadius(radius);
-                    blurredBackgroundDrawable.draw(canvas);
-                } else {
-                    shadow.draw(canvas);
-                    canvas.drawRoundRect(drawingRect, radius, radius, backgroundPaint);
+                        blurredBackgroundDrawable.setBounds(AndroidUtilities.rectTmp2);
+                        blurredBackgroundDrawable.setAlpha(backgroundPaint.getAlpha());
+                        blurredBackgroundDrawable.setRadius(radius);
+                        blurredBackgroundDrawable.draw(canvas);
+                    } else {
+                        shadow.draw(canvas);
+                        canvas.drawRoundRect(drawingRect, radius, radius, backgroundPaint);
+                    }
                 }
             }
             if (reactionsContainerLayout.hintView != null) {
