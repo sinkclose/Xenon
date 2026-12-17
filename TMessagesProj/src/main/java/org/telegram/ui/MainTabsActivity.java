@@ -405,7 +405,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             tabsView.setMaxWidth(0);
             tabsView.setSwipeSelectionEnabled(false);
         } else {
-            int padding = dp(DialogsActivity.MAIN_TABS_MARGIN + 4);
+            int padding = zxc.iconic.xenon.NekoConfig.iosBottomBar ? dp(11) : dp(DialogsActivity.MAIN_TABS_MARGIN + 4);
             tabsView.setPadding(padding, padding, padding, padding);
             tabsView.setMaxWidth(dp(328 + DialogsActivity.MAIN_TABS_MARGIN * 2));
         }

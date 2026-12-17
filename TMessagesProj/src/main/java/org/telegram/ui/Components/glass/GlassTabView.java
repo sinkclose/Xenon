@@ -244,10 +244,14 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
+        drawTabFrame(canvas, null);
+    }
+
+    public void drawTabFrame(Canvas canvas, Paint foreground) {
         final float viewWidth = hasVisualWidth ? visualWidth : getWidth();
         final float selectedFactor = useMainTabSelectedIndicator ? navigationSelection
                 : hasGestureSelectedOverride ? gestureSelectedOverride : isSelectedAnimator.getFloatValue();
-        if (selectedFactor > 0 && !skipDrawSelector) {
+        if (foreground == null && selectedFactor > 0 && !skipDrawSelector) {
             final float alpha;
             if (useMainTabSelectedIndicator) {
                 alpha = MathUtils.clamp(navigationSelection, 0f, 1f);
@@ -290,7 +294,18 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             canvas.saveLayer(0, 0, viewWidth, getHeight(), null);
         }
 
-        super.dispatchDraw(canvas);
+        if (foreground == null) {
+            super.dispatchDraw(canvas);
+        } else {
+            // Keep photos and the numeric badge in their native colors.
+            for (int i = 0; i < getChildCount(); i++) {
+                View child = getChildAt(i);
+                if (child.getVisibility() != VISIBLE) continue;
+                int save = child == backupImageView ? -1 : canvas.saveLayer(null, foreground);
+                drawChild(canvas, child, getDrawingTime());
+                if (save >= 0) canvas.restoreToCount(save);
+            }
+        }
 
         if (hasCounter > 0) {
             canvas.save();

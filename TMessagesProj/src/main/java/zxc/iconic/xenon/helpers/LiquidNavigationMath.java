@@ -41,6 +41,6 @@ public final class LiquidNavigationMath {
     }
 
     public static float contentScale(float press) {
-        return 1f + 0.2f * clamp(press, 0f, 1f);
+        return 1f - .025f * clamp(press, 0f, 1f);
     }
 }

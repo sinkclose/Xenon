@@ -41,7 +41,7 @@ public class MainTabsUiHelper {
         if (isMaterial3NavigationBar()) {
             return 0;
         }
-        return AndroidUtilities.dp(7.666f);
+        return AndroidUtilities.dp(zxc.iconic.xenon.NekoConfig.iosBottomBar ? 7 : 7.666f);
     }
 
     public static float getMaterial3MainTabIconTopDp() {
