@@ -567,6 +567,14 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
             buttonsLayout.setOrientation(LinearLayout.VERTICAL);
             buttonsLayout.setGravity(Gravity.CENTER_HORIZONTAL);
             buttonsLayout.setPadding(0, dp(12), 0, 0);
+            if (zxc.iconic.xenon.NekoConfig.glassSheetButtons) {
+                // Both the row and its padded parent must allow the pressed pill to expand.
+                contentView.setClipToPadding(false);
+                contentView.setClipChildren(false);
+                buttonsLayout.setClipToPadding(false);
+                buttonsLayout.setClipChildren(false);
+                buttonsLayout.setPadding(0, dp(12), 0, dp(6));
+            }
             int btnColor = Theme.getColor(Theme.key_dialogButton, rp);
             int redColor = getThemedColor(Theme.key_text_RedBold);
 

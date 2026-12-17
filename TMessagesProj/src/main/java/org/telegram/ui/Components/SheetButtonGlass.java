@@ -148,8 +148,12 @@ public final class SheetButtonGlass implements BlurredBackgroundColorProvider {
         if (host.getParent() instanceof android.view.ViewGroup parent && !(parent instanceof android.widget.ScrollView)
                 && !(parent instanceof androidx.recyclerview.widget.RecyclerView)) {
             parent.setClipChildren(false);
+            parent.setClipToPadding(false);
         }
         touch = new LiquidTouchEffect(host);
+        // Sheet actions are much wider than toolbar icons and stacked with narrow gaps.
+        touch.setPressStrength(.38f);
+        touch.setDragStrength(.55f);
         glass.setPadding(0);
         glass.setColorProvider(this);
         glass.setLiquidGlassEffectAllowed();
