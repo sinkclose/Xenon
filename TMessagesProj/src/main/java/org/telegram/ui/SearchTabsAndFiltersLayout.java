@@ -4,6 +4,7 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.view.View;
 import android.graphics.Path;
 import android.widget.FrameLayout;
 
@@ -42,8 +43,29 @@ public class SearchTabsAndFiltersLayout extends FrameLayout implements Theme.Col
         canvas.restore();
     }
 
+    private void updateTabsBackground() {
+        boolean material = false;
+        if (zxc.iconic.xenon.NekoConfig.md3Folders) {
+            for (int j = 0; j < getChildCount(); j++) {
+                if (getChildAt(j) instanceof org.telegram.ui.Components.ViewPagerFixed.TabsView) material = true;
+            }
+        }
+        setBackground(material ? null : blurredBackgroundDrawable);
+    }
+
+    @Override public void onViewAdded(View child) {
+        super.onViewAdded(child);
+        updateTabsBackground();
+    }
+
+    @Override public void onViewRemoved(View child) {
+        super.onViewRemoved(child);
+        updateTabsBackground();
+    }
+
     public void setBlurredBackground(BlurredBackgroundDrawable drawable) {
-        setBackground(blurredBackgroundDrawable = drawable);
+        blurredBackgroundDrawable = drawable;
+        updateTabsBackground();
     }
 
     @Override

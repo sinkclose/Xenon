@@ -2119,6 +2119,17 @@ public class ViewPagerFixed extends FrameLayout {
 
         @Override
         protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+            if (child == listView && selectorType == SELECTOR_TYPE_BUBBLE_STYLE && zxc.iconic.xenon.NekoConfig.md3Folders) {
+                for (int i = 0; i < listView.getChildCount(); i++) {
+                    View item = listView.getChildAt(i);
+                    int index = listView.getChildAdapterPosition(item);
+                    if (index < 0) continue;
+                    float left = listView.getX() + item.getX();
+                    SegmentLens.material(canvas, left, getHeight() / 2f - dp(15), left + item.getWidth(),
+                            getHeight() / 2f + dp(15), index, tabs.size(), index == currentPosition);
+                }
+                return super.drawChild(canvas, child, drawingTime);
+            }
             boolean result = super.drawChild(canvas, child, drawingTime);
             if (child == listView) {
                 final int height = getMeasuredHeight();
@@ -2408,7 +2419,8 @@ public class ViewPagerFixed extends FrameLayout {
         BlurredBackgroundDrawable blurredBackgroundDrawable;
 
         public void setBlurredBackground(BlurredBackgroundDrawable drawable) {
-            setBackground(blurredBackgroundDrawable = drawable);
+            boolean material = selectorType == SELECTOR_TYPE_BUBBLE_STYLE && zxc.iconic.xenon.NekoConfig.md3Folders;
+            setBackground(blurredBackgroundDrawable = material ? null : drawable);
         }
 
         private class ListAdapter extends RecyclerListView.SelectionAdapter {
