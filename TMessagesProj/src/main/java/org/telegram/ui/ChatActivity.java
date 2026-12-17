@@ -22140,19 +22140,17 @@ if (feedIntegration != null) {
                 : LocaleController.getString(R.string.CommentsTitle);
         TLRPC.Dialog dialog = getMessagesController().dialogs_dict.get(dialog_id);
         int ttl = chatInfo != null ? chatInfo.ttl_period : dialog != null ? dialog.ttl_period : 0;
-        if (ttl > 0) title += " (" + shortAutoDeleteTime(ttl) + ")";
-        avatarContainer.setTitle(title);
-    }
-
-    private static String shortAutoDeleteTime(int seconds) {
-        int day = 24 * 60 * 60;
-        if (seconds >= 365 * day) return seconds / (365 * day) + LocaleController.getString(R.string.SecretChatTimerYears);
-        if (seconds >= 30 * day) return seconds / (30 * day) + LocaleController.getString(R.string.SecretChatTimerMonths);
-        if (seconds >= 7 * day) return seconds / (7 * day) + LocaleController.getString(R.string.SecretChatTimerWeeks);
-        if (seconds >= day) return seconds / day + LocaleController.getString(R.string.SecretChatTimerDays);
-        if (seconds >= 3600) return seconds / 3600 + LocaleController.getString(R.string.SecretChatTimerHours);
-        if (seconds >= 60) return seconds / 60 + LocaleController.getString(R.string.SecretChatTimerMinutes);
-        return seconds + LocaleController.getString(R.string.SecretChatTimerSeconds);
+        if (ttl <= 0) {
+            avatarContainer.setTitle(title);
+            return;
+        }
+        org.telegram.ui.Components.TimerDrawable timer = new org.telegram.ui.Components.TimerDrawable(avatarContainer.getContext(), resourceProvider);
+        timer.setBackgroundColor(0);
+        timer.setTime(ttl);
+        SpannableStringBuilder label = new SpannableStringBuilder(title).append("\u00a0\ufffc");
+        label.setSpan(new ColoredImageSpan(timer, ColoredImageSpan.ALIGN_CENTER).setScale(.85f, .85f),
+                label.length() - 1, label.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        avatarContainer.setTitle(label);
     }
 
     private void checkActionBarMenu(boolean animated) {
