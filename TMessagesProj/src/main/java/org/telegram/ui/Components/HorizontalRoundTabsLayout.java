@@ -121,8 +121,21 @@ public class HorizontalRoundTabsLayout extends HorizontalScrollView {
     private final Path clipPath = new Path();
     private final Path clipPath2 = new Path();
 
+    private final SegmentLens segmentLens = new SegmentLens(this);
+
     @Override
-    protected void dispatchDraw(@NonNull Canvas canvas) {
+    public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+        if (!zxc.iconic.xenon.NekoConfig.iosSegments) return super.dispatchTouchEvent(event);
+        return segmentLens.dispatch(event, linearLayout, !canScrollHorizontally(-1) && !canScrollHorizontally(1),
+                x -> SegmentLens.clickNearest(linearLayout, x - linearLayout.getX()), super::dispatchTouchEvent);
+    }
+
+    @Override
+    protected void dispatchDraw(Canvas canvas) {
+        segmentLens.draw(canvas, this::drawSegments);
+    }
+
+    private void drawSegments(@NonNull Canvas canvas) {
         tmpRect.set(
                 selectorStartX.getValue(),
                 0,
@@ -144,7 +157,17 @@ public class HorizontalRoundTabsLayout extends HorizontalScrollView {
                 Theme.multAlpha(Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider), .10f) :
                 Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider) & 0x1EFFFFFF
         );
-        canvas.drawPath(clipPath, bgPaint);
+        if (zxc.iconic.xenon.NekoConfig.iosSegments) {
+            segmentLens.colors(Theme.getColor(accent ? Theme.key_featuredStickers_addButton : Theme.key_chats_nameArchived, resourcesProvider),
+                    Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
+            segmentLens.select(tmpRect.left, tmpRect.top, tmpRect.right, tmpRect.bottom);
+        } else if (zxc.iconic.xenon.NekoConfig.md3Folders) {
+            for (int j = 0; j < linearLayout.getChildCount(); j++) {
+                View item = linearLayout.getChildAt(j);
+                SegmentLens.material(canvas, item.getLeft(), 0, item.getRight(), getHeight(), j,
+                        linearLayout.getChildCount(), selectedIndex == j);
+            }
+        } else canvas.drawPath(clipPath, bgPaint);
 
         textPaint.setColor(
 //            accent ?
