@@ -682,7 +682,9 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
 
         avatarContainer = new SectionsScrollView.SectionsLinearLayout(context);
         avatarContainer.setOrientation(LinearLayout.VERTICAL);
-        ThemeBind.backgroundColor(avatarContainer, Theme.key_windowBackgroundWhite);
+        if (!zxc.iconic.xenon.helpers.IosListItemsHelper.isEnabled()) {
+            ThemeBind.backgroundColor(avatarContainer, Theme.key_windowBackgroundWhite);
+        }
         linearLayout1.addView(avatarContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         FrameLayout frameLayout = new FrameLayout(context);
