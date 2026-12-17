@@ -285,9 +285,11 @@ final class SegmentLens {
                 bg.getSource().prepareToDraw();
                 canvas.translate(-ox, -oy);
                 bg.getSource().drawWithBlurOpacity(canvas, ox - dp(48), oy - dp(48),
-                        ox + host.getWidth() + dp(48), oy + host.getHeight() + dp(48), ControlLensMotion.backdropOpacity());
+                        ox + host.getWidth() + dp(48), oy + host.getHeight() + dp(48), ControlLensMotion.backdropOpacity(lift));
                 canvas.translate(ox, oy);
+                int panel = canvas.saveLayerAlpha(null, ControlLensMotion.panelAlpha(lift));
                 bg.draw(canvas);
+                canvas.restoreToCount(panel);
                 canvas.restoreToCount(save);
             } else if (host instanceof FilledTabsView filled) {
                 filled.drawIosTrack(canvas);
@@ -321,7 +323,7 @@ final class SegmentLens {
             canvas.clipOutPath(clip);
             foreground(canvas, false);
             canvas.restoreToCount(save);
-            if (lens.draw(canvas, bounds, clip, lift, sliding, this::background,
+            if (lens.draw(canvas, bounds, clip, lift, this::background,
                     c -> foreground(c, true))) return;
             fill.setColor(Theme.isCurrentThemeDark() ? 0x1affffff : 0x1a000000);
             canvas.drawRoundRect(bounds, radius, radius, fill);

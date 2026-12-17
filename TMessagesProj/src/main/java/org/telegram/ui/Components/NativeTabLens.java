@@ -28,7 +28,7 @@ public final class NativeTabLens {
         try { layer.draw(canvas); } finally { node.endRecording(); }
     }
 
-    public boolean draw(Canvas canvas, RectF bounds, Path clip, float lift, boolean moving,
+    public boolean draw(Canvas canvas, RectF bounds, Path clip, float lift,
                         Layer background, Layer foreground) {
         if (failed || bounds.isEmpty()) return false;
         if (shader == null) {
@@ -44,7 +44,8 @@ public final class NativeTabLens {
         int w = (int) Math.ceil(bounds.width()) + 2 * pad;
         int h = (int) Math.ceil(bounds.height()) + 2 * pad;
         float x = bounds.centerX() - w * .5f, y = bounds.centerY() - h * .5f;
-        boolean blur = !moving && lift < 1f;
+        float resting = ControlLensMotion.restingWeight(lift);
+        boolean blur = resting > 0f;
         record(surface, w, h, c -> {
             c.translate(-x, -y);
             background.draw(c);
@@ -74,7 +75,7 @@ public final class NativeTabLens {
         shader.setFloatUniform("glare", custom ? (float) Math.toRadians(NekoConfig.getGlassGlareAngle()) : 0f,
                 !custom ? 1f : NekoConfig.ios27GlassGlareMode == NekoConfig.GLASS_GLARE_DISABLE ? 0f : NekoConfig.getGlassGlare(),
                 custom && NekoConfig.ios27GlassGlareMode == NekoConfig.GLASS_GLARE_SOLID ? 1f : 0f);
-        shader.setFloatUniform("state", density, lift, blur ? 1f : 0f, Theme.isCurrentThemeDark() ? 1f : 0f);
+        shader.setFloatUniform("state", density, lift, resting, Theme.isCurrentThemeDark() ? 1f : 0f);
         atlas.setRenderEffect(RenderEffect.createRuntimeShaderEffect(shader, "content"));
         int save = canvas.save();
         canvas.clipPath(clip);
@@ -161,7 +162,7 @@ public final class NativeTabLens {
             float4 raw = readPlane(inner, 0.);
             float4 warped = readPlane(inner + displacement(field(inner), 36. * dp) * (9. * dp * lift), 0.);
             float4 back = mix(raw, warped, lift);
-            if (state.z > .5) back = mix(body(inner), back, lift);
+            if (state.z > 0.) back = mix(back, body(inner), state.z);
             float aa = max(abs(f.y) + abs(f.z), .0001);
             float strip = nativeHighlightStrip(2. * dp / 3. - f.x, dp, .75, aa);
             float key = glare.y * strip * (nativeHighlightAngular(f.y, -.5) + nativeHighlightAngular(-f.y, -.5)) * lift;

@@ -685,7 +685,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                 if (ios && Build.VERSION.SDK_INT >= 33) {
                     if (iosLens == null) iosLens = new org.telegram.ui.Components.NativeTabLens();
                     updateLiquidLensBounds(radius);
-                    if (iosLens.draw(canvas, liquidBounds, liquidClip, progress, panelDragging,
+                    if (iosLens.draw(canvas, liquidBounds, liquidClip, progress,
                             this::drawIosSurface, c -> {
                                 c.scale(barScale(), barScale(), getWidth() / 2f, cy);
                                 drawLiquidForegroundFrame(c);
@@ -748,10 +748,12 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         liquidBackdrop.getSource().prepareToDraw();
         liquidBackdrop.getSource().drawWithBlurOpacity(canvas, ox - dp(48), oy - dp(48),
                 ox + getWidth() + dp(48), oy + getHeight() + dp(48),
-                org.telegram.ui.Components.ControlLensMotion.backdropOpacity());
+                org.telegram.ui.Components.ControlLensMotion.backdropOpacity(liquidPressProgress));
         canvas.restoreToCount(save);
-        // The moving lens still refracts the panel. Only NativeTabLens's extra idle blur fades out.
+        // Refract the panel edges while retaining the sharp scene underneath.
+        int panel = canvas.saveLayerAlpha(null, org.telegram.ui.Components.ControlLensMotion.panelAlpha(liquidPressProgress));
         drawLiquidBarBackground(canvas);
+        canvas.restoreToCount(panel);
     }
 
     private void drawLiquidBarBackground(Canvas canvas) {

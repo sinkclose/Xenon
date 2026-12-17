@@ -123,6 +123,21 @@ public final class ControlLensMotion {
         return paint;
     }
 
+    // Finish the crossfade before the press spring settles, so holding the
+    // lens never needs a filtered plane, even with small spring oscillations.
+    static float restingWeight(float lift) {
+        float t = Math.max(0f, Math.min(1f, lift / .9f));
+        return 1f - t * t * (3f - 2f * t);
+    }
+
+    public static int panelAlpha(float lift) {
+        return Math.round(255f * (.9f + .1f * restingWeight(lift)));
+    }
+
+    public static float backdropOpacity(float lift) {
+        return backdropOpacity() * restingWeight(lift);
+    }
+
     public static float backdropOpacity() {
         if (NekoConfig.ios27LiquidGlass) return NekoConfig.getIos27GlassBlurOpacity();
         return NekoConfig.isAdvancedGlassEnabled() ? NekoConfig.getGlassAlphaPercent() / 100f : 1f;
