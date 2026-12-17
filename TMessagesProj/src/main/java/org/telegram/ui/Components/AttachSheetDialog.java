@@ -111,6 +111,8 @@ public abstract class AttachSheetDialog extends Dialog {
     private OnBackInvokedDispatcher predictiveBackDispatcher;
     private float predictiveBackDismissProgress = -1f;
     private boolean predictiveBackTransformActive;
+    private final android.graphics.Path predictiveClip = new android.graphics.Path();
+    private final android.graphics.RectF predictiveBounds = new android.graphics.RectF();
     private zxc.iconic.xenon.helpers.BottomSheetPredictiveBack.Host predictiveBackHost;
 
     /** The sheet's background, drawn by the sheet itself; its padding is the shadow around it. */
@@ -1306,6 +1308,10 @@ public abstract class AttachSheetDialog extends Dialog {
             if (containerView == null) {
                 return;
             }
+            if ((predictiveBackTransformActive && containerView.getScaleX() < 1f && expandedForBack)) {
+                drawDim(canvas, 0, 0, getWidth(), getHeight());
+                return;
+            }
             final float left = containerView.getLeft() + backgroundPaddingLeft;
             final float right = containerView.getRight() - backgroundPaddingLeft;
             if (left > 0) {
@@ -1331,10 +1337,25 @@ public abstract class AttachSheetDialog extends Dialog {
 
         @Override
         protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+            int save = canvas.getSaveCount();
             try {
+                if (child == containerView && predictiveBackTransformActive && expandedForBack && child.getScaleX() < 1f) {
+                    predictiveBounds.set(backgroundPaddingLeft, 0, child.getWidth() - backgroundPaddingLeft, child.getHeight());
+                    child.getMatrix().mapRect(predictiveBounds);
+                    predictiveBounds.offset(child.getLeft(), child.getTop());
+                    float radius = Math.min(dp(24), Math.max(0f, predictiveBounds.top));
+                    predictiveClip.rewind();
+                    predictiveClip.addRoundRect(predictiveBounds.left, predictiveBounds.top,
+                            predictiveBounds.right, predictiveBounds.bottom + radius,
+                            radius, radius, android.graphics.Path.Direction.CW);
+                    canvas.save();
+                    canvas.clipPath(predictiveClip);
+                }
                 return super.drawChild(canvas, child, drawingTime);
             } catch (Exception e) {
                 FileLog.e(e);
+            } finally {
+                canvas.restoreToCount(save);
             }
             return true;
         }
@@ -1772,11 +1793,14 @@ public abstract class AttachSheetDialog extends Dialog {
 
     /* Predictive Back (mirrors BottomSheet; the scaled view is containerView) */
 
+    private boolean expandedForBack;
+
     public zxc.iconic.xenon.helpers.BottomSheetPredictiveBack.Host predictiveBackHost() {
         if (predictiveBackHost == null) {
             predictiveBackHost = new zxc.iconic.xenon.helpers.BottomSheetPredictiveBack.Host() {
                 @Override public boolean isDismissed() { return AttachSheetDialog.this.isDismissed(); }
                 @Override public ViewGroup getSheetContainer() { return containerView; }
+                @Override public boolean isExpanded() { return expandedForBack; }
                 @Override public void setPredictiveBackTransformActive(boolean active) { AttachSheetDialog.this.setPredictiveBackTransformActive(active); }
                 @Override public void setPredictiveBackProgress(float progress) { AttachSheetDialog.this.setPredictiveBackProgress(progress); }
                 @Override public void invalidatePredictiveBack() { container.invalidate(); }
@@ -1789,6 +1813,7 @@ public abstract class AttachSheetDialog extends Dialog {
 
     public void setPredictiveBackTransformActive(boolean active) {
         predictiveBackTransformActive = active;
+        expandedForBack = active && containerView != null && containerView.getTop() + getSheetVisibleTop() <= getSafeInsetTop() + dp(1);
         if (active) {
             cancelSheetAnimation();
         }

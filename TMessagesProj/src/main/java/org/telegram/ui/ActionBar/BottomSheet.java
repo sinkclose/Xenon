@@ -296,6 +296,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
     private float predictiveBackDismissProgress = -1f;
     private boolean predictiveBackTransformActive;
     private final RectF sheetDrawingBounds = new RectF();
+    private final android.graphics.Path predictiveClip = new android.graphics.Path();
     public boolean doNotOverlayNavigationBar;
 
     public void skipDismissAnimation() {
@@ -1046,12 +1047,20 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
             }
             if (child == containerView && predictiveBackTransformActive) {
                 getSheetDrawingBounds(sheetDrawingBounds);
-                // Expanded sheets draw their header/background above their local
-                // bounds, into the status-bar inset. Scaling must not cut that
-                // drawing off at the transformed top of the content container.
-                sheetDrawingBounds.top = 0;
                 int save = canvas.save();
-                canvas.clipRect(sheetDrawingBounds);
+                if (isExpandedForBack() && child.getScaleX() < 1f) {
+                    // Include the status-bar area drawn above the sheet's local origin.
+                    sheetDrawingBounds.top -= Math.max(0, child.getTop()) * child.getScaleY();
+                    float radius = Math.min(dp(24), Math.max(0f, sheetDrawingBounds.top));
+                    predictiveClip.rewind();
+                    predictiveClip.addRoundRect(sheetDrawingBounds.left, sheetDrawingBounds.top,
+                            sheetDrawingBounds.right, sheetDrawingBounds.bottom + radius,
+                            radius, radius, android.graphics.Path.Direction.CW);
+                    canvas.clipPath(predictiveClip);
+                } else {
+                    sheetDrawingBounds.top = 0;
+                    canvas.clipRect(sheetDrawingBounds);
+                }
                 try {
                     return super.drawChild(canvas, child, drawingTime);
                 } finally {
@@ -1920,6 +1929,10 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
 
     protected boolean isPredictiveBackTransformActive() {
         return predictiveBackTransformActive;
+    }
+
+    public boolean isExpandedForBack() {
+        return containerView != null && containerView.getTop() <= getStatusBarHeight() + dp(1);
     }
 
     private void getSheetDrawingBounds(RectF bounds) {

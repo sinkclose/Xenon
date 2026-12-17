@@ -32,6 +32,7 @@ public final class BottomSheetPredictiveBack {
         boolean isDismissed();
         /** The sheet view the gesture scales. */
         ViewGroup getSheetContainer();
+        boolean isExpanded();
         void setPredictiveBackTransformActive(boolean active);
         void setPredictiveBackProgress(float progress);
         void invalidatePredictiveBack();
@@ -43,6 +44,7 @@ public final class BottomSheetPredictiveBack {
         return new PredictiveBackReturn(new Callback(new Host() {
             @Override public boolean isDismissed() { return sheet.isDismissed(); }
             @Override public ViewGroup getSheetContainer() { return sheet.getSheetContainer(); }
+            @Override public boolean isExpanded() { return sheet.isExpandedForBack(); }
             @Override public void setPredictiveBackTransformActive(boolean active) { sheet.setPredictiveBackTransformActive(active); }
             @Override public void setPredictiveBackProgress(float progress) { sheet.setPredictiveBackProgress(progress); }
             @Override public void invalidatePredictiveBack() { sheet.getContainer().invalidate(); }
@@ -65,6 +67,11 @@ public final class BottomSheetPredictiveBack {
 
     static float scaleForIntensity(float materialScale, int intensity) {
         return Math.max(.1f, 1f + (materialScale - 1f) * Math.max(0f, intensity / 10f));
+    }
+
+    static float expandedScale(float scale, int width, int height) {
+        // Limit vertical travel to the same pixel distance as the width change.
+        return height > width && width > 0 ? 1f - (1f - scale) * width / height : scale;
     }
 
     private static final class ChildTransform {
@@ -130,6 +137,7 @@ public final class BottomSheetPredictiveBack {
             // Scale the deformation after Material easing. Multiplying progress saturates
             // above 1x and makes the upper half of the intensity slider ineffective.
             float sheetScale = scaleForIntensity(view.getScaleX(), NekoConfig.predictiveBackIntensity);
+            if (sheet.isExpanded()) sheetScale = expandedScale(sheetScale, view.getWidth(), view.getHeight());
             view.setScaleX(sheetScale * scaleX);
             view.setScaleY(sheetScale * scaleY);
             for (ChildTransform child : children) {
