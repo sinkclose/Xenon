@@ -70,6 +70,32 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
     private final FrameLayout container;
     private boolean centerUsesAvailableWidth;
     private boolean iosInputLayout;
+    private BlurredBackgroundDrawable iosLeadingSurface;
+
+    private LiquidTouchEffect leadingEffect() {
+        return buttonHolders[BUTTON_DIRECT].liquid;
+    }
+
+    private boolean hasIosLeadingPair() {
+        return iosInputLayout && !NonIslandHelper.chatElements()
+                && buttonHolders[BUTTON_DIRECT] != null && buttonHolders[BUTTON_GIFT] != null
+                && buttonHolders[BUTTON_DIRECT].visibilityAnimator.getFloatValue() > 0f
+                && buttonHolders[BUTTON_GIFT].visibilityAnimator.getFloatValue() > 0f;
+    }
+
+    private void prepareIosLeadingSurface() {
+        if (iosLeadingSurface == null) {
+            iosLeadingSurface = blurredBackgroundDrawableViewFactory.create(this)
+                    .setColorProvider(colorProvider)
+                    .setRadius(dp(22))
+                    .setPadding(dp(ChatActivityBlurredRoundButton.CLICK_ZONE_MARGIN));
+        }
+        View direct = buttonHolders[BUTTON_DIRECT].button;
+        View gift = buttonHolders[BUTTON_GIFT].button;
+        iosLeadingSurface.setBounds(Math.round(direct.getX()), direct.getTop(),
+                Math.round(gift.getX()) + gift.getWidth(), direct.getBottom());
+        iosLeadingSurface.setAlpha(Math.round(255 * Math.max(direct.getAlpha(), gift.getAlpha())));
+    }
     private int inputLayoutWidth;
     private boolean liquidTouchEnabled;
     private LiquidTouchEffect centerLiquid;
@@ -125,7 +151,23 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
             if (centerEffect != null) centerEffect.mapBounds(groupBounds[1], groupBounds[1]);
             LiquidTouchEffect.updateBackground(center, centerEffect, 0f, 0f);
             if (!center.hasDisplayList()) center.updateDisplayList();
+            boolean paired = hasIosLeadingPair();
+            if (paired) {
+                prepareIosLeadingSurface();
+                int slot = BUTTON_DIRECT + 1;
+                groupMembers[slot] = iosLeadingSurface;
+                groupAlpha[slot] = 1f;
+                groupBounds[slot].set(iosLeadingSurface.getPaddedBounds());
+                groupEffects[slot] = leadingEffect();
+                if (leadingEffect() != null) leadingEffect().mapBounds(groupBounds[slot], groupBounds[slot]);
+                LiquidTouchEffect.updateBackground(iosLeadingSurface, leadingEffect(), 0, 0);
+                groupBounds[slot].offset(originX, originY);
+                groupOrigins[slot * 2] = originX;
+                groupOrigins[slot * 2 + 1] = originY;
+                if (!iosLeadingSurface.hasDisplayList()) iosLeadingSurface.updateDisplayList();
+            }
             for (int i = 0; i < BUTTONS_COUNT; i++) {
+                if (paired && (i == BUTTON_DIRECT || i == BUTTON_GIFT)) continue;
                 ButtonHolder holder = buttonHolders[i];
                 if (holder == null || holder.button.getVisibility() != VISIBLE
                         || holder.button.getWidth() <= 0 || holder.button.getHeight() <= 0) continue;
@@ -153,7 +195,8 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
             liquidGroupDrawn = true;
             for (int i = 0; i < BUTTONS_COUNT; i++) {
                 if (buttonHolders[i] != null)
-                    buttonHolders[i].button.setLiquidGroupDrawn(groupMembers[i == 0 ? 0 : i + 1] != null);
+                    buttonHolders[i].button.setLiquidGroupDrawn(groupMembers[i == 0 ? 0 : i + 1] != null
+                            || paired && i == BUTTON_GIFT);
             }
         } catch (RuntimeException error) {
             FileLog.e(error); liquidGroupFailed = true; liquidGroup = null;
@@ -218,6 +261,19 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
         for (ButtonHolder holder : buttonHolders) {
             if (holder == null || holder.liquid == null) continue;
             View button = holder.button;
+            if (hasIosLeadingPair()) {
+                if (holder == buttonHolders[BUTTON_GIFT]) {
+                    holder.liquid.reset();
+                    continue;
+                }
+                if (holder == buttonHolders[BUTTON_DIRECT]) {
+                    View gift = buttonHolders[BUTTON_GIFT].button;
+                    holder.liquid.setBounds(button.getX(), button.getY(), gift.getX() + gift.getWidth(), button.getY() + button.getHeight());
+                    holder.liquid.onTouchEvent(event, enabled);
+                    if (event.getActionMasked() == MotionEvent.ACTION_DOWN) holder.liquid.setMinimumPressDuration(100);
+                    continue;
+                }
+            }
             holder.liquid.setBounds(button.getX(), button.getY(),
                     button.getX() + button.getWidth(), button.getY() + button.getHeight());
             holder.liquid.onTouchEvent(event, enabled && button.getVisibility() == VISIBLE && button.isEnabled());
@@ -267,11 +323,10 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
         BUTTON_RECENT_ACTIONS_INFO
     };
     private static final int[] iosButtonsOrderLeft = new int[] {
-        BUTTON_GIFT
+        BUTTON_DIRECT, BUTTON_GIFT
     };
     private static final int[] iosButtonsOrderRight = new int[] {
         BUTTON_SEARCH,
-        BUTTON_DIRECT,
         BUTTON_GIGA_GROUP_INFO,
         BUTTON_RECENT_ACTIONS_INFO
     };
@@ -321,6 +376,8 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
     public void setCenterUsesAvailableWidth(boolean enabled) {
         if (centerUsesAvailableWidth == enabled) return;
         centerUsesAvailableWidth = enabled;
+        checkContainerPaddings(true);
+        checkButtonsPositionsAndVisibility();
         requestLayout();
         invalidate();
     }
@@ -552,7 +609,9 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
             if (holder == null) {
                 continue;
             }
-            paddingLeft += holder.visibilityAnimator.getValue() ? dp(getButtonStep()) : 0;
+            int step = iosInputLayout && buttonId == BUTTON_DIRECT && isButtonVisible(BUTTON_GIFT)
+                    ? getVisibleButtonSize() : getButtonStep();
+            paddingLeft += holder.visibilityAnimator.getValue() ? dp(step) : 0;
         }
 
         for (final int buttonId : iosInputLayout ? iosButtonsOrderRight : buttonsOrderRight) {
@@ -564,17 +623,11 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
         }
 
         final FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) container.getLayoutParams();
-        // Keep the centered width with search and direct messages on the same side,
-        // even when direct messages or gifts are unavailable in this channel.
         if (centerUsesAvailableWidth) {
-            paddingLeft = paddingRight = dp(7 + 2 * getButtonStep());
-            // Search (with or without a gift) has room to move without narrowing mute.
-            ButtonHolder direct = buttonHolders[BUTTON_DIRECT];
-            if (direct != null) {
-                int inset = Math.round(getCollapsedInset() * direct.visibilityAnimator.getFloatValue());
-                paddingLeft += inset;
-                paddingRight += inset;
-            }
+            // Reserve equal space on both sides, including the compact safe-area inset.
+            int side = Math.max(paddingLeft, paddingRight);
+            int preferred = Math.max(dp(7 + getButtonStep()), (inputLayoutWidth - dp(174)) / 2);
+            paddingLeft = paddingRight = Math.max(side + getCollapsedInset(), preferred);
         }
         int width = LayoutHelper.MATCH_PARENT;
         int gravity = centerUsesAvailableWidth ? Gravity.CENTER : Gravity.CENTER_VERTICAL;
@@ -612,7 +665,11 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
                 continue;
             }
 
-            final float width = holder.visibilityAnimator.getFloatValue() * dp(getButtonStep());
+            float step = dp(getButtonStep());
+            if (iosInputLayout && buttonId == BUTTON_DIRECT && buttonHolders[BUTTON_GIFT] != null) {
+                step = lerp(step, dp(getVisibleButtonSize()), buttonHolders[BUTTON_GIFT].visibilityAnimator.getFloatValue());
+            }
+            final float width = holder.visibilityAnimator.getFloatValue() * step;
             holder.button.setTranslationX(dp(1) + collapsedInset + totalWidthLeft);
             totalWidthLeft += width;
         }
@@ -721,7 +778,8 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
         LiquidTouchEffect sideLiquid = null;
         for (ButtonHolder holder : buttonHolders) {
             if (holder != null && holder.button == child) {
-                sideLiquid = holder.liquid;
+                sideLiquid = hasIosLeadingPair() && (holder == buttonHolders[BUTTON_DIRECT] || holder == buttonHolders[BUTTON_GIFT])
+                        ? leadingEffect() : holder.liquid;
                 break;
             }
         }
@@ -750,13 +808,27 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
         }
 
         boolean result = super.drawChild(canvas, child, drawingTime);
-        if (!liquidGroupDrawn && sideLiquid != null && liquidTouchAllowed()) sideLiquid.drawHighlight(canvas, dp(22), dp(6));
+        if (!liquidGroupDrawn && sideLiquid != null && liquidTouchAllowed() && !(hasIosLeadingPair() && child == buttonHolders[BUTTON_DIRECT].button)) sideLiquid.drawHighlight(canvas, dp(22), dp(6));
         if (save != -1) canvas.restoreToCount(save);
         return result;
     }
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
+        boolean paired = hasIosLeadingPair();
+        if (!liquidGroupDrawn) {
+            if (buttonHolders[BUTTON_DIRECT] != null) buttonHolders[BUTTON_DIRECT].button.setLiquidGroupDrawn(paired);
+            if (buttonHolders[BUTTON_GIFT] != null) buttonHolders[BUTTON_GIFT].button.setLiquidGroupDrawn(paired);
+            if (paired) {
+                prepareIosLeadingSurface();
+                LiquidTouchEffect effect = liquidTouchAllowed() ? leadingEffect() : null;
+                LiquidTouchEffect.updateBackground(iosLeadingSurface, effect, 0, 0);
+                int pairSave = effect == null ? -1 : effect.begin(canvas);
+                iosLeadingSurface.draw(canvas);
+                if (pairSave >= 0) canvas.restoreToCount(pairSave);
+            }
+        }
+        if (!paired && iosLeadingSurface != null) iosLeadingSurface.setAlpha(0);
         final int accentAlpha = (int) (255 * totalVisibilityFactor * animatorCenterAccentBackground.getFloatValue());
         if (accentAlpha > 0 && !centerMenuVisible) {
             int save = liquidTouchAllowed() && centerLiquid != null
