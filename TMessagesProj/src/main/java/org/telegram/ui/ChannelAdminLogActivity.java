@@ -4232,7 +4232,10 @@ public class ChannelAdminLogActivity extends BaseFragment implements Notificatio
             scrollableViewNoiseSuppressor.setupRenderNodes(glassPositionsArray);
         }
 
-        scrollableViewNoiseSuppressor.invalidateResultRenderNodes(contentView::drawList, contentView.getWidth(), contentView.getHeight());
+        scrollableViewNoiseSuppressor.invalidateResultRenderNodes((canvas, bounds) -> {
+            contentView.drawList(canvas, bounds);
+            org.telegram.ui.Components.ProgressiveFadeBlurController.drawGlassFades(canvas, contentView, null, chatActivityFadeView);
+        }, contentView.getWidth(), contentView.getHeight());
     }
 
     private final RectF tmpViewRectF = new RectF();
