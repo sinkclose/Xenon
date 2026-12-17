@@ -74,6 +74,10 @@ public class ProfileActionsView extends View {
     private final ArrayList<BlurredBackgroundDrawable> glass = new ArrayList<>();
     private int glassUsed;
 
+    protected boolean drawActionSurface(Canvas canvas, int index, RectF bounds, float radius, float alpha) {
+        return false;
+    }
+
     private int activeCount = 0;
     private final int targetHeight;
     private float currentHeight = 0;
@@ -331,6 +335,7 @@ public class ProfileActionsView extends View {
                 action.rect.width() / 2.0f * (1.0f - action.getScale()),
                 action.rect.height() / 2.0f * (1.0f - action.getScale())
             );
+            if (drawActionSurface(canvas, i, AndroidUtilities.rectTmp, r, action.getAlpha() * alphaFraction1)) continue;
             if (glassFactory != null) {
                 drawGlass(canvas, AndroidUtilities.rectTmp, r, action.getAlpha() * alphaFraction1);
                 continue;

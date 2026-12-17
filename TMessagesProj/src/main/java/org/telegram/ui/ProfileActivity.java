@@ -439,6 +439,80 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private ValueAnimator profileAppearanceAnimator;
     private boolean profileAppearanceQueued;
     private float profileBackdropScroll;
+    private GlassSourceRenderNode cardSource;
+    private View membersCardHost;
+
+    // Scrolling can move an entire child without re-recording its display list.
+    private void refreshCardPosition(View host, int slot) {
+        BlurredBackgroundDrawable card = profileCards.get(slot);
+        if (card == null || host == null || !host.isShown()) return;
+        host.getLocationInWindow(cardHostLocation);
+        if (card.getSourceOffsetX() != cardHostLocation[0] - cardRootLocation[0]
+                || card.getSourceOffsetY() != cardHostLocation[1] - cardRootLocation[1]) {
+            card.setSourceOffset(cardHostLocation[0] - cardRootLocation[0], cardHostLocation[1] - cardRootLocation[1]);
+            host.invalidate();
+        }
+    }
+
+    private int cardSourceWidth, cardSourceHeight;
+    private final SparseArray<BlurredBackgroundDrawable> profileCards = new SparseArray<>();
+    private final int[] cardRootLocation = new int[2], cardHostLocation = new int[2];
+    private final BlurredBackgroundColorProvider cardColors = new BlurredBackgroundColorProvider() {
+        public int getShadowColor() { return 0; }
+        public int getBackgroundColor() { return Theme.multAlpha(getThemedColor(Theme.key_windowBackgroundWhite), .5f); }
+        public int getStrokeColorTop() { return 0; }
+        public int getStrokeColorBottom() { return 0; }
+    };
+
+    // Reference the backdrop node directly. Capturing the profile list here would feed the
+    // controls back into their own glass and include text from neighbouring sections.
+    private void prepareCardSource(Canvas canvas) {
+        if (Build.VERSION.SDK_INT < 31 || !canvas.isHardwareAccelerated() || !SharedConfig.chatBlurEnabled()
+                || !isRedesignedProfileEnabled() || contentView == null || avatarImage == null) return;
+        int width = contentView.getWidth(), height = contentView.getHeight();
+        if (width <= 0 || height <= 0) return;
+        if (cardSource == null) cardSource = new GlassSourceRenderNode(null);
+        if (width != cardSourceWidth || height != cardSourceHeight) {
+            Canvas recording = cardSource.beginRecording(width, height);
+            try {
+                profileBackdrop.drawCached(recording);
+            } finally {
+                cardSource.endRecording();
+            }
+            cardSourceWidth = width;
+            cardSourceHeight = height;
+        }
+        if (LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS)) cardSource.setGlassBlur(dp(8));
+        else cardSource.setElementBlur();
+    }
+
+    private boolean drawProfileCard(Canvas canvas, View host, int slot, RectF bounds,
+                                    float topRadius, float bottomRadius, float alpha) {
+        if (cardSource == null || !canvas.isHardwareAccelerated() || !SharedConfig.chatBlurEnabled()
+                || !isRedesignedProfileEnabled() || bounds.isEmpty() || contentView == null) return false;
+        BlurredBackgroundDrawable card = profileCards.get(slot);
+        if (card == null) {
+            card = new BlurredBackgroundDrawable(cardSource).setColorProvider(cardColors);
+            card.setLiquidGlassEffectAllowed();
+            card.setEffectReadyListener(host::postInvalidateOnAnimation);
+            profileCards.put(slot, card);
+        }
+        contentView.getLocationInWindow(cardRootLocation);
+        host.getLocationInWindow(cardHostLocation);
+        card.setSourceOffset(cardHostLocation[0] - cardRootLocation[0], cardHostLocation[1] - cardRootLocation[1]);
+        card.setRadius(topRadius, topRadius, bottomRadius, bottomRadius);
+        card.setBounds(Math.round(bounds.left), Math.round(bounds.top), Math.round(bounds.right), Math.round(bounds.bottom));
+        card.setAlpha(Math.round(255 * alpha));
+        card.draw(canvas);
+        return true;
+    }
+
+    public boolean drawMembersCard(Canvas canvas, View host, RectF bounds, float top, float bottom, float alpha) {
+        if (NekoConfig.m3SectionsStyle || !drawProfileCard(canvas, host, -1, bounds, top, bottom, alpha)) return false;
+        membersCardHost = host;
+        return true;
+    }
+
     private float redesignedExitExpansion = Float.NaN;
     private float redesignedExitScroll;
     private ProfileGalleryView avatarsViewPager;
@@ -2654,6 +2728,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             avatarsViewPager.onDestroy();
         }
         if (profileAppearanceAnimator != null) profileAppearanceAnimator.cancel();
+        membersCardHost = null;
+        profileCards.clear();
+        cardSource = null;
+        cardSourceWidth = cardSourceHeight = 0;
         profileBackdrop.destroy();
         profilePhotoEffects.destroy();
         if (avatarsBlurView != null) {
@@ -3585,6 +3663,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             protected void dispatchDraw(Canvas canvas) {
                 updateProfileAvatarColors();
                 drawRedesignedProfileBackdrop(canvas);
+                prepareCardSource(canvas);
                 if (headerBlurFactor > 0 && !isRedesignedProfileEnabled() && !NekoConfig.fadeViewOtherActivities()) {
                     // the colored header fades out: the rows go under the header, on the screen's background
                     grayPaint.setColor(getThemedColor(Theme.key_windowBackgroundGray));
@@ -4158,7 +4237,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
             });
 
-            actionsView = new ProfileActionsView(context, dp(74));
+            actionsView = new ProfileActionsView(context, dp(74)) {
+                @Override
+                protected boolean drawActionSurface(Canvas canvas, int index, RectF bounds, float radius, float alpha) {
+                    return drawProfileCard(canvas, this, index, bounds, radius, radius, alpha);
+                }
+            };
             actionsView.setIconColorProvider(() -> avatarColors != null && avatarColors.isReady()
                     ? getThemedColor(Theme.key_windowBackgroundWhiteBlueIcon) : null);
             setActionsMode();
@@ -4377,6 +4461,24 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             @Override
             public float getSectionBackgroundAlpha() {
                 return isRedesignedProfileEnabled() ? 0.5f : 1f;
+            }
+
+            @Override
+            public boolean drawCustomSection(Canvas canvas, RectF bounds, float top, float bottom, float alpha) {
+                if (cardSource == null || !isRedesignedProfileEnabled()) return false;
+                for (int i = 0; i < getChildCount(); i++) {
+                    View row = getChildAt(i);
+                    if (RecyclerListView.bottom(row) <= bounds.top || RecyclerListView.top(row) >= bounds.bottom) continue;
+                    int position = getChildAdapterPosition(row);
+                    if (position < 0) continue;
+                    if (position == channelInfoRow || position == userInfoRow || position == bioRow || position == addMemberRow) {
+                        return drawProfileCard(canvas, this, -2 - position, bounds, top, bottom, alpha);
+                    }
+                    if (position >= membersStartRow && position < membersEndRow && !NekoConfig.m3SectionsStyle) {
+                        return drawProfileCard(canvas, this, -2 - membersStartRow, bounds, top, bottom, alpha);
+                    }
+                }
+                return false;
             }
 
             private VelocityTracker velocityTracker;
@@ -8548,6 +8650,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     private ViewTreeObserver headerGlassObserver;
     private final ViewTreeObserver.OnPreDrawListener headerGlassPreDrawListener = () -> {
+        if (cardSource != null && isRedesignedProfileEnabled() && SharedConfig.chatBlurEnabled()) {
+            contentView.getLocationInWindow(cardRootLocation);
+            refreshCardPosition(actionsView, 0);
+            refreshCardPosition(membersCardHost, -1);
+        }
         updateHeaderBlurHeight();
         updateHeaderBlurViews();
         return true;

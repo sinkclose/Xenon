@@ -2660,6 +2660,13 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             mediaPages[a].listView = new SharedMediaListView(context, resourcesProvider) {
 
                 @Override
+                public boolean drawCustomSection(Canvas canvas, RectF bounds, float top, float bottom, float alpha) {
+                    return viewType == VIEW_TYPE_PROFILE_ACTIVITY && mediaPage.selectedType == TAB_GROUPUSERS
+                            && profileActivity instanceof ProfileActivity profile
+                            && profile.drawMembersCard(canvas, this, bounds, top, bottom, alpha);
+                }
+
+                @Override
                 public float getSectionBackgroundAlpha() {
                     return viewType == VIEW_TYPE_PROFILE_ACTIVITY && profileActivity instanceof ProfileActivity
                             && ((ProfileActivity) profileActivity).isRedesignedProfileEnabled() ? 0.5f : 1f;
@@ -12114,6 +12121,10 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 && ((ProfileActivity) profileActivity).isRedesignedProfileEnabled();
         if (sections) {
             page.listView.setSectionsDrawBackground(pagesFullscreen && !redesigned);
+            if (viewType == VIEW_TYPE_PROFILE_ACTIVITY) {
+                page.listView.setLegacySections(redesigned && page.selectedType == TAB_GROUPUSERS
+                        && !zxc.iconic.xenon.NekoConfig.m3SectionsStyle);
+            }
         }
         if (redesigned) {
             ThemeBind.backgroundColor(page.listView, ThemeBind.alpha(Theme.key_windowBackgroundGray, 0), resourcesProvider);

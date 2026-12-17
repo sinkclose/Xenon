@@ -3741,7 +3741,13 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     private void drawSectionBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha) {
-        drawSectionBackground.run(canvas, rect, topRadius, bottomRadius, alpha);
+        if (!drawCustomSection(canvas, rect, topRadius, bottomRadius, alpha)) {
+            drawSectionBackground.run(canvas, rect, topRadius, bottomRadius, alpha);
+        }
+    }
+
+    public boolean drawCustomSection(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha) {
+        return false;
     }
 
     private boolean hasAbove(View view, int index) {

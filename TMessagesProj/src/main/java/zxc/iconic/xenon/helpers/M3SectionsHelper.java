@@ -126,6 +126,7 @@ public class M3SectionsHelper {
             float tR = tRbR[0];
             float bR = tRbR[1];
             rect.set(child.getLeft(), RecyclerListView.top(child), child.getRight(), RecyclerListView.bottom(child));
+            if (listView.drawCustomSection(canvas, rect, tR, bR, child.getAlpha())) continue;
             setRadii(tR, bR);
             path.rewind();
             path.addRoundRect(rect, radii, Path.Direction.CW);
