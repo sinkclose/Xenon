@@ -13371,6 +13371,17 @@ public class ChatActivityEnterView extends FrameLayout implements
         return false;
     }
 
+    // Chat info and the draft can arrive in either order. The inline countdown
+    // hides the standalone timer, so there may be no visible button to replace.
+    private boolean needsIosDraftSendRestore() {
+        if (!isIosLikeInputField()) return false;
+        if (runningAnimation != null && runningAnimationType == 5) return true;
+        if (audioVideoButtonContainer.getVisibility() == VISIBLE || cancelBotButton.getVisibility() == VISIBLE
+                || expandStickersButton != null && expandStickersButton.getVisibility() == VISIBLE) return false;
+        View send = getSendButtonInternal();
+        return send.getVisibility() != VISIBLE || runningAnimation == null && send.getAlpha() == 0f;
+    }
+
     public void checkSendButton(boolean animated) {
         updateIosInputState(animated);
         if (editingMessageObject != null || recordingAudioVideo) {
@@ -13599,7 +13610,16 @@ public class ChatActivityEnterView extends FrameLayout implements
                 Theme.setSelectorDrawableColor(sendButton.getBackground(), Color.argb(24, Color.red(color), Color.green(color), Color.blue(color)), true);
             }
 
-            if (audioVideoButtonContainer.getVisibility() == VISIBLE || slowModeButton.getVisibility() == VISIBLE || showBotButton || showSendButton || animatorIsBlockedByStreaming.getValue()) {
+            boolean restoreDraft = caption == null && message.length() > 0 && needsIosDraftSendRestore();
+            if (restoreDraft) {
+                // A late timer animation would hide the restored send button on completion.
+                if (runningAnimation != null) runningAnimation.cancel();
+                if (runningAnimation2 != null) runningAnimation2.cancel();
+                runningAnimation = runningAnimation2 = null;
+                runningAnimationType = 0;
+                animated = false;
+            }
+            if (restoreDraft || audioVideoButtonContainer.getVisibility() == VISIBLE || slowModeButton.getVisibility() == VISIBLE || showBotButton || showSendButton || animatorIsBlockedByStreaming.getValue()) {
                 if (animated) {
                     if (runningAnimationType == 1 && caption == null || runningAnimationType == 3 && caption != null) {
                         return;
