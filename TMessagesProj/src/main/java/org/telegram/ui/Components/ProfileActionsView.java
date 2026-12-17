@@ -250,10 +250,14 @@ public class ProfileActionsView extends View {
         return false;
     }
 
+    private float actionInset() {
+        return xpadding + (combineActions(activeCount) ? dp(6) : 0);
+    }
+
     private float getItemWidth() {
         int w = getMeasuredWidth();
         float betweenPadding = combineActions(activeCount) ? 0f : xpadding / 2f;
-        return (w - betweenPadding * (activeCount - 1) - xpadding * 2f) / activeCount;
+        return (w - betweenPadding * (activeCount - 1) - actionInset() * 2f) / Math.max(1, activeCount);
     }
 
     // Icon and label geometry was tuned for the system font's line box. Scale the active
@@ -313,7 +317,7 @@ public class ProfileActionsView extends View {
 
         final float betweenPadding = combineActions(activeCount) ? 0f : xpadding / 2f;
         final float width = getItemWidth();
-        float left = xpadding;
+        float left = actionInset();
         float r = getRoundRadius();
 
         Action newFirstAction = null, newLastAction = null;
@@ -346,6 +350,15 @@ public class ProfileActionsView extends View {
 
         final boolean combined = combineActions(activeCount);
         if (combined) {
+            // Text.getWidth() is the whole centered layout, not the glyph width.
+            // Fit every label to the same scale before positioning the icons.
+            combinedTextScale = 1f;
+            for (int i = 0; i < c; i++) {
+                Action action = actions.get(i);
+                if (action.isDeleted || action.isDeleting) continue;
+                combinedTextScale = Math.min(combinedTextScale, (width - dp(4)) / Math.max(1f, action.labelWidth));
+            }
+            combinedTextScale = Math.max(.8f, combinedTextScale);
             float radius = height * .5f;
             AndroidUtilities.rectTmp.set(xpadding, top, getMeasuredWidth() - xpadding, top + height);
             if (!drawActionSurface(canvas, 0, AndroidUtilities.rectTmp, radius, alphaFraction1)) {
@@ -414,6 +427,8 @@ public class ProfileActionsView extends View {
         }
     }
 
+    private float combinedTextScale = 1f;
+
     private void updateBounds(Action action) {
         final float cx = action.rect.centerX();
         final float cy = action.rect.centerY();
@@ -421,12 +436,11 @@ public class ProfileActionsView extends View {
         final int drawableSize = dp(24);
         final float drawableR = drawableSize * 0.5f;
 
-        action.text.setMaxWidth(action.rect.width() - dp(2));
-        action.textScale = action.text.getLineCount() >= 3 ? 0.75f : action.text.getLineCount() >= 2 ? 0.85f : 1.0f;
-        if (combineActions(activeCount)) {
-            float inset = action == firstAction || action == lastAction ? dp(12) : dp(4);
-            action.textScale = Math.min(action.textScale, Math.max(0, action.rect.width() - inset) / Math.max(1f, action.text.getWidth()));
-        }
+        boolean combined = combineActions(activeCount);
+        int labelWidth = Math.max(1, (int) ((action.rect.width() - dp(2)) / (combined ? combinedTextScale : 1f)));
+        if (action.text.getLayout().getWidth() != labelWidth) action.text.setMaxWidth(labelWidth);
+        action.textScale = combined ? combinedTextScale :
+                action.text.getLineCount() >= 3 ? 0.75f : action.text.getLineCount() >= 2 ? 0.85f : 1.0f;
         final float drawableTop = Math.max(0, (targetHeight - normalizedTextHeight(action) * action.textScale) / 3f + dpf2(1.33f));
         action.setBounds(
             (int) (cx - drawableR),
@@ -596,7 +610,9 @@ public class ProfileActionsView extends View {
             int c = actions.size();
             for (int i = 0; i < c; i++) {
                 Action a = actions.get(i);
-                if (!a.isDeleting && a.rect.contains(x, y)) {
+                float hitX = combineActions(activeCount) && x >= xpadding && x < getWidth() - xpadding
+                        ? Math.max(actionInset(), Math.min(getWidth() - actionInset() - 1, x)) : x;
+                if (!a.isDeleted && !a.isDeleting && a.rect.contains(hitX, y)) {
                     hit = a;
                     downX = x;
                     downY = y;
@@ -1024,7 +1040,7 @@ public class ProfileActionsView extends View {
             int c = actions.size();
             final float betweenPadding = combineActions(activeCount) ? 0f : xpadding / 2f;
             final float width = getItemWidth();
-            float left = xpadding;
+            float left = actionInset();
 
             for (int i = 0; i < c; i++) {
                 Action action = actions.get(i);
@@ -1090,6 +1106,7 @@ public class ProfileActionsView extends View {
         private Drawable drawableOutline;
         private RLottieDrawable drawableAnimated;
         private Text text;
+        private float labelWidth;
         private float textScale = 1.0f;
 
         public void setBounds(int l, int t, int r, int b) {
@@ -1113,6 +1130,7 @@ public class ProfileActionsView extends View {
             this.text = new Text(cs, 11, AndroidUtilities.bold())
                 .multiline(3)
                 .align(Layout.Alignment.ALIGN_CENTER);
+            labelWidth = Layout.getDesiredWidth(text.getLayout().getText(), text.paint);
         }
 
         boolean isOpening = false;
