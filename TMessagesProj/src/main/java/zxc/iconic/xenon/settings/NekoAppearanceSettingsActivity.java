@@ -61,6 +61,7 @@ public class NekoAppearanceSettingsActivity extends BaseNekoSettingsActivity imp
     private final int iosSlidersRow = rowId++;
     private final int iosSegmentsRow = rowId++;
     private final int iosBottomBarRow = rowId++;
+    private final int iosMediaPlayerRow = rowId++;
     private final int iosPopupsRow = rowId++;
     private final int material3PopupsRow = rowId++;
     private boolean ios26Expanded;
@@ -248,10 +249,11 @@ public class NekoAppearanceSettingsActivity extends BaseNekoSettingsActivity imp
         items.add(UItem.asRoundCheckbox(material3PopupsRow, LocaleController.getString(R.string.Material3Popups)).setChecked(NekoConfig.material3Popups).slug("material3Popups"));
         items.add(InfoCheckboxCellFactory.of(material3DialogsRow, LocaleController.getString(R.string.Material3Dialogs), NekoConfig.material3Dialogs, this::showDialogsInfo).slug("material3Dialogs"));
         }
-        items.add(UItem.asExpandableSwitch(ios26Row, "iOS design", ios26Count() + "/8")
+        items.add(UItem.asExpandableSwitch(ios26Row, "iOS design", ios26Count() + "/9")
                 .setChecked(ios26Count() > 0).setCollapsed(!ios26Expanded)
                 .setClickCallback(v -> setIos26Enabled(ios26Count() == 0)).slug("ios26"));
         if (ios26Expanded) {
+            items.add(UItem.asRoundCheckbox(iosMediaPlayerRow, "Media player").setChecked(NekoConfig.iosMediaPlayer).slug("iosMediaPlayer"));
             items.add(UItem.asRoundCheckbox(iosPopupsRow, "Popups").setChecked(NekoConfig.iosPopups).slug("iosPopups"));
             items.add(UItem.asRoundCheckbox(iosLikeInputFieldRow, LocaleController.getString(R.string.IosLikeInputField)).setChecked(NekoConfig.iosLikeInputField).slug("iosLikeInputField"));
             items.add(UItem.asRoundCheckbox(liquidChatElementsRow, LocaleController.getString(R.string.LiquidChatElements)).setChecked(NekoConfig.liquidChatElements).slug("liquidChatElements"));
@@ -323,10 +325,11 @@ public class NekoAppearanceSettingsActivity extends BaseNekoSettingsActivity imp
     }
 
     private int ios26Count() {
-        return (NekoConfig.iosPopups ? 1 : 0) + (NekoConfig.iosLikeInputField ? 1 : 0) + (NekoConfig.liquidChatElements ? 1 : 0) + (NekoConfig.iosSwitches ? 1 : 0) + (NekoConfig.iosListItems ? 1 : 0) + (NekoConfig.iosSliders ? 1 : 0) + (NekoConfig.iosBottomBar ? 1 : 0) + (NekoConfig.iosSegments ? 1 : 0);
+        return (NekoConfig.iosMediaPlayer ? 1 : 0) + (NekoConfig.iosPopups ? 1 : 0) + (NekoConfig.iosLikeInputField ? 1 : 0) + (NekoConfig.liquidChatElements ? 1 : 0) + (NekoConfig.iosSwitches ? 1 : 0) + (NekoConfig.iosListItems ? 1 : 0) + (NekoConfig.iosSliders ? 1 : 0) + (NekoConfig.iosBottomBar ? 1 : 0) + (NekoConfig.iosSegments ? 1 : 0);
     }
 
     private void setIos26Enabled(boolean enabled) {
+        if (NekoConfig.iosMediaPlayer != enabled) NekoConfig.toggleIosMediaPlayer();
         if (NekoConfig.iosPopups != enabled) NekoConfig.toggleIosPopups();
         if (NekoConfig.iosLikeInputField != enabled) NekoConfig.toggleIosLikeInputField();
         if (NekoConfig.liquidChatElements != enabled) NekoConfig.toggleLiquidChatElements();
@@ -433,6 +436,9 @@ public class NekoAppearanceSettingsActivity extends BaseNekoSettingsActivity imp
             listView.adapter.update(true);
             parentLayout.rebuildAllFragmentViews(false, false);
             refreshActivitySwitches();
+        } else if (id == iosMediaPlayerRow) {
+            NekoConfig.toggleIosMediaPlayer();
+            listView.adapter.update(true);
         } else if (id == iosPopupsRow) {
             NekoConfig.toggleIosPopups();
             listView.adapter.update(true);

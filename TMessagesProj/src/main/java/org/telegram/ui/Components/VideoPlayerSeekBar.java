@@ -131,7 +131,7 @@ public class VideoPlayerSeekBar {
                     if (thumbX < 0) {
                         thumbX = 0;
                     } else if (thumbX > width - thumbWidth) {
-                        thumbX = thumbWidth - width;
+                        thumbX = width - thumbWidth;
                     }
                     animatedThumbX = thumbX;
                 }
@@ -355,6 +355,23 @@ public class VideoPlayerSeekBar {
                 return 0;
             }
         });
+    }
+
+    private final Paint capsulePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    public void drawCapsule(Canvas canvas) {
+        float left = thumbWidth / 2f, right = width - left;
+        if (right <= left) return;
+        float center = height / 2f;
+        float radius = AndroidUtilities.dpf2(pressed ? 5 : 4);
+        capsulePaint.setColor(0x55ffffff);
+        canvas.drawRoundRect(left, center - radius, right, center + radius, radius, radius, capsulePaint);
+        capsulePaint.setColor(0x88ffffff);
+        float buffered = Math.min(right, left + bufferedProgress * (right - left));
+        if (buffered > left) canvas.drawRoundRect(left, center - radius, buffered, center + radius, radius, radius, capsulePaint);
+        capsulePaint.setColor(0xffeeeeee);
+        float played = Math.min(right, left + (pressed ? draggingThumbX : thumbX));
+        if (played > left) canvas.drawRoundRect(left, center - radius, played, center + radius, radius, radius, capsulePaint);
     }
 
     public void draw(Canvas canvas, View view) {
