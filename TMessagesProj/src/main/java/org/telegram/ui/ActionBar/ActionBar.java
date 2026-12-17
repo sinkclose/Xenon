@@ -3103,14 +3103,27 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     private boolean hasForcedMenuWidth;
     private boolean hasForcedMenuMinWidth;
 
+    // A custom navigation title first yields to the trailing controls. If the
+    // leading controls still collide, use the midpoint of the remaining band.
+    static int chatTitleOrigin(int barWidth, int insetLeft, int insetRight, int width, int left, int right) {
+        int centered = insetLeft + (barWidth - insetLeft - insetRight - width) / 2;
+        int x = Math.min(centered, right - width);
+        return x < left ? left + Math.max(0, right - left - width) / 2 : x;
+    }
+
+    private int getChatMenuWidth() {
+        int width = hasForcedMenuWidth ? forcedMenuWidth : (int) animatorMenuItemsWidth.getFactor();
+        return hasForcedMenuMinWidth ? Math.max((int) (forcedMenuMinWidth * (1f - searchFactor)), width) : width;
+    }
+
     public int getCurrentChatPillWidth() {
         if (chatAvatarContainer == null) {
             return 0;
         }
         final int p = dp(6);
         final int s = dp(46);
-        final int menuWidth = hasForcedMenuWidth ? forcedMenuWidth : (int) animatorMenuItemsWidth.getFactor();
-        final int menuWidthWithPadding = menuWidth + (hasForcedMenuWidth ? (menuWidth > 0 ? p : 0) : (int) (p * animatorHasMenuItems.getFloatValue()));
+        final int menuWidth = getChatMenuWidth();
+        final int menuWidthWithPadding = menuWidth + ((hasForcedMenuWidth || hasForcedMenuMinWidth) ? (menuWidth > 0 ? p : 0) : (int) (p * animatorHasMenuItems.getFloatValue()));
         final int rightOffset = lerp(menuWidthWithPadding, Math.max(menuWidthWithPadding, p + s), 1f - animatorAvatarContainerHasAvatar.getFloatValue());
         final int leftDefault = lerp(backButtonImageView != null && backButtonImageView.getVisibility() == View.VISIBLE ? s + p : 0, s + p, 1f - animatorAvatarContainerHasAvatar.getFloatValue());
         final int rightDefault = getWidth() - rightOffset;
@@ -3337,8 +3350,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         final int s = dp(46);
 
         final float actionModeFactor = getActionModeFactor();
-        final int menuWidthA = hasForcedMenuWidth ? forcedMenuWidth : (int) animatorMenuItemsWidth.getFactor();
-        final int menuWidth = hasForcedMenuMinWidth ? Math.max((int) (forcedMenuMinWidth * (1f - searchFactor)), menuWidthA) : menuWidthA;
+        final int menuWidth = getChatMenuWidth();
 
         final boolean hasBackButton = backButtonImageView != null && backButtonImageView.getVisibility() == View.VISIBLE;
 
@@ -3364,8 +3376,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             if (centerChatHeader || textOnlyPill) {
                 final int screenLeft = (getWidth() - width) / 2;
                 final int leftBound = getChatTitleLeadingInset(leftDefault);
-                final int targetLeft = screenLeft >= leftBound && screenLeft + width <= rightDefault
-                        ? screenLeft : (leftBound + rightDefault - width) / 2;
+                final int targetLeft = chatTitleOrigin(getWidth(), getPaddingLeft(), getPaddingRight(),
+                        width, leftBound, rightDefault);
                 left = screenLeft + Math.round(chatTitleOffset.set(targetLeft - screenLeft));
             } else {
                 left = (rightDefault + leftDefault - width) / 2;
