@@ -349,7 +349,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                     AndroidUtilities.runOnUIThread(this, 16);
                     return;
                 }
-                float threshold = zxc.iconic.xenon.NekoConfig.iosBottomBar ? dp(8)
+                float threshold = useControlLens() ? dp(8)
                         : Math.max(0.1f, getChildrenCenterSpan() * 0.025f);
                 if (Math.abs(animatedLongSelectedViewCenterX
                         - selectedTabPositionX.getSpring().getFinalPosition()) > threshold) {
@@ -411,8 +411,14 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         }
     }
 
+    private final org.telegram.ui.Components.blur3.drawable.GlassRimRenderer flatEdge = new org.telegram.ui.Components.blur3.drawable.GlassRimRenderer();
     private final org.telegram.ui.Components.ControlLensMotion loupe = new org.telegram.ui.Components.ControlLensMotion();
     private float puff, pressX, touchAnchor;
+    // Both floating tab layouts use the same lens. Material navigation keeps its own indicator.
+    private boolean useControlLens() {
+        return !MainTabsUiHelper.isMaterial3NavigationBar();
+    }
+
     private boolean panelDragging;
     private final Paint lensIcons = new Paint(), outsideIcons = new Paint();
     private int activeIcon, inactiveIcon;
@@ -421,7 +427,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
     @Override
     protected boolean drawChild(Canvas canvas, View child, long time) {
-        if ((!renderingIos && (!drawCustomSelector || !zxc.iconic.xenon.NekoConfig.iosBottomBar || liquidPressProgress <= 0)) ||
+        if ((!renderingIos && (!drawCustomSelector || !useControlLens() || liquidPressProgress <= 0)) ||
                 !(child instanceof GlassTabView tab))
             return super.drawChild(canvas, child, time);
         boolean inside = drawingLensIcons;
@@ -460,7 +466,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     }
 
     private float barScale() {
-        if (!zxc.iconic.xenon.NekoConfig.iosBottomBar)
+        if (!useControlLens())
             return LiquidNavigationMath.panelScale(liquidPressProgress, getWidth(), dp(16));
         float length = platterWidth();
         float expansion = length < 120 ? 16 : 16 - 12 * Math.min(1, Math.max(0, (58f - 44) / 116));
@@ -530,9 +536,9 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     }
 
     private void animateLiquidPress() {
-        if (zxc.iconic.xenon.NekoConfig.iosBottomBar && !liquidTouchDown && !isInLongPress) return;
+        if (useControlLens() && !liquidTouchDown && !isInLongPress) return;
         liquidReleasing = false;
-        boolean ios = zxc.iconic.xenon.NekoConfig.iosBottomBar;
+        boolean ios = useControlLens();
         liquidPress.getSpring().setStiffness(ios ? 631.65468f : 1000f);
         liquidScaleX.getSpring().setStiffness(ios ? 631.65468f : 250f).setDampingRatio(ios ? 1f : .6f);
         liquidScaleY.getSpring().setStiffness(ios ? 631.65468f : 250f).setDampingRatio(ios ? 1f : .7f);
@@ -578,7 +584,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private final SpringAnimation widthSpring = liquidSpring(0, .85f, 109.66f, v -> capsuleWidth = v);
 
     private void moveCapsule(float x, boolean tracking) {
-        if (zxc.iconic.xenon.NekoConfig.iosBottomBar) {
+        if (useControlLens()) {
             if (!drawCustomSelector || capsuleWidth <= 0 || !widthSpring.isRunning() && liquidPressProgress == 0) {
                 capsuleWidth = iosWidth();
                 widthSpring.setStartValue(capsuleWidth).setStartVelocity(0);
@@ -589,7 +595,15 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         } else {
             selectedTabPositionX.getSpring().setDampingRatio(1f).setStiffness(1000f);
         }
-        selectedTabPositionX.animateToFinalPosition(x);
+        if (tracking && useControlLens() && panelDragging) {
+            // Track the finger directly. The spring takes over for the final snap.
+            selectedTabPositionX.cancel();
+            animatedLongSelectedViewCenterX = x;
+            selectedTabPositionX.setStartValue(x).setStartVelocity(0f);
+            invalidate();
+        } else {
+            selectedTabPositionX.animateToFinalPosition(x);
+        }
     }
 
     private void beginLiquidPress(float x, float y) {
@@ -598,12 +612,20 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         View touched = findChildUnder(this, x, y);
         if (selected == null || touched == null || tabsWithIgnoreClick.contains(touched)) return;
         gestureStartX = x;
-        if (touched != selected && !zxc.iconic.xenon.NekoConfig.iosBottomBar) return;
+        if (touched != selected && !useControlLens()) return;
         gestureInitialTab = selected;
         touchAnchor = Math.max(-.5f, Math.min(.5f, (x - getCenterX(touched)) / Math.max(1, touched.getWidth())));
         liquidTouchDown = true;
-        if (zxc.iconic.xenon.NekoConfig.iosBottomBar) requestDisallowInterceptTouchEvent(true);
-        liftUntil = zxc.iconic.xenon.NekoConfig.iosBottomBar ? android.os.SystemClock.uptimeMillis() + 220 : 0;
+        if (useControlLens()) {
+            requestDisallowInterceptTouchEvent(true);
+            puffPanel(true);
+            // Give the first rendered frame a head start without restarting a reversing spring.
+            if (!liquidPress.isRunning() && liquidPressProgress == 0f) {
+                liquidPressProgress = .08f;
+                liquidPress.setStartValue(liquidPressProgress).setStartVelocity(9f);
+            }
+        }
+        liftUntil = useControlLens() ? android.os.SystemClock.uptimeMillis() + 220 : 0;
         AndroidUtilities.cancelRunOnUIThread(restoreDrawSelector);
         if (!drawCustomSelector) {
             selectedTabPositionX.cancel();
@@ -612,7 +634,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         }
         setSkipDrawSelector(true);
         animateLiquidPress();
-        moveCapsule(getCenterX(touched), false);
+        moveCapsule(getCenterX(touched), useControlLens());
     }
 
     @Override protected boolean verifyDrawable(@NonNull Drawable drawable) {
@@ -635,7 +657,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
     @Override
     public void draw(@NonNull Canvas canvas) {
-        boolean ios = zxc.iconic.xenon.NekoConfig.iosBottomBar;
+        boolean ios = useControlLens();
         // The lens draws the panel directly, bypassing View.draw's bounds update.
         if (ios && getBackground() instanceof BlurredBackgroundDrawable panel) {
             panel.setBounds(0, 0, getWidth(), getHeight());
@@ -700,6 +722,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         selectorPaint.setColor(dark ? Color.WHITE : Color.BLACK);
         selectorPaint.setAlpha(Math.round(25.5f * (glassEnabled ? 1f - progress : 1f)));
         canvas.drawRoundRect(liquidBounds, radius, radius, selectorPaint);
+        if (!glassEnabled) flatEdge.drawFlatCapsule(canvas, liquidBounds, radius);
         if (glassEnabled && progress > 0.001f && width > 0 && height > 0) {
             updateLiquidLensBounds(radius);
             liquidLens.setAlpha(Math.round(255 * progress));
@@ -919,7 +942,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
     private void checkLongMove(float x_, float y, boolean start, boolean end) {
         final View found = findNearestVisibleChildByX(clampXToChildrenCenters(x_, this), this);
-        float offset = zxc.iconic.xenon.NekoConfig.iosBottomBar && found != null ? touchAnchor * found.getWidth() : 0;
+        float offset = useControlLens() && found != null ? touchAnchor * found.getWidth() : 0;
         final float x = clampXToChildrenCenters(x_ - offset, this);
         if (start && gestureInitialTab == null) gestureInitialTab = findSelectedTab();
 
@@ -1090,6 +1113,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         puffSpring.cancel();
         puffSpring.setStartValue(0f).setStartVelocity(0f);
         puff = 0;
+        panelDragging = false;
         liquidPress.cancel(); liquidScaleX.cancel(); liquidScaleY.cancel();
         liquidVelocitySpring.cancel();
         liquidVelocitySpring.setStartValue(0f).setStartVelocity(0f);
@@ -1163,15 +1187,14 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         boolean wasDragging = isInLongPress;
         cancellingLiquidTouch = ev.getActionMasked() == MotionEvent.ACTION_CANCEL;
         boolean finishTouch = ev.getActionMasked() == MotionEvent.ACTION_UP || cancellingLiquidTouch;
-        if (zxc.iconic.xenon.NekoConfig.iosBottomBar && !MainTabsUiHelper.isMaterial3NavigationBar()) {
+        if (useControlLens()) {
             if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
                 pressX = ev.getX();
                 panelDragging = false;
-            } else if (ev.getActionMasked() == MotionEvent.ACTION_MOVE && !panelDragging
-                    && Math.abs(ev.getX() - pressX) > android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop()) {
+            } else if (ev.getActionMasked() == MotionEvent.ACTION_MOVE && liquidTouchDown
+                    && Math.abs(ev.getX() - pressX) > 1f) {
                 panelDragging = true;
-                puffPanel(true);
-            } else if (finishTouch && panelDragging) {
+            } else if (finishTouch && liquidTouchDown) {
                 panelDragging = false;
                 puffPanel(false);
             }
@@ -1182,6 +1205,17 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             if (swipeSelectionEnabled) clickHelper.onTouchEvent(this, ev);
         } finally {
             cancellingLiquidTouch = false;
+        }
+        if (panelDragging && liquidTouchDown && ev.getActionMasked() == MotionEvent.ACTION_MOVE
+                && (!wasDragging || !isInLongPress)) {
+            // ClickHelper starts a slide at the original DOWN coordinate. Apply
+            // this MOVE immediately, without committing a tab before touch slop.
+            if (isInLongPress) checkLongMove(ev.getX(), ev.getY(), false, false);
+            else {
+                View touched = findChildUnder(this, pressX, ev.getY());
+                if (touched != null) moveCapsule(clampXToChildrenCenters(
+                        ev.getX() - touchAnchor * touched.getWidth(), this), true);
+            }
         }
         if (wasDragging || isInLongPress) {
             // Prevent a child ACTION_UP from opening the tab where this drag began.
@@ -1196,7 +1230,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         }
         boolean handled = super.dispatchTouchEvent(ev);
         if (finishTouch && drawCustomSelector) {
-            View target = !handled || ev.getActionMasked() == MotionEvent.ACTION_CANCEL || !zxc.iconic.xenon.NekoConfig.iosBottomBar
+            View target = !handled || ev.getActionMasked() == MotionEvent.ACTION_CANCEL || !useControlLens()
                     ? findSelectedTab() : findChildUnder(this, ev.getX(), ev.getY());
             if (target != null) {
                 liquidVelocitySpring.animateToFinalPosition(0f);
