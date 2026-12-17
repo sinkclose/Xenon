@@ -42,7 +42,6 @@ import android.graphics.PixelFormat;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
-import android.os.PowerManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -399,7 +398,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     };
 
     private FlagSecureReason flagSecureReason;
-    private final LiteMode.PowerSaveModeReceiver powerSaveModeReceiver = new LiteMode.PowerSaveModeReceiver();
     private BroadcastReceiver debugThemeReceiver;
     private boolean debugInstantThemeSwitch;
     private WindowAnimatedInsetsProvider rootAnimatedInsetsListener;
@@ -433,9 +431,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         ApplicationLoader.postInitApplication();
         AndroidUtilities.checkDisplaySize(this, getResources().getConfiguration());
         currentAccount = UserConfig.selectedAccount;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            registerReceiver(powerSaveModeReceiver, new IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED));
-        }
         if (BuildVars.DEBUG_VERSION || BuildVars.DEBUG_PRIVATE_VERSION) {
             registerDebugThemeReceiver();
         }
@@ -7001,8 +6996,31 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     private Utilities.Callback<Boolean> onPowerSaverCallback;
 
+    private boolean pendingSystemSaver;
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && isResumed) {
+            if (LiteMode.isSyncWithSystemBatterySaverEnabled()) LiteMode.getValue();
+            showPendingSystemSaver();
+        }
+    }
+
+    private void showPendingSystemSaver() {
+        if (!pendingSystemSaver) return;
+        pendingSystemSaver = false;
+        if (LiteMode.isSyncWithSystemBatterySaverEnabled() && LiteMode.isPowerSaverApplied()) {
+            onPowerSaver(true);
+        }
+    }
+
     private void onPowerSaver(boolean applied) {
-        boolean systemBatterySaver = LiteMode.isSyncWithSystemBatterySaverEnabled() && LiteMode.isSystemBatterySaverEnabled();
+        if (actionBarLayout != null) actionBarLayout.getView().postInvalidateOnAnimation();
+        boolean systemBatterySaver = LiteMode.isSyncWithSystemBatterySaverEnabled();
+        // A quick-settings toggle can otherwise show and expire behind the shade.
+        pendingSystemSaver = applied && systemBatterySaver && (!isResumed || !hasWindowFocus());
+        if (pendingSystemSaver) return;
         if (actionBarLayout == null || !applied || (!systemBatterySaver && LiteMode.getPowerSaverLevel() >= 100)) {
             return;
         }
@@ -7167,6 +7185,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     protected void onPause() {
         super.onPause();
         isResumed = false;
+        LiteMode.setPowerSaverMonitoring(false);
         WidgetMedia.onAppPaused(true);
         PipCoordinator.getInstance().onActivityPause(this);
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.stopAllHeavyOperations, 4096);
@@ -7375,9 +7394,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         PipCoordinator.getInstance().onActivityDestroy(this);
         isActive = false;
         activeInstanceCount--;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            unregisterReceiver(powerSaveModeReceiver);
-        }
         if (debugThemeReceiver != null) {
             unregisterReceiver(debugThemeReceiver);
             debugThemeReceiver = null;
@@ -7489,6 +7505,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         super.onResume();
         WidgetMedia.onAppPaused(false);
         isResumed = true;
+        LiteMode.setPowerSaverMonitoring(true);
+        if (hasWindowFocus()) showPendingSystemSaver();
         NotificationManagerCompat.from(this).cancel(8732833);
         PipCoordinator.getInstance().onActivityResume(this);
         if (onResumeStaticCallback != null) {

@@ -20,7 +20,6 @@ import org.telegram.utils.glass.GlassEngine;
 
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.Iterator;
 
 import me.vkryl.core.BitwiseUtils;
 
@@ -96,8 +95,9 @@ public class LiteMode {
     private static int BATTERY_HIGH = 10;
 
     private static int powerSaverLevel;
-    private static boolean lastPowerSaverApplied;
-    private static boolean syncWithSystemBatterySaver;
+    private static volatile boolean lastPowerSaverApplied;
+    private static volatile boolean syncWithSystemBatterySaver;
+    private static boolean notifiedPowerSaver;
 
     private static int value;
     private static boolean loaded;
@@ -110,31 +110,16 @@ public class LiteMode {
         if (!loaded) {
             loadPreference();
         }
-        if (!ignorePowerSaving) {
-            if (isSyncWithSystemBatterySaverEnabled()) {
-                boolean systemBatterySaverEnabled = isSystemBatterySaverEnabled();
-                if (systemBatterySaverEnabled) {
-                    if (!lastPowerSaverApplied) {
-                        onPowerSaverApplied(lastPowerSaverApplied = true);
-                    }
-                    return PRESET_POWER_SAVER;
-                }
-                if (lastPowerSaverApplied) {
-                    onPowerSaverApplied(lastPowerSaverApplied = false);
-                }
-                return value;
-            }
-            if (powerSaverLevel > 0 && isBatteryLow(getBatteryLevel())) {
-                if (!lastPowerSaverApplied) {
-                    onPowerSaverApplied(lastPowerSaverApplied = true);
-                }
-                return PRESET_POWER_SAVER;
-            }
-            if (lastPowerSaverApplied) {
-                onPowerSaverApplied(lastPowerSaverApplied = false);
-            }
+        if (ignorePowerSaving) return value;
+        boolean applied = syncWithSystemBatterySaver ? isSystemBatterySaverEnabled()
+                : powerSaverLevel > 0 && isBatteryLow(getBatteryLevel());
+        if (applied != lastPowerSaverApplied) {
+            lastPowerSaverApplied = applied;
+            // Rendering and background workers also query flags. Deliver only
+            // the latest transition on the UI thread, in both directions.
+            AndroidUtilities.runOnUIThread(LiteMode::dispatchPowerSaverChange);
         }
-        return value;
+        return applied ? PRESET_POWER_SAVER : value;
     }
 
     private static final long BATTERY_LEVEL_QUERY_INTERVAL = 60 * 1000;
@@ -199,7 +184,11 @@ public class LiteMode {
     public static void registerBatteryReceiver() {
         try {
             // ACTION_BATTERY_CHANGED is sticky, the current state is returned right away
-            final Intent intent = ApplicationLoader.applicationContext.registerReceiver(new BatteryReceiver(), new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            IntentFilter filter = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                filter.addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
+            }
+            final Intent intent = ApplicationLoader.applicationContext.registerReceiver(new BatteryReceiver(), filter);
             onBatteryChanged(intent);
         } catch (Throwable e) {
             FileLog.e(e);
@@ -392,6 +381,30 @@ public class LiteMode {
         syncWithSystemBatterySaver = enabled;
         MessagesController.getGlobalMainSettings().edit().putBoolean("lite_mode_sync_system_battery_saver", enabled).apply();
         getValue();
+        scheduleSystemSaverCheck();
+    }
+
+    // Some OEMs omit or delay the broadcast while the app stays visible.
+    // Keep a single fallback check, only for the foreground and only in sync mode.
+    private static boolean monitoringSystemSaver;
+    private static final Runnable systemSaverCheck = () -> {
+        if (monitoringSystemSaver && syncWithSystemBatterySaver) {
+            getValue();
+            scheduleSystemSaverCheck();
+        }
+    };
+
+    private static void scheduleSystemSaverCheck() {
+        AndroidUtilities.cancelRunOnUIThread(systemSaverCheck);
+        if (monitoringSystemSaver && syncWithSystemBatterySaver) {
+            AndroidUtilities.runOnUIThread(systemSaverCheck, 3000);
+        }
+    }
+
+    public static void setPowerSaverMonitoring(boolean foreground) {
+        monitoringSystemSaver = foreground;
+        if (foreground && isSyncWithSystemBatterySaverEnabled()) getValue();
+        scheduleSystemSaverCheck();
     }
 
     public static boolean isSystemBatterySaverEnabled() {
@@ -407,27 +420,21 @@ public class LiteMode {
         return lastPowerSaverApplied;
     }
 
-    private static void onPowerSaverApplied(boolean powerSaverApplied) {
-        if (powerSaverApplied) {
-            onFlagsUpdate(getValue(true), PRESET_POWER_SAVER);
-        } else {
-            onFlagsUpdate(PRESET_POWER_SAVER, getValue(true));
-        }
+    private static void dispatchPowerSaverChange() {
+        boolean applied = lastPowerSaverApplied;
+        if (notifiedPowerSaver == applied) return;
+        notifiedPowerSaver = applied;
+        int normal = getValue(true);
+        onFlagsUpdate(applied ? normal : PRESET_POWER_SAVER, applied ? PRESET_POWER_SAVER : normal);
         if (onPowerSaverAppliedListeners != null) {
-            AndroidUtilities.runOnUIThread(() -> {
-                Iterator<Utilities.Callback<Boolean>> i = onPowerSaverAppliedListeners.iterator();
-                while (i.hasNext()) {
-                    Utilities.Callback<Boolean> callback = i.next();
-                    if (callback != null) {
-                        callback.run(powerSaverApplied);
-                    }
-                }
-            });
+            for (Utilities.Callback<Boolean> callback : new ArrayList<>(onPowerSaverAppliedListeners)) {
+                if (callback != null) callback.run(applied);
+            }
         }
     }
 
     private static void onFlagsUpdate(int oldValue, int newValue) {
-        int changedFlags = ~oldValue & newValue;
+        int changedFlags = oldValue ^ newValue;
         if ((changedFlags & FLAGS_ANIMATED_EMOJI) > 0) {
             AnimatedEmojiDrawable.updateAll();
         }
@@ -459,14 +466,15 @@ public class LiteMode {
     private static class BatteryReceiver extends BroadcastReceiver {
         @Override
         public void onReceive(Context context, Intent intent) {
-            onBatteryChanged(intent);
-        }
-    }
-
-    public static class PowerSaveModeReceiver extends BroadcastReceiver {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            getValue();
+            if (PowerManager.ACTION_POWER_SAVE_MODE_CHANGED.equals(intent.getAction())) {
+                if (isSyncWithSystemBatterySaverEnabled()) {
+                    getValue();
+                    // Some devices update PowerManager after sending the broadcast.
+                    AndroidUtilities.runOnUIThread(() -> getValue(false), 350);
+                }
+            } else {
+                onBatteryChanged(intent);
+            }
         }
     }
 }

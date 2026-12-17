@@ -15,7 +15,6 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.ShapeDrawable;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.PowerManager;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextUtils;
@@ -136,7 +135,9 @@ public class LiteModeSettingsActivity extends BaseFragment {
             if (item.type == SWITCH_TYPE_SYNC_SYSTEM_BATTERY_SAVER) {
                 boolean enabled = !LiteMode.isSyncWithSystemBatterySaverEnabled();
                 LiteMode.setSyncWithSystemBatterySaverEnabled(enabled);
-                updateItems();
+                adapter.notifyItemChanged(position);
+                updateInfo();
+                updateValues();
             } else if (item.viewType == VIEW_TYPE_SWITCH || item.viewType == VIEW_TYPE_CHECKBOX) {
                 if (LiteMode.isPowerSaverApplied()) {
                     restrictBulletin = BulletinFactory.of(this).createSimpleBulletin(new BatteryDrawable(.1f, Color.WHITE, Theme.getColor(Theme.key_dialogSwipeRemove), 1.3f), LocaleController.getString(R.string.LiteBatteryRestricted)).show();
@@ -194,39 +195,12 @@ public class LiteModeSettingsActivity extends BaseFragment {
     }
 
     private Utilities.Callback<Boolean> onPowerAppliedChange = applied -> updateValues();
-    private boolean lastSystemBatterySaverEnabled;
-
-    private final LiteMode.PowerSaveModeReceiver powerSaveModeReceiver = new LiteMode.PowerSaveModeReceiver() {
-        @Override
-        public void onReceive(Context context, android.content.Intent intent) {
-            boolean wasEnabled = lastSystemBatterySaverEnabled;
-            lastSystemBatterySaverEnabled = LiteMode.isSystemBatterySaverEnabled();
-            super.onReceive(context, intent);
-            if (LiteMode.isSyncWithSystemBatterySaverEnabled() && !wasEnabled && lastSystemBatterySaverEnabled) {
-                AndroidUtilities.runOnUIThread(() -> {
-                    updateValues();
-                });
-            }
-        }
-    };
 
     @Override
     public void onResume() {
         super.onResume();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && getParentActivity() != null) {
-            lastSystemBatterySaverEnabled = LiteMode.isSystemBatterySaverEnabled();
-            getParentActivity().registerReceiver(powerSaveModeReceiver, new android.content.IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED));
-        }
-    }
-
-    @Override
-    public void onPause() {
-        if (getParentActivity() != null) {
-            try {
-                getParentActivity().unregisterReceiver(powerSaveModeReceiver);
-            } catch (Exception ignore) {}
-        }
-        super.onPause();
+        LiteMode.getValue();
+        updateValues();
     }
 
     private boolean[] expanded = new boolean[3];
@@ -799,6 +773,7 @@ public class LiteModeSettingsActivity extends BaseFragment {
             seekBarView.setDelegate(new SeekBarView.SeekBarViewDelegate() {
                 @Override
                 public void onSeekBarDrag(boolean stop, float progress) {
+                    if (LiteMode.isSyncWithSystemBatterySaverEnabled()) return;
                     int newValue = Math.round(progress * 100F);
                     if (newValue != LiteMode.getPowerSaverLevel()) {
                         LiteMode.setPowerSaverLevel(newValue);
@@ -875,6 +850,7 @@ public class LiteModeSettingsActivity extends BaseFragment {
 
                 @Override
                 protected void setProgress(int progress) {
+                    if (LiteMode.isSyncWithSystemBatterySaverEnabled()) return;
                     seekBarView.delegate.onSeekBarDrag(true, progress / 100f);
                     seekBarView.setProgress(progress / 100f);
                 }
@@ -902,7 +878,9 @@ public class LiteModeSettingsActivity extends BaseFragment {
 
                     StringBuilder sb = new StringBuilder(LocaleController.getString(R.string.LiteBatteryTitle)).append(", ");
                     int percent = LiteMode.getPowerSaverLevel();
-                    if (percent <= 0) {
+                    if (LiteMode.isSyncWithSystemBatterySaverEnabled()) {
+                        sb.append(LocaleController.getString(LiteMode.isPowerSaverApplied() ? R.string.LiteBatteryEnabled : R.string.LiteBatteryDisabled));
+                    } else if (percent <= 0) {
                         sb.append(LocaleController.getString(R.string.LiteBatteryAlwaysDisabled));
                     } else if (percent >= 100) {
                         sb.append(LocaleController.getString(R.string.LiteBatteryAlwaysEnabled));
@@ -940,11 +918,17 @@ public class LiteModeSettingsActivity extends BaseFragment {
         public void update() {
             final int percent = LiteMode.getPowerSaverLevel();
             boolean syncWithSystemBatterySaver = LiteMode.isSyncWithSystemBatterySaverEnabled();
+            boolean wasSynced = !seekBarView.isEnabled();
             seekBarView.setEnabled(!syncWithSystemBatterySaver);
             seekBarView.setAlpha(syncWithSystemBatterySaver ? 0.45f : 1f);
 
+            boolean applied = LiteMode.isPowerSaverApplied();
+            if (syncWithSystemBatterySaver) seekBarView.setProgress(applied ? 1f : 0f);
+            else if (wasSynced) seekBarView.setProgress(percent / 100f);
             middleTextView.cancelAnimation();
-            if (percent <= 0) {
+            if (syncWithSystemBatterySaver) {
+                middleTextView.setText("", false);
+            } else if (percent <= 0) {
                 middleTextView.setText(LocaleController.getString(R.string.LiteBatteryAlwaysDisabled), !LocaleController.isRTL);
             } else if (percent >= 100) {
                 middleTextView.setText(LocaleController.getString(R.string.LiteBatteryAlwaysEnabled), !LocaleController.isRTL);
@@ -953,11 +937,11 @@ public class LiteModeSettingsActivity extends BaseFragment {
                 middleTextView.setText(AndroidUtilities.replaceCharSequence("%s", LocaleController.getString(R.string.LiteBatteryWhenBelow), TextUtils.concat(String.format("%d%% ", Math.round(percent)), batteryText)), !LocaleController.isRTL);
             }
 
-            headerOnView.setText((LiteMode.isPowerSaverApplied() ? LocaleController.getString(R.string.LiteBatteryEnabled) : LocaleController.getString(R.string.LiteBatteryDisabled)).toUpperCase());
-            updateHeaderOnVisibility(percent > 0 && percent < 100);
+            headerOnView.setText((applied ? LocaleController.getString(R.string.LiteBatteryEnabled) : LocaleController.getString(R.string.LiteBatteryDisabled)).toUpperCase());
+            updateHeaderOnVisibility(syncWithSystemBatterySaver || percent > 0 && percent < 100);
 
-            updateOnActive(syncWithSystemBatterySaver ? LiteMode.isSystemBatterySaverEnabled() : percent >= 100);
-            updateOffActive(!syncWithSystemBatterySaver && percent <= 0);
+            updateOnActive(syncWithSystemBatterySaver ? applied : percent >= 100);
+            updateOffActive(syncWithSystemBatterySaver ? !applied : percent <= 0);
         }
 
         private boolean headerOnVisible;
