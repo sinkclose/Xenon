@@ -207,6 +207,7 @@ public final class LiquidGlassInputGroup {
         updateScalar("touchActive", refractive && touchActive ? 1f : 0f);
         boolean blurPlane = ios27 && NekoConfig.ios27GlassBlur > 0;
         updateScalar("backdropBlur", blurPlane ? 1f : 0f);
+        updateScalar("blurFillWeight", NekoConfig.getIos27BlurFillWeight());
         updateScalar("blurMix", NekoConfig.ios27GlassAlpha == 0 ? -1f : NekoConfig.getIos27GlassBlurOpacity());
         updateScalar("ios27", ios27 ? 1f : 0f);
         updateScalar("ios27LightIntensity", NekoConfig.getIos27GlassLightIntensity());

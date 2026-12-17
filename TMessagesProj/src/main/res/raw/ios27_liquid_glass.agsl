@@ -18,6 +18,7 @@ uniform float clearControl;
 uniform float lightFalloff;
 uniform float solidGlare;
 uniform float backdropBlur;
+uniform float blurFillWeight;
 uniform float blurMix;
 
 half4 sampleBackdrop(float2 coord) {
@@ -111,7 +112,7 @@ half4 opticalColor(float2 coord, float3 field) {
     float spread = chromaticAberration * local.x * local.y;
     float halfExtent = min(halfSize.x, halfSize.y);
     half4 c = sampleRay(coord + inner, inner * spread, opticalBlurWeight(sd, innerDistance, halfExtent));
-    if (backdropBlur > 0.5) c = mixOpticalFill(c, sampleBlurredBackdrop(coord), darkMode);
+    if (backdropBlur > 0.5) c = mixOpticalFill(c, sampleBlurredBackdrop(coord + inner * (1.0 - blurFillWeight)), darkMode);
     if (lensParams.z > 0.0 && sd > -pixelScale) {
         float outerDistance = rayDisplacement(sd, lensParams.w, lensParams.z);
         float2 outer = field.yz * outerDistance;

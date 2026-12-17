@@ -345,6 +345,7 @@ public class LiquidGlassEffect {
                                 refractionSetting, clearControl, ios27Lens, 0);
                         shader.setFloatUniform("backdropBlur", backdropWidth > 0 ? 1f : 0f);
                         int alphaPercent = zxc.iconic.xenon.NekoConfig.ios27GlassAlpha;
+                        shader.setFloatUniform("blurFillWeight", zxc.iconic.xenon.NekoConfig.getIos27BlurFillWeight());
                         shader.setFloatUniform("blurMix", alphaPercent == 0 ? -1f : alphaPercent / 100f);
                         shader.setFloatUniform("lensParams", ios27Lens);
                         float tint = clearControl ? 0f : .006f * zxc.iconic.xenon.NekoConfig.getGlassTintPercent();

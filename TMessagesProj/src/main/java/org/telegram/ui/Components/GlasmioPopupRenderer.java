@@ -192,6 +192,7 @@ class GlasmioPopupRenderer {
                 Ios27GlassMaterial.renderLens(b.width(), b.height(), AndroidUtilities.density,
                         NekoConfig.ios27GlassRefraction, false, ios27Lens, 0);
                 optics.setFloatUniform("backdropBlur", blurPlane ? 1f : 0f);
+                optics.setFloatUniform("blurFillWeight", NekoConfig.getIos27BlurFillWeight());
                 optics.setFloatUniform("blurMix", NekoConfig.ios27GlassAlpha == 0 ? -1f : blurOpacity);
                 optics.setFloatUniform("lensParams", ios27Lens);
                 optics.setFloatUniform("darkMode", org.telegram.ui.ActionBar.Theme.isCurrentThemeDark() ? 1f : 0f);

@@ -31,7 +31,9 @@ half4 mixOpticalFill(half4 lens, half4 fill, float darkMode) {
     half3 filtered = fill.rgb / fill.a;
     half3 selected = darkMode > 0.5 ? min(base, filtered) : max(base, filtered);
     half alpha = max(lens.a, fill.a);
-    return half4(mix(mix(base, selected, 0.9), filtered, 0.5) * alpha, alpha);
+    // A weakly filtered, undisplaced image would obscure the refracted ray.
+    half4 composite = half4(mix(mix(base, selected, 0.9), filtered, 0.5) * alpha, alpha);
+    return mix(lens, composite, half(blurFillWeight));
 }
 
 float glassLightStrip(float depth, float height, float curvature, float aa) {

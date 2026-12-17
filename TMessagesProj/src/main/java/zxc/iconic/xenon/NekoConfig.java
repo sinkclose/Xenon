@@ -2262,6 +2262,8 @@ public class NekoConfig {
     public static int getIos27GlassRevision() { return ios27GlassRevision; }
     /** Radius of the shared filtered backdrop used to approximate the wider optical blur. */
     public static float getIos27GlassBlurRadiusDp() { return ios27GlassBlur * 2.9f; }
+    // Fade the diffuse fill below the default blur without changing ray geometry.
+    public static float getIos27BlurFillWeight() { return Math.min(1f, ios27GlassBlur / 5f); }
     public static float getIos27GlassBlurOpacity() {
         // Automatic opacity is resolved per pixel by the optical shader. Use a full blur in the fallback.
         return ios27GlassAlpha == 0 ? 1f : ios27GlassAlpha / 100f;
