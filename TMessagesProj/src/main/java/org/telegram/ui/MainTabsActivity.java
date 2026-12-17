@@ -1770,6 +1770,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private void rebuildTabsViews(Context context) {
         currentTabsConfig = new ArrayList<>(MainTabsManager.getEnabledTabs());
         tabs = new GlassTabView[currentTabsConfig.size()];
+        tabsView.releaseLiquidPressForPopup();
         tabsView.removeAllViews();
         for (int position = 0; position < currentTabsConfig.size(); position++) {
             final int tabPosition = position;
@@ -1867,7 +1868,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         // contents reflect the new fragment set. Without this, the old (already destroyed)
         // fragmentView stays attached to the pager and shows up as a black screen.
         viewPager.rebuild(false);
-
+        viewPager.requestApplyInsets();
+        tabsView.requestLayout();
+        tabsView.invalidate();
+        ensureIosSearchButton();
+        checkUi_tabsPosition();
         selectTab(safeTarget, false);
 
         checkUnreadCount(false);
