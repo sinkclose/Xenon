@@ -174,15 +174,34 @@ public class BottomPagerTabs extends View {
     @Override
     protected void dispatchDraw(Canvas canvas) {
         canvas.drawColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
-
         canvas.drawRect(0, 0, getWidth(), AndroidUtilities.getShadowHeight(), Theme.dividerPaint);
+        if (zxc.iconic.xenon.NekoConfig.iosSegments) {
+            segmentLens.colors(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider),
+                    Theme.getColor(Theme.key_windowBackgroundWhiteGrayText6, resourcesProvider));
+        }
+        segmentLens.draw(canvas, this::drawSegments);
+    }
 
+    private final SegmentLens segmentLens = new SegmentLens(this);
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+        segmentLens.touch(event);
+        return super.dispatchTouchEvent(event);
+    }
+
+    private void drawSegments(Canvas canvas) {
         int tabFullWidth = (getWidth() - getPaddingLeft() - getPaddingRight()) / tabs.length;
         int tabWidth = Math.min(dp(64), tabFullWidth);
 
         float scrollingT = this.scrollingT.set(scrolling);
 
-        if (scrollingT > 0) {
+        boolean styled = zxc.iconic.xenon.NekoConfig.iosSegments || zxc.iconic.xenon.NekoConfig.md3Folders;
+        if (zxc.iconic.xenon.NekoConfig.iosSegments) {
+            float cx = getPaddingLeft() + (progress + .5f) * tabFullWidth;
+            segmentLens.select(cx - tabWidth / 2f, dp(7), cx + tabWidth / 2f, dp(43));
+        }
+        if (!styled && scrollingT > 0) {
             double halfT = .4f + 2 * (1 - .4f) * Math.abs(.5f + Math.floor(progress) - progress);
             selectPaint.setColor(ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider), (int) (0x12 * halfT * scrollingT)));
             float sx = getPaddingLeft() + lerp(tabFullWidth * (float) Math.floor(progress) + tabFullWidth / 2f, tabFullWidth * (float) Math.ceil(progress) + tabFullWidth / 2f, progress - (int) progress);
@@ -210,7 +229,10 @@ public class BottomPagerTabs extends View {
                     dp(9 + 32)
             );
             final float T = tab.nonscrollingT.set(t > .6f);
-            if (scrollingT < 1) {
+            if (zxc.iconic.xenon.NekoConfig.md3Folders) {
+                SegmentLens.material(canvas, x, dp(6), x + tabFullWidth, dp(44), i, tabs.length, i == Math.round(progress));
+            }
+            if (!styled && scrollingT < 1) {
                 selectPaint.setColor(ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider), (int) (0x12 * T * (1f - scrollingT))));
                 AndroidUtilities.rectTmp.set(AndroidUtilities.rectTmp2);
                 canvas.drawRoundRect(AndroidUtilities.rectTmp, dp(16), dp(16), selectPaint);
@@ -222,7 +244,7 @@ public class BottomPagerTabs extends View {
                 Theme.setSelectorDrawableColor(tab.ripple, tab.rippleColor = rippleColor, true);
             }
             tab.ripple.setBounds(AndroidUtilities.rectTmp2);
-            tab.ripple.draw(canvas);
+            if (!zxc.iconic.xenon.NekoConfig.iosSegments) tab.ripple.draw(canvas);
 
             final int drawableSize = dp(29);
             AndroidUtilities.rectTmp2.set(
