@@ -3852,8 +3852,11 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         data.startReached = true;
         data.loadingAfterFastScroll = false;
         data.loading = true;
+        // New arrivals are indexed in the mixed cache. Refresh the split head when online.
+        boolean refresh = data.filterType != FILTER_PHOTOS_AND_VIDEOS && !DialogObject.isEncryptedDialog(dialog_id)
+                && hasInternet();
         profileActivity.getMediaDataController().loadMedia(dialog_id, 50, 0, 0, photoVideoLoadType(),
-                topicId, 1, profileActivity.getClassGuid(), data.requestIndex, null, null);
+                topicId, refresh ? 0 : 1, profileActivity.getClassGuid(), data.requestIndex, null, null);
     }
 
     private int photoVideoLoadType() {
@@ -4748,12 +4751,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             if ((firstVisibleItem + visibleItemCount > totalItemCount - threshold || sharedMediaData[stype].loadingAfterFastScroll) && !sharedMediaData[stype].loading) {
                 int type;
                 if (mediaPage.selectedType == TAB_PHOTOVIDEO) {
-                    type = MEDIA_PHOTOVIDEO;
-                    if (sharedMediaData[0].filterType == FILTER_PHOTOS_ONLY) {
-                        type = MediaDataController.MEDIA_PHOTOS_ONLY;
-                    } else if (sharedMediaData[0].filterType == FILTER_VIDEOS_ONLY) {
-                        type = MediaDataController.MEDIA_VIDEOS_ONLY;
-                    }
+                    type = photoVideoLoadType();
                 } else if (mediaPage.selectedType == TAB_FILES) {
                     type = MediaDataController.MEDIA_FILE;
                 } else if (mediaPage.selectedType == TAB_VOICE) {
@@ -4804,12 +4802,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
     private void loadFromStart(int selectedType) {
         int type;
         if (selectedType == 0) {
-            type = MEDIA_PHOTOVIDEO;
-            if (sharedMediaData[0].filterType == FILTER_PHOTOS_ONLY) {
-                type = MediaDataController.MEDIA_PHOTOS_ONLY;
-            } else if (sharedMediaData[0].filterType == FILTER_VIDEOS_ONLY) {
-                type = MediaDataController.MEDIA_VIDEOS_ONLY;
-            }
+            type = photoVideoLoadType();
         } else if (selectedType == 1) {
             type = MediaDataController.MEDIA_FILE;
         } else if (selectedType == 2) {
@@ -6347,8 +6340,10 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                         continue;
                     }
                     int type = MediaDataController.getMediaType(obj.messageOwner);
-                    if (type == -1) {
-                        return;
+                    if (type == -1 || type == MEDIA_PHOTOVIDEO && (
+                            sharedMediaData[0].filterType == FILTER_PHOTOS_ONLY && obj.isVideo()
+                            || sharedMediaData[0].filterType == FILTER_VIDEOS_ONLY && !obj.isVideo())) {
+                        continue;
                     }
                     if (sharedMediaData[type].startReached && sharedMediaData[type].addMessage(obj, obj.getDialogId() == dialog_id ? 0 : 1, true, enc)) {
                         updated = true;
@@ -7487,14 +7482,8 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 if (!sharedMediaData[type].loading && !sharedMediaData[type].endReached[0] && sharedMediaData[type].messages.isEmpty()) {
                     sharedMediaData[type].loading = true;
                     documentsAdapter.notifyDataSetChanged();
-                    if (type == 0) {
-                        if (sharedMediaData[0].filterType == FILTER_PHOTOS_ONLY) {
-                            type = MediaDataController.MEDIA_PHOTOS_ONLY;
-                        } else if (sharedMediaData[0].filterType == FILTER_VIDEOS_ONLY) {
-                            type = MediaDataController.MEDIA_VIDEOS_ONLY;
-                        }
-                    }
-                    profileActivity.getMediaDataController().loadMedia(dialog_id, 50, 0, 0, type, topicId, 1, profileActivity.getClassGuid(), sharedMediaData[type].requestIndex, null, null);
+                    int loadType = type == 0 ? photoVideoLoadType() : type;
+                    profileActivity.getMediaDataController().loadMedia(dialog_id, 50, 0, 0, loadType, topicId, 1, profileActivity.getClassGuid(), sharedMediaData[type].requestIndex, null, null);
                 }
             }
             if (mediaPages[a].selectedType == TAB_STORIES || isStoryAlbumPageType(mediaPages[a].selectedType)) {

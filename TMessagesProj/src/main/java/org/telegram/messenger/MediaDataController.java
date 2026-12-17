@@ -4175,6 +4175,9 @@ public class MediaDataController extends BaseController {
     public final static int MEDIA_TYPES_COUNT = 9;
 
 
+    public static final int COMBINED_VIEWER_REQUEST = -1;
+    private static final int CACHE_AFTER_SEARCH_ERROR = 3;
+
     public void loadMedia(long dialogId, int count, int max_id, int min_id, int type, long topicId, int fromCache, int classGuid, int requestIndex, ReactionsLayoutInBubble.VisibleReaction tag, String query) {
         boolean isChannel = DialogObject.isChatDialog(dialogId) && ChatObject.isChannel(-dialogId, currentAccount);
 
@@ -4246,6 +4249,10 @@ public class MediaDataController extends BaseController {
                     }
 
                     processLoadedMedia(res, dialogId, count, max_id, min_id, type, topicId, 0, classGuid, isChannel, topReached, requestIndex);
+                } else if (type == MEDIA_PHOTOS_ONLY || type == MEDIA_VIDEOS_ONLY || requestIndex == COMBINED_VIEWER_REQUEST) {
+                    // A failed search must release the filtered tab or the other half of a paired page.
+                    loadMediaDatabase(dialogId, count, max_id, min_id, type, topicId, tag, classGuid, isChannel,
+                            CACHE_AFTER_SEARCH_ERROR, requestIndex);
                 }
             });
             getConnectionsManager().bindRequestToGuid(reqId, classGuid);
@@ -4506,7 +4513,7 @@ public class MediaDataController extends BaseController {
             }
             FileLog.d("process load media messagesCount " + messagesCount + " did " + dialogId + " topicId " + topicId + " count = " + count + " max_id=" + max_id + " min_id=" + min_id + " type = " + type + " cache = " + fromCache + " classGuid = " + classGuid + " topReached=" + topReached);
         }
-        if (fromCache != 0 && res != null && res.messages != null && ((res.messages.isEmpty() && min_id == 0) || (res.messages.size() <= 1 && min_id != 0)) && !DialogObject.isEncryptedDialog(dialogId)) {
+        if (fromCache != 0 && fromCache != CACHE_AFTER_SEARCH_ERROR && res != null && res.messages != null && ((res.messages.isEmpty() && min_id == 0) || (res.messages.size() <= 1 && min_id != 0)) && !DialogObject.isEncryptedDialog(dialogId)) {
             if (fromCache == 2) {
                 return;
             }
@@ -4515,7 +4522,9 @@ public class MediaDataController extends BaseController {
             if (fromCache == 0) {
                 ImageLoader.saveMessagesThumbs(res.messages);
                 getMessagesStorage().putUsersAndChats(res.users, res.chats, true, true);
-                putMediaDatabase(dialogId, topicId, type, res.messages, max_id, min_id, topReached);
+                if (min_id == 0 || !res.messages.isEmpty()) {
+                    putMediaDatabase(dialogId, topicId, type, res.messages, max_id, min_id, topReached);
+                }
             }
 
             Utilities.searchQueue.postRunnable(() -> {
