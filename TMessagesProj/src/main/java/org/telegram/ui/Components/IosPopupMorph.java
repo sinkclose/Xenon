@@ -239,6 +239,21 @@ public final class IosPopupMorph extends FrameLayout {
 
     @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.getSize(heightMeasureSpec));
+        // The pack name arrives asynchronously and can wrap onto another line.
+        if (content instanceof ViewGroup group && group.getChildCount() == 1
+                && group.getChildAt(0) instanceof MessageContainsEmojiButton) {
+            int limit = Math.max(1, getMeasuredHeight() - AndroidUtilities.dp(12));
+            content.measure(MeasureSpec.makeMeasureSpec(menuWidth, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST));
+            menuHeight = content.getMeasuredHeight();
+            android.graphics.Rect visible = new android.graphics.Rect();
+            getWindowVisibleDisplayFrame(visible);
+            if (!visible.isEmpty()) {
+                targetScreenY = IosPopupMorphGeometry.clampMenuPosition(targetScreenY, menuHeight,
+                        visible.top, visible.bottom, AndroidUtilities.dp(6));
+            }
+            return;
+        }
         content.measure(MeasureSpec.makeMeasureSpec(menuWidth, MeasureSpec.EXACTLY),
                 MeasureSpec.makeMeasureSpec(menuHeight, MeasureSpec.EXACTLY));
     }

@@ -51244,8 +51244,8 @@ if (feedIntegration != null) {
             }
             scrimPopupWindow.showAtLocation(chatListView, Gravity.LEFT | Gravity.TOP, scrimPopupX = popupX, scrimPopupY = popupY);
             keepScrimPopupAboveKeyboard(scrimPopupWindow);
-            applyPopupBlur(cell);
-
+            // dimBehindView draws the blurred chat, then the reaction preview.
+            // A window blur here would also blur the preview itself.
             chatListView.stopScroll();
             chatLayoutManager.setCanScrollVertically(false);
             scrimViewTask = null;
