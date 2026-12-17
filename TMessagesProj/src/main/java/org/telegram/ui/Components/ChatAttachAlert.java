@@ -2118,7 +2118,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                         drawDim(canvas, m.columnLeft, -m.windowHeight, m.columnRight, m.containerHeight + dp(45));
                     }
                     final float handle = 1f - halfShown;
-                    sheetChrome.drawBehind(containerView, canvas, sheetMetrics, getMeasuredWidth(), handle, getThemedColor(Theme.key_sheet_scrollUp), getSheetBackgroundHole());
+                    sheetChrome.drawBehind(containerView, iosPickerCard, canvas, sheetMetrics, getMeasuredWidth(), handle, getThemedColor(Theme.key_sheet_scrollUp), getSheetBackgroundHole());
                 }
                 super.dispatchDraw(canvas);
                 drawPredictiveBottomFill(canvas);
@@ -6543,8 +6543,17 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
     private android.graphics.drawable.Drawable pickerIcon;
     private final Paint pickerShell = new Paint(Paint.ANTI_ALIAS_FLAG);
 
+    private boolean usePickerCard() {
+        return photoLayout instanceof ChatAttachAlertPhotoLayoutV2 || NekoConfig.floatingBottomSheets;
+    }
+
+    @Override
+    protected boolean morphAfterGesture() {
+        return iosPickerCard && photoLayout instanceof ChatAttachAlertPhotoLayoutV2 && currentAttachLayout == photoLayout;
+    }
+
     private boolean locatePickerSource() {
-        if (!NekoConfig.floatingBottomSheets || (!iosPickerCard && currentAttachLayout != photoLayout)
+        if (!usePickerCard() || (!iosPickerCard && currentAttachLayout != photoLayout)
                 || !(baseFragment instanceof ChatActivity chat)) return false;
         ChatActivityEnterView input = chat.getChatActivityEnterView();
         if (input == null) return false;
@@ -6604,6 +6613,13 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
             pickerContent = pickerMotion.contentProgress;
         }
         float cx = frame.centerX(), cy = frame.centerY(), w = frame.width(), h = frame.height();
+        if (pickerMorph) {
+            // The menu animation has two surfaces. Keep the attach icon's circle
+            // visible when the content surface contracts below the button size.
+            RectF source = pickerMotion.sourceLobe;
+            w = Math.max(w, source.width());
+            h = Math.max(h, source.height());
+        }
         float bottom = dp(26);
         if (android.os.Build.VERSION.SDK_INT >= 31 && sheet.getRootWindowInsets() != null) {
             android.view.RoundedCorner corner = sheet.getRootWindowInsets().getRoundedCorner(android.view.RoundedCorner.POSITION_BOTTOM_LEFT);
@@ -6677,7 +6693,8 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
 
     @Override
     protected Animator createSheetCloseMorph() {
-        if (locatePickerSource()) return pickerAnimation(false);
+        // The composer may already be hidden when the dismissal is committed.
+        if (locatePickerSource() || morphAfterGesture() && pickerDiameter > 0) return pickerAnimation(false);
         pickerMorph = false;
         return null;
     }
@@ -6689,8 +6706,10 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         pickerMorph = false;
         iosPickerCard = false;
         pickerContent = 1f;
+        pickerDiameter = 0;
+        pickerIcon = null;
         boolean morph = locatePickerSource();
-        iosPickerCard = NekoConfig.floatingBottomSheets;
+        iosPickerCard = usePickerCard();
         int fromTranslationY = morph ? 0 : super.containerView.getMeasuredHeight();
         super.containerView.setTranslationY(fromTranslationY);
 

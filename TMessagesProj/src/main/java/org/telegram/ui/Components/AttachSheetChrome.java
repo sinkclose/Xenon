@@ -48,9 +48,11 @@ final class AttachSheetChrome {
      */
     private SheetGlassBackground glass;
     private android.view.View host;
+    private boolean floatingCard;
 
-    void drawBehind(android.view.View host, @NonNull Canvas canvas, @NonNull AttachSheetMetrics m, int width, float handleAlpha, int handleColor, @Nullable RectF hole) {
+    void drawBehind(android.view.View host, boolean floatingCard, @NonNull Canvas canvas, @NonNull AttachSheetMetrics m, int width, float handleAlpha, int handleColor, @Nullable RectF hole) {
         this.host = host;
+        this.floatingCard = floatingCard;
         final int top = Math.round(m.sheetTop);
         if (hole == null) {
             drawBackground(canvas, m, width, top);
@@ -88,7 +90,7 @@ final class AttachSheetChrome {
         if (zxc.iconic.xenon.NekoConfig.glassBottomSheets && android.os.Build.VERSION.SDK_INT >= 31 && canvas.isHardwareAccelerated()) {
             if (glass == null) glass = new SheetGlassBackground(host, null);
             if (glass.draw(canvas, host, null, (int) m.columnLeft, top, (int) m.columnRight, m.containerHeight,
-                    dp(22) * m.round, zxc.iconic.xenon.NekoConfig.floatingBottomSheets
+                    dp(22) * m.round, floatingCard
                             ? dp(26) * Math.max(0f, Math.min(1f, m.sheetTop / dp(96))) : 0)) return;
         }
         background.setAlpha(255);

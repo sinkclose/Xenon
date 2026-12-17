@@ -70,8 +70,10 @@ public class NekoBlurSettingsActivity extends BaseNekoSettingsActivity {
         items.add(UItem.asShadow(null));
         items.add(UItem.asCheck(floatingSheetsRow, LocaleController.getString(R.string.FloatingBottomSheets))
                 .setChecked(NekoConfig.floatingBottomSheets).slug("floatingBottomSheets"));
-        items.add(UItem.asCheck(glassSheetsRow, LocaleController.getString(R.string.GlassBottomSheets))
-                .setChecked(NekoConfig.glassBottomSheets).slug("glassBottomSheets"));
+        if (advancedSettings) {
+            items.add(UItem.asCheck(glassSheetsRow, LocaleController.getString(R.string.GlassBottomSheets))
+                    .setChecked(NekoConfig.glassBottomSheets).slug("glassBottomSheets"));
+        }
         items.add(UItem.asCheck(glassSheetButtonsRow, LocaleController.getString(R.string.ApplyGlassToButtons))
                 .setChecked(NekoConfig.glassSheetButtons).slug("glassSheetButtons"));
         items.add(UItem.asCheck(blurOverlayRow, LocaleController.getString(R.string.BlurOverlay)).setChecked(NekoConfig.blurOverlay).slug("blurOverlay"));

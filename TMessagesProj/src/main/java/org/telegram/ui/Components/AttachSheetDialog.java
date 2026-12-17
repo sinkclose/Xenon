@@ -1632,6 +1632,10 @@ public abstract class AttachSheetDialog extends Dialog {
 
     protected void applySheetMorph(Canvas canvas, View sheet) {}
 
+    protected boolean morphAfterGesture() {
+        return false;
+    }
+
     protected Animator createSheetCloseMorph() {
         return null;
     }
@@ -1664,7 +1668,9 @@ public abstract class AttachSheetDialog extends Dialog {
             currentSheetAnimationType = 2;
             currentSheetAnimation = new AnimatorSet();
             final ArrayList<Animator> animators = new ArrayList<>();
-            Animator morph = allowCustomAnimation && predictiveBackDismissProgress < 0f ? createSheetCloseMorph() : null;
+            // The picker can shrink from the live dragged or predictive-back bounds.
+            boolean useMorph = (allowCustomAnimation && predictiveBackDismissProgress < 0f) || morphAfterGesture();
+            Animator morph = useMorph ? createSheetCloseMorph() : null;
             if (morph != null) {
                 duration = morph.getDuration();
                 currentSheetAnimation.playTogether(morph);
