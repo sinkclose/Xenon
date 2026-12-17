@@ -2147,6 +2147,11 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         if (actionMode != null) {
             setAlphaAndVisibility(actionMode, a);
             final float scale = lerp(0.7f, 1f, a);
+            if (hasPlainButtonCircles()) {
+                actionMode.setClipChildren(false);
+                actionMode.setClipToPadding(false);
+                invalidate();
+            }
             actionMode.setPivotX(actionMode.getWidth() - dp(19));
             actionMode.setPivotY(actionMode.getHeight() / 2f);
             actionMode.setScaleX(scale);

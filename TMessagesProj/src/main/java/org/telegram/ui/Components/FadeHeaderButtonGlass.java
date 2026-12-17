@@ -107,7 +107,7 @@ public final class FadeHeaderButtonGlass {
 
     public boolean drawToolbar(Canvas canvas, SimpleActionBar toolbar, float backX, float backY) {
         return drawToolbar(canvas, toolbar, toolbar.getBackButton(), toolbar.getMenu(),
-                toolbar.isSearchFieldVisible(), toolbar.isActionModeShowed(), backX, backY);
+                toolbar.isSearchFieldVisible(), false, backX, backY);
     }
 
     private boolean drawToolbar(Canvas canvas, View toolbar, View back, ViewGroup menu, boolean searchVisible, boolean actionModeVisible, float backX, float backY) {
@@ -126,15 +126,8 @@ public final class FadeHeaderButtonGlass {
         // Shapes and their source must both remain in toolbar/root coordinates.
         active.clear();
         add(back, backX, backY);
-        if (menu != null && menu.getVisibility() == View.VISIBLE) {
-            for (int i = 0; i < menu.getChildCount(); i++) {
-                View child = menu.getChildAt(i);
-                if (!(child instanceof org.telegram.ui.ActionBar.ActionBarMenuItem)
-                        || child.getWidth() == 0 || child.getHeight() == 0) continue;
-                if (!ViewPositionWatcher.computeRectInParent(child, bar, childInBar)) continue;
-                add(child, childInBar.centerX(), childInBar.centerY());
-            }
-        }
+        addMenu(menu);
+        if (toolbar instanceof SimpleActionBar simple) addMenu(simple.getActionMode());
         if (Build.VERSION.SDK_INT < 33 || !NekoConfig.liquidChatElements || active.isEmpty() || active.size() > 8) {
             // Child icon display lists may be retained while the toolbar redraws.
             // Refresh their referenced surfaces here as well as in draw().
@@ -170,6 +163,11 @@ public final class FadeHeaderButtonGlass {
             effects[i] = button.effect;
             button.effect.mapBounds(button.bounds, bounds[i]);
             alpha[i] = button.view.getAlpha();
+            if (button.view.getParent() instanceof org.telegram.ui.ActionBar.SimpleActionBarMenu parent) {
+                alpha[i] *= parent.getAlpha();
+                float inset = bounds[i].width() * (1f - parent.getScaleX()) * .5f;
+                bounds[i].inset(inset, inset);
+            }
             LiquidTouchEffect.updateBackground(button.drawable, button.effect, 0, 0);
         }
         group.draw(canvas, members, bounds, alpha, effects);
@@ -182,6 +180,18 @@ public final class FadeHeaderButtonGlass {
 
     public boolean isGrouped() {
         return grouped;
+    }
+
+    private void addMenu(ViewGroup menu) {
+        if (menu != null && menu.getVisibility() == View.VISIBLE && menu.getAlpha() > 0f) {
+            for (int i = 0; i < menu.getChildCount(); i++) {
+                View child = menu.getChildAt(i);
+                if (!(child instanceof org.telegram.ui.ActionBar.ActionBarMenuItem)
+                        || child.getWidth() == 0 || child.getHeight() == 0) continue;
+                if (!ViewPositionWatcher.computeRectInParent(child, bar, childInBar)) continue;
+                add(child, childInBar.centerX(), childInBar.centerY());
+            }
+        }
     }
 
     private void invalidateRoot() {

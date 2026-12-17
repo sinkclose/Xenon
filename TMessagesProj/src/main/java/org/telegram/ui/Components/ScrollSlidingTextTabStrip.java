@@ -745,7 +745,8 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
             tab.setMaxLines(1);
 //            tab.setMaxLines(2);
             tab.setTypeface(AndroidUtilities.bold());
-            tab.setPadding(dp(16), 0, dp(16), 0);
+            // Keep the full tab width but leave room for rounded glyph overhang and font rounding.
+            tab.setPadding(dp(13), 0, dp(13), 0);
             tab.setOnClickListener(v -> {
                 scrollTo(id, tabsContainer.indexOfChild(v), v);
             });
@@ -757,7 +758,8 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
         }
         text = Emoji.replaceEmoji(text, tab.getPaint().getFontMetricsInt(), false);
         tab.setText(text);
-        int tabWidth = (int) Math.ceil(HintView2.measureCorrectly(text, tab.getPaint())) + dp(32);// + tab.getPaddingLeft() + tab.getPaddingRight();
+        float labelWidth = Math.max(HintView2.measureCorrectly(text, tab.getPaint()), Layout.getDesiredWidth(text, tab.getPaint()));
+        int tabWidth = (int) Math.ceil(labelWidth) + dp(32);
         tabsContainer.addView(tab, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT));
         allTextWidth += tabWidth;
         positionToWidth.put(position, tabWidth);

@@ -89,7 +89,7 @@ public class SimpleActionBarMenuItem extends ActionBarMenuItem {
     public void draw(android.graphics.Canvas canvas) {
         if (!parentMenu.isActionMode && parentMenu.parentBar.hidesNavigationButton()) return;
         final int fadeSave = parentMenu.parentBar.beginFadeButtonContent(canvas, this, true);
-        if (getIconView() != null && getIconView().getVisibility() == VISIBLE && !parentMenu.isActionMode) {
+        if (getIconView() != null && getIconView().getVisibility() == VISIBLE) {
             parentMenu.parentBar.drawPlainButtonCircle(canvas, this, getWidth() / 2f, getHeight() / 2f);
         }
         super.draw(canvas);
