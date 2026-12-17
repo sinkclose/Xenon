@@ -725,7 +725,36 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         if (backButtonImageView != null) {
             return;
         }
-        backButtonImageView = new ImageView(getContext());
+        backButtonImageView = new ImageView(getContext()) {
+            @Override
+            protected void onDraw(Canvas canvas) {
+                if (!chatBackChevron || actionModeVisible || isSearchFieldVisible) {
+                    super.onDraw(canvas);
+                    return;
+                }
+                float cy = getHeight() / 2f, radius = dp(9);
+                float left = dp(35);
+                int color = Color.alpha(itemsColor) == 0 ? getThemedColor(Theme.key_actionBarDefaultIcon) : itemsColor;
+                backBadgePaint.setColor(color);
+                backBadgePaint.setStyle(Paint.Style.STROKE);
+                backBadgePaint.setStrokeWidth(AndroidUtilities.dpf2(2.4f));
+                backBadgePaint.setStrokeCap(Paint.Cap.ROUND);
+                backBadgePaint.setStrokeJoin(Paint.Join.ROUND);
+                backChevron.rewind();
+                float tip = backUnreadLabel == null ? (getWidth() - dp(8)) / 2f - AndroidUtilities.dpf2(.6f) : dp(20);
+                backChevron.moveTo(tip + dp(8), cy - dp(8));
+                backChevron.lineTo(tip, cy);
+                backChevron.lineTo(tip + dp(8), cy + dp(8));
+                canvas.drawPath(backChevron, backBadgePaint);
+                if (backUnreadLabel == null) return;
+                backBadgePaint.setStyle(Paint.Style.FILL);
+                canvas.drawRoundRect(left, cy - radius, left + backBadgeWidth, cy + radius,
+                        radius, radius, backBadgePaint);
+                backBadgePaint.setColor(ColorUtils.calculateLuminance(color) > .4 ? Color.BLACK : Color.WHITE);
+                canvas.drawText(backUnreadLabel, left + backBadgeWidth / 2f,
+                        cy - (backBadgePaint.ascent() + backBadgePaint.descent()) / 2f, backBadgePaint);
+            }
+        };
         backButtonImageView.setScaleType(ImageView.ScaleType.CENTER);
         backButtonImageView.setBackgroundDrawable(Theme.createSelectorDrawable(itemsBackgroundColor));
         backButtonImageView.setPadding(dp(1), 0, 0, 0);
@@ -741,6 +770,40 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             }
         });
         backButtonImageView.setContentDescription(LocaleController.getString(R.string.AccDescrGoBack));
+    }
+
+    private boolean chatBackChevron;
+    private String backUnreadLabel;
+    private Paint backBadgePaint;
+    private Path backChevron;
+    private int backBadgeWidth;
+
+    public int getChatBackExtraWidth() {
+        return backUnreadLabel == null ? 0 : backBadgeWidth - dp(3);
+    }
+
+    public void setChatBackUnreadCount(boolean enabled, int count) {
+        if (!enabled) count = 0;
+        String label = count <= 0 ? null : count > 999 ? LocaleController.formatShortNumber(count, null) : Integer.toString(count);
+        if (chatBackChevron == enabled && android.text.TextUtils.equals(label, backUnreadLabel)) return;
+        chatBackChevron = enabled;
+        backUnreadLabel = label;
+        if (backBadgePaint == null) {
+            backChevron = new Path();
+            backBadgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            backBadgePaint.setTextSize(dp(13));
+            backBadgePaint.setTextAlign(Paint.Align.CENTER);
+        }
+        backBadgeWidth = label == null ? 0 : label.length() == 1 ? dp(18)
+                : (int) Math.ceil(backBadgePaint.measureText(label)) + dp(11);
+        if (backButtonImageView != null) {
+            backButtonImageView.setPadding(dp(1), 0, label == null ? 0 : getChatBackExtraWidth() + dp(6), 0);
+            String back = LocaleController.getString(R.string.AccDescrGoBack);
+            backButtonImageView.setContentDescription(label == null ? back : back + ", " + count);
+            backButtonImageView.invalidate();
+        }
+        requestLayout();
+        invalidate();
     }
 
     public Drawable getBackButtonDrawable() {
@@ -2162,7 +2225,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
         int textLeft;
         if (backButtonImageView != null && backButtonImageView.getVisibility() != GONE) {
-            backButtonImageView.measure(MeasureSpec.makeMeasureSpec(dp(54), MeasureSpec.EXACTLY), actionBarHeightSpec);
+            backButtonImageView.measure(MeasureSpec.makeMeasureSpec(dp(54) + getChatBackExtraWidth(), MeasureSpec.EXACTLY), actionBarHeightSpec);
             textLeft = dp(materialActivityHeader ? 80 : AndroidUtilities.isTablet() ? 80 : 72);
         } else {
             textLeft = dp(AndroidUtilities.isTablet() ? 26 : 18);
@@ -2268,7 +2331,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             if (child.getVisibility() == GONE || child == titleTextView[0] || child == titleTextView[1] || child == additionalSubTitleOverlayContainer || child == subtitleTextView || child == menu || child == backButtonImageView || child == additionalSubtitleTextView || child == avatarSearchImageView) {
                 continue;
             }
-            measureChildWithMargins(child, widthMeasureSpec, 0, MeasureSpec.makeMeasureSpec(getMeasuredHeight(), MeasureSpec.EXACTLY), 0);
+            int badgeSpace = child instanceof ChatAvatarContainer && chatAvatarContainer == null ? getChatBackExtraWidth() : 0;
+            measureChildWithMargins(child, widthMeasureSpec, badgeSpace, MeasureSpec.makeMeasureSpec(getMeasuredHeight(), MeasureSpec.EXACTLY), 0);
         }
     }
 
@@ -2390,6 +2454,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 case Gravity.LEFT:
                 default:
                     childLeft = lp.leftMargin;
+                    if (child instanceof ChatAvatarContainer && chatAvatarContainer == null) childLeft += getChatBackExtraWidth();
             }
 
             if (child == navigationButtonOverlay && hasPlainButtonCircles() && !isSearchFieldVisible
@@ -3047,9 +3112,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     }
 
     private int getChatTitleLeadingInset(int fallback) {
+        fallback += getChatBackExtraWidth();
         if (textOnlyPill && chatAvatarContainer != null) {
             final int avatarEnd = chatAvatarContainer.getAvatarRightEdge();
-            if (avatarEnd > 0) return Math.max(fallback, avatarEnd + dp(8));
+            if (avatarEnd > 0) return Math.max(fallback, avatarEnd + dp(8) + getChatBackExtraWidth());
         }
         return fallback;
     }
@@ -3380,7 +3446,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                         width, leftBound, rightDefault);
                 left = screenLeft + Math.round(chatTitleOffset.set(targetLeft - screenLeft));
             } else {
-                left = (rightDefault + leftDefault - width) / 2;
+                left = (rightDefault + leftDefault + getChatBackExtraWidth() - width) / 2;
             }
             right = left + width;
             // The header can be drawn before the avatar container is attached
@@ -3396,17 +3462,21 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             chatPillWidth = width;
             chatAvatarContainer.setTranslationX(containerTrans);
             final boolean separateAvatar = textOnlyPill || chatAvatarContainer.getAvatarPlacement() == zxc.iconic.xenon.NekoConfig.AVATAR_PLACEMENT_RIGHT;
-            chatAvatarContainer.setAvatarOffset(separateAvatar ? -containerTrans : 0);
+            if (chatAvatarContainer.getAvatarPlacement() == zxc.iconic.xenon.NekoConfig.AVATAR_PLACEMENT_RIGHT) {
+                chatAvatarContainer.prepareAvatarPopupAnchor();
+            } else {
+                chatAvatarContainer.setAvatarOffset(separateAvatar ? getChatBackExtraWidth() - containerTrans : 0);
+            }
             if (!animatorAvatarContainerWidth.isAnimating() && chatPillWidth != lastContainerLayoutPillWidth) {
                 chatAvatarContainer.requestLayout();
             }
         } else {
-            left = leftDefault;
+            left = leftDefault + getChatBackExtraWidth();
             right = rightDefault;
         }
 
         if (liquidBack != null) {
-            liquidBack.setBounds(0, t, s + p * 2, b);
+            liquidBack.setBounds(0, t, s + p * 2 + getChatBackExtraWidth(), b);
             liquidMenu.setBounds(getWidth() - Math.max(s, menuWidth) - p * 2, t, getWidth(), b);
             // Touch optics must use the visible pill, not the avatar container
             // (which also includes the status bar and a detached right avatar).
@@ -3424,7 +3494,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     ? (int) (255 * (1f - searchFactor)) : 255);
         }
         if (glassDrawableBack != null) {
-            glassDrawableBack.setBounds(0, t, s + p * 2, b);
+            glassDrawableBack.setBounds(0, t, s + p * 2 + getChatBackExtraWidth(), b);
             glassDrawableBack.setAlpha(hasBackButton ? 255 : 0);
         }
         if (glassDrawableMenu != null) {
@@ -3485,7 +3555,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             drawTitleSurface(canvas);
         }
         if (!navigationButtonsOwned && !materialActivityHeader && !externalHeaderFade && glassDrawableBack != null && hasBackButton && !nonIsland && !liquidGlassGroupDrawn) {
-            glassDrawableBack.setBounds(0, t, s + p * 2, b);
+            glassDrawableBack.setBounds(0, t, s + p * 2 + getChatBackExtraWidth(), b);
             int save = beginLiquid(canvas, liquidBack);
             LiquidTouchEffect.updateBackground(glassDrawableBack, liquidTouchAllowed() ? liquidBack : null, 0f, 0f);
             glassDrawableBack.draw(canvas);

@@ -605,6 +605,8 @@
     <string name="Material3Switches">Switches</string>
     <string name="Material3Sections">List items</string>
     <string name="Material3ChatHeaders">Chat headers</string>
+    <string name="ChatBackIncludeMuted">Include muted chats</string>
+    <string name="ChatBackShowUnread">Show unread</string>
     <string name="CenterChatHeader">Centered header</string>
     <string name="CenteredTitle">Centered title</string>
     <string name="CenteredTitleInfo">Centers titles across activities, including settings and the chats list. Chats use their own header setting.</string>

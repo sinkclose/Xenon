@@ -320,6 +320,9 @@ public final class NavigationHeaderButtons {
         }
 
         float actionWidth(View action) {
+            if (leading && action.getParent() instanceof ActionBar bar && action == bar.getBackButton()) {
+                return AndroidUtilities.dp(44) + bar.getChatBackExtraWidth();
+            }
             return !leading && action instanceof ActionBarMenuItem && ((ActionBarMenuItem) action).getIconView() == null
                     ? Math.max(AndroidUtilities.dp(44), action.getWidth()) : AndroidUtilities.dp(44);
         }

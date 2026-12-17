@@ -570,6 +570,8 @@
     <string name="ClearDatabaseFreeUp">Освободится %1$s (%2$d удалённых сообщений, %3$d редакций)</string>
     <string name="PushServiceText">Xenon запущен</string>
     <string name="Material3ChatHeaders">Шапки чатов</string>
+    <string name="ChatBackIncludeMuted">Учитывать чаты без уведомлений</string>
+    <string name="ChatBackShowUnread">Показывать число непрочитанных чатов</string>
     <string name="CenterChatHeader">Заголовок по центру</string>
     <string name="CenteredTitle">Заголовок по центру</string>
     <string name="CenteredTitleInfo">Центрирует заголовки экранов, включая настройки и список чатов. Для чатов используется отдельная настройка заголовка.</string>

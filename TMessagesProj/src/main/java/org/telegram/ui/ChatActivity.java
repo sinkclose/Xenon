@@ -3329,6 +3329,8 @@ public class ChatActivity extends BaseFragment implements
             .add(NotificationCenter.messagesDidLoad)
             .add(NotificationCenter.loadingMessagesFailed)
             .add(NotificationCenter.didUpdateConnectionState)
+            .add(NotificationCenter.dialogsUnreadCounterChanged)
+            .add(NotificationCenter.dialogsNeedReload)
             .add(NotificationCenter.updateInterfaces)
             .add(NotificationCenter.updateDefaultSendAsPeer)
             .add(NotificationCenter.userIsPremiumBlockedUpadted)
@@ -3397,6 +3399,7 @@ public class ChatActivity extends BaseFragment implements
             .add(NotificationCenter.botForumDraftUpdate)
             .add(NotificationCenter.botForumDraftDelete)
             .add(NotificationCenter.joinedGroup)
+            .addGlobal(NotificationCenter.notificationsCountUpdated)
             .addGlobal(NotificationCenter.emojiLoaded)
             .addGlobal(NotificationCenter.invalidateMotionBackground)
             .addGlobal(NotificationCenter.didSetNewWallpapper)
@@ -5136,6 +5139,7 @@ if (feedIntegration != null) {
         final boolean textOnlyPill = centeredPill && avatarPlacement != NekoConfig.AVATAR_PLACEMENT_CENTER;
         final boolean avatarRight = avatarPlacement == NekoConfig.AVATAR_PLACEMENT_RIGHT && !NonIslandHelper.chatElements() && avatarContainer.hasVisibleAvatar();
         avatarOnRight = avatarRight;
+        updateChatBackUnread();
         actionBar.centerChatHeader = centeredPill && avatarPlacement == NekoConfig.AVATAR_PLACEMENT_CENTER;
         actionBar.textOnlyPill = textOnlyPill;
         avatarContainer.setAvatarPlacement(avatarPlacement);
@@ -15951,6 +15955,44 @@ if (feedIntegration != null) {
         return bottomChannelButtonsLayout.getVisibility() != View.VISIBLE && (currentChat == null || ChatObject.canSendStickers(getSendingChat())) ? chatActivityEnterView : null;
     }
 
+    private void updateChatBackUnread() {
+        if (actionBar == null) return;
+        int count = 0;
+        boolean enabled = NekoConfig.chatHeadersCustomizationEnabled() && NekoConfig.chatBackShowUnread && !inPreviewMode;
+        if (enabled) {
+            MessagesController controller = getMessagesController();
+            // The folder projection can be empty during a reload or hide community members.
+            for (TLRPC.Dialog dialog : controller.getAllDialogs()) {
+                if (dialog.id == 0 || dialog.id == dialog_id || dialog.folder_id != 0
+                        || dialog instanceof TLRPC.TL_dialogFolder || dialog instanceof TLRPC.TL_dialogCommunity
+                        || controller.isNewsOnlyDialog(dialog.id)) continue;
+                // Mentions remain visible in muted chats, as in the main dialogs counter.
+                if (dialog.unread_mentions_count > 0) {
+                    count++;
+                    continue;
+                }
+                boolean forum = dialog.id < 0 && (controller.isForum(dialog.id)
+                        || controller.isMonoForumWithManageRights(dialog.id));
+                if (!forum && !dialog.unread_mark && dialog.unread_count <= 0) continue;
+                boolean unmuted = NekoConfig.chatBackIncludeMuted || !controller.isDialogMuted(dialog.id, 0);
+                if (dialog.unread_mark && unmuted) {
+                    count++;
+                    continue;
+                }
+                if (forum) {
+                    var loaded = controller.getTopicsController().getTopics(-dialog.id);
+                    if (loaded != null && !loaded.isEmpty()) {
+                        int[] topics = controller.getTopicsController().getForumUnreadCount(-dialog.id);
+                        if (topics[NekoConfig.chatBackIncludeMuted ? 0 : 3] > 0) count++;
+                        continue;
+                    }
+                }
+                if (unmuted && dialog.unread_count > 0) count++;
+            }
+        }
+        actionBar.setChatBackUnreadCount(enabled, count);
+    }
+
     public ChatActivityEnterView getChatActivityEnterView() {
         return chatActivityEnterView;
     }
@@ -25415,8 +25457,15 @@ if (feedIntegration != null) {
             if (chatActivityEnterView != null) {
                 chatActivityEnterView.updateSendButtonPaid();
             }
+        } else if (id == NotificationCenter.dialogsNeedReload || id == NotificationCenter.dialogsUnreadCounterChanged) {
+            updateChatBackUnread();
+        } else if (id == NotificationCenter.notificationsCountUpdated) {
+            if (args.length == 0 || Integer.valueOf(currentAccount).equals(args[0])) updateChatBackUnread();
         } else if (id == NotificationCenter.updateInterfaces) {
             int updateMask = (Integer) args[0];
+            if ((updateMask & (MessagesController.UPDATE_MASK_READ_DIALOG_MESSAGE | MessagesController.UPDATE_MASK_NEW_MESSAGE)) != 0) {
+                updateChatBackUnread();
+            }
             if ((updateMask & MessagesController.UPDATE_MASK_NAME) != 0 || (updateMask & MessagesController.UPDATE_MASK_CHAT_NAME) != 0 || (updateMask & MessagesController.UPDATE_MASK_EMOJI_STATUS) != 0) {
                 if (currentChat != null) {
                     TLRPC.Chat chat = getMessagesController().getChat(currentChat.id);
@@ -26893,6 +26942,7 @@ if (feedIntegration != null) {
                 replaceMessageObjects(messageObjects, loadIndex, false);
             });
         } else if (id == NotificationCenter.notificationsSettingsUpdated) {
+            updateChatBackUnread();
             updateTitleIcons();
             if (ChatObject.isChannel(currentChat) || UserObject.isReplyUser(currentUser) || currentUser != null && currentUser.id == UserObject.VERIFY) {
                 updateBottomOverlay();
@@ -27766,6 +27816,7 @@ if (feedIntegration != null) {
                 canApplyBoosts = (ChannelBoostsController.CanApplyBoost) args[1];
             }
         } else if (id == NotificationCenter.topicsDidLoaded) {
+            updateChatBackUnread();
             if (getMessagesController().isMonoForumWithManageRights(dialog_id)) {
                 if (avatarContainer != null) {
                     avatarContainer.updateSubtitle();
@@ -33541,6 +33592,7 @@ if (feedIntegration != null) {
     @Override
     public void setInPreviewMode(boolean value) {
         super.setInPreviewMode(value);
+        updateChatBackUnread();
         if (currentUser != null && audioCallIconItem != null) {
             TLRPC.UserFull userFull = getMessagesController().getUserFull(currentUser.id);
             if (userFull != null && userFull.phone_calls_available) {
@@ -33626,6 +33678,7 @@ if (feedIntegration != null) {
 
     @Override
     public void onResume() {
+        updateChatBackUnread();
         super.onResume();
         // Wallpaper render nodes may need recording again after a long pause.
         requestChatFadePreparation();
@@ -40701,6 +40754,7 @@ if (feedIntegration != null) {
         actionBar.nonIsland = nonIsland || NekoConfig.materialChatElements;
         actionBar.materialChatHeader = NekoConfig.materialChatElements;
         actionBar.m3ChatHeader = NekoConfig.useCustomHeaderPill() && !nonIsland;
+        updateChatBackUnread();
         actionBar.centerChatHeader = centered && placement == NekoConfig.AVATAR_PLACEMENT_CENTER;
         actionBar.textOnlyPill = textOnly;
         actionBar.avatarRightBigger = avatarOnRight && NekoConfig.useBiggerChatAvatar();

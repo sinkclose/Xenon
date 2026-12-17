@@ -250,6 +250,8 @@ public class NekoConfig {
     public static boolean iosBottomBar = false;
     public static boolean iosPopups = false;
     public static boolean material3Popups = false;
+    public static boolean chatBackIncludeMuted;
+    public static boolean chatBackShowUnread;
     public static boolean centerChatHeader = false;
     public static boolean centerTitle = false;
     public static boolean biggerAvatar = false;
@@ -625,6 +627,8 @@ public class NekoConfig {
             materialChatElements = preferences.getBoolean("materialChatElements", false);
             iosSliders = preferences.getBoolean("iosSliders", false);
             materialSliders = preferences.getBoolean("materialSliders", false) && !iosSliders;
+            chatBackIncludeMuted = preferences.getBoolean("chatBackIncludeMuted", false);
+            chatBackShowUnread = preferences.getBoolean("chatBackShowUnread", true);
             centerChatHeader = preferences.getBoolean("centerChatHeader", false);
             centerTitle = preferences.getBoolean("centerTitle", false);
             avatarPlacement = preferences.getInt("avatarPlacement", AVATAR_PLACEMENT_LEFT);
@@ -1095,6 +1099,18 @@ public class NekoConfig {
         if (iosPopups) material3Popups = false;
         ApplicationLoader.applicationContext.getSharedPreferences("nekoconfig", Activity.MODE_PRIVATE)
                 .edit().putBoolean("iosPopups", iosPopups).putBoolean("material3Popups", material3Popups).apply();
+    }
+
+    public static void toggleChatBackIncludeMuted() {
+        chatBackIncludeMuted = !chatBackIncludeMuted;
+        ApplicationLoader.applicationContext.getSharedPreferences("nekoconfig", Activity.MODE_PRIVATE)
+                .edit().putBoolean("chatBackIncludeMuted", chatBackIncludeMuted).apply();
+    }
+
+    public static void toggleChatBackShowUnread() {
+        chatBackShowUnread = !chatBackShowUnread;
+        ApplicationLoader.applicationContext.getSharedPreferences("nekoconfig", Activity.MODE_PRIVATE)
+                .edit().putBoolean("chatBackShowUnread", chatBackShowUnread).apply();
     }
 
     public static void toggleCenterChatHeader() {

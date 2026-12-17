@@ -49,6 +49,8 @@ public class NekoChatHeaderSettingsActivity extends BaseNekoSettingsActivity {
     private final int customizationRow = rowId++;
 
     private final int removeHeaderPillRow = rowId++;
+    private final int mutedRow = rowId++;
+    private final int showUnreadRow = rowId++;
     private final int centerHeaderRow = rowId++;
     private final int avatarPlacementRow = rowId++;
     private final int biggerAvatarRow = rowId++;
@@ -125,6 +127,11 @@ public class NekoChatHeaderSettingsActivity extends BaseNekoSettingsActivity {
 
         items.add(UItem.asHeader("Header"));
         items.add(UItem.asCheck(removeHeaderPillRow, "Remove header pill").setEnabled(NekoConfig.chatHeadersCustomizationEnabled()).setChecked(NekoConfig.material3ChatHeaders).slug("removeHeaderPill"));
+        items.add(UItem.asCheck(showUnreadRow, LocaleController.getString(R.string.ChatBackShowUnread)).setEnabled(NekoConfig.chatHeadersCustomizationEnabled()).setChecked(NekoConfig.chatBackShowUnread).slug("showUnread"));
+        if (NekoConfig.chatBackShowUnread) {
+            items.add(UItem.asCheck(mutedRow, LocaleController.getString(R.string.ChatBackIncludeMuted))
+                    .setEnabled(NekoConfig.chatHeadersCustomizationEnabled()).setChecked(NekoConfig.chatBackIncludeMuted).slug("includeMuted"));
+        }
         items.add(UItem.asCheck(centerHeaderRow, LocaleController.getString(R.string.CenterChatHeader)).setEnabled(NekoConfig.chatHeadersCustomizationEnabled()).setChecked(NekoConfig.centerChatHeader).slug("centerHeader"));
         items.add(UItem.asCheck(biggerAvatarRow, "Bigger avatar").setEnabled(NekoConfig.chatHeadersCustomizationEnabled()).setChecked(NekoConfig.biggerAvatar).slug("biggerAvatar"));
         items.add(UItem.asCheck(blurredFadeViewRow, LocaleController.getString(R.string.BlurredFadeView)).setChecked(NekoConfig.blurredFadeView).slug("blurredFadeView"));
@@ -252,6 +259,16 @@ public class NekoChatHeaderSettingsActivity extends BaseNekoSettingsActivity {
                 ((TextCheckCell) view).setChecked(NekoConfig.material3ChatHeaders);
             }
             updatePreview();
+        } else if (id == showUnreadRow) {
+            NekoConfig.toggleChatBackShowUnread();
+            listView.adapter.update(true);
+            if (view instanceof TextCheckCell) {
+                ((TextCheckCell) view).setChecked(NekoConfig.chatBackShowUnread);
+            }
+            updatePreview();
+        } else if (id == mutedRow) {
+            NekoConfig.toggleChatBackIncludeMuted();
+            listView.adapter.update(true);
         } else if (id == centerHeaderRow) {
             NekoConfig.toggleCenterChatHeader();
             if (view instanceof TextCheckCell) {
@@ -443,6 +460,7 @@ public class NekoChatHeaderSettingsActivity extends BaseNekoSettingsActivity {
 
         BackDrawable backDrawable = new BackDrawable(false);
         backDrawable.setColor(0xFFFFFFFF);
+        previewActionBar.setItemsColor(0xFFFFFFFF, false);
         previewActionBar.setBackButtonDrawable(backDrawable);
         backDrawable.setColor(0xFFFFFFFF);
         previewActionBar.addView(previewAvatar, 0, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT, 52, 0, 52, 0));
@@ -463,6 +481,7 @@ public class NekoChatHeaderSettingsActivity extends BaseNekoSettingsActivity {
         int placement = effectivePlacement();
         boolean textOnlyPill = previewCenter && placement != NekoConfig.AVATAR_PLACEMENT_CENTER;
         boolean avatarRight = placement == NekoConfig.AVATAR_PLACEMENT_RIGHT;
+        previewActionBar.setChatBackUnreadCount(NekoConfig.chatHeadersCustomizationEnabled() && NekoConfig.chatBackShowUnread, 7);
         previewActionBar.centerChatHeader = previewCenter && placement == NekoConfig.AVATAR_PLACEMENT_CENTER;
         previewActionBar.textOnlyPill = textOnlyPill;
         previewAvatar.setAvatarPlacement(placement);
