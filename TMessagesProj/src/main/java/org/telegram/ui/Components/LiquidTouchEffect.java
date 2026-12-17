@@ -356,7 +356,7 @@ public final class LiquidTouchEffect {
     }
 
     public void drawHeldLight(Canvas canvas, float cornerRadius, float inset) {
-        if (progress > 0f && !bounds.isEmpty() && org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS)) {
+        if (progress > 0f && !bounds.isEmpty()) {
             heldLight.setColor(0x00ffffff);
             heldLight.setAlpha(Math.round(16 * Math.min(1f, progress)));
             canvas.drawRoundRect(bounds.left + inset, bounds.top + inset, bounds.right - inset,
@@ -366,8 +366,9 @@ public final class LiquidTouchEffect {
 
     public void drawHighlight(Canvas canvas, float cornerRadius, float inset) {
         drawHeldLight(canvas, cornerRadius, inset);
-        if (zxc.iconic.xenon.NekoConfig.ios27LiquidGlass) {
-            if (!org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS)) return;
+        if (zxc.iconic.xenon.NekoConfig.ios27LiquidGlass
+                && org.telegram.messenger.SharedConfig.chatBlurEnabled()
+                && org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS)) {
             if (android.os.Build.VERSION.SDK_INT >= 36 && glowProgress > 0f) {
                 if (nativeGlow == null) {
                     if (onNativeGlowReady == null) onNativeGlowReady = this::invalidateHost;

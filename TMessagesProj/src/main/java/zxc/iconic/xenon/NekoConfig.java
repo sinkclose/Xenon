@@ -2258,6 +2258,16 @@ public class NekoConfig {
     public static int getGlassTintPercent() { return ios27LiquidGlass ? ios27GlassTintPercent : advancedGlassTintPercent; }
     public static int getGlassAlphaPercent() { return ios27LiquidGlass ? ios27GlassAlpha : advancedGlassAlpha; }
     public static float getGlassGlare() { return ios27LiquidGlass ? ios27GlassGlare : advancedGlassGlare; }
+    public static int getGlassRimMode() {
+        return ios27LiquidGlass ? ios27GlassGlareMode : glassGlareMode;
+    }
+
+    // Shared by flat surfaces and the outer edge of a merged group.
+    public static float getGlassRimStrength() {
+        if (!strokeOnViews || getGlassRimMode() == GLASS_GLARE_DISABLE) return 0f;
+        return ios27LiquidGlass ? getIos27GlassLightIntensity() : .165f;
+    }
+
     public static float getGlassGlareAngle() { return ios27LiquidGlass ? ios27GlassGlareAngle : advancedGlassGlareAngle; }
     public static int getIos27GlassRevision() { return ios27GlassRevision; }
     /** Radius of the shared filtered backdrop used to approximate the wider optical blur. */

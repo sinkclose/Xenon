@@ -12,7 +12,6 @@ import android.widget.ImageView;
 import android.animation.ValueAnimator;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
@@ -256,7 +255,7 @@ public final class IosBottomSearchView extends FrameLayout {
         float pressure = Math.min(1f, Math.max(puff, fieldTouch.getPressProgress()));
         boolean ready = pressure > .01f && tabs != null && isAttachedToWindow() && isShown() && getAlpha() >= .999f
                 && progress == 0f && !fieldBounds.isEmpty() && Build.VERSION.SDK_INT >= 33
-                && canvas.isHardwareAccelerated() && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);
+                && canvas.isHardwareAccelerated();
         if (ready && glassGroup == null) {
             glassGroup = org.telegram.ui.Components.blur3.drawable.LiquidGlassInputGroup.acquirePrepared(2, onGlassGroupReady);
         }
@@ -290,8 +289,7 @@ public final class IosBottomSearchView extends FrameLayout {
 
     @Override protected void onDraw(Canvas canvas) {
         final float closeAlpha = textProgress(progress);
-        final boolean grouped = closeAlpha > 0f && Build.VERSION.SDK_INT >= 33 && canvas.isHardwareAccelerated()
-                && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);
+        final boolean grouped = closeAlpha > 0f && Build.VERSION.SDK_INT >= 33 && canvas.isHardwareAccelerated();
         if (grouped && glassGroup == null) {
             glassGroup = org.telegram.ui.Components.blur3.drawable.LiquidGlassInputGroup.acquirePrepared(2, onGlassGroupReady);
             if (glassGroup != null) glassGroup.setPairMergeDistance(0, 1, AndroidUtilities.dp(6));

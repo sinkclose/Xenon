@@ -25,6 +25,7 @@ uniform float index;
 uniform float dispersion;
 uniform float angle;
 uniform float glare;
+uniform float rimStrength;
 uniform float glassAlpha;
 layout(color) uniform half4 shadow;
 uniform float shadowRadius;
@@ -467,9 +468,10 @@ half4 main(float2 p) {
     }
     color.rgb = min(half3(color.a), color.rgb + half3(min(touch, 0.35) * color.a));
     // Light follows the outer union normal, so no internal seam remains at the neck.
-    float light = ios27 > 0.5 || glare <= 0.0 || abs(s.d) >= 1.2 ? 0.0 : pow(abs(dot(grad, float2(cos(angle), sin(angle)))), max(0.1, glare));
+    float light = ios27 > 0.5 || rimStrength <= 0.0 || abs(s.d) >= 1.2 ? 0.0
+        : (glare <= 0.0 ? 1.0 : pow(abs(dot(grad, float2(cos(angle), sin(angle)))), glare));
     float rim = 1.0 - smoothstep(0.0, 1.2, abs(s.d));
-    color.rgb = min(half3(color.a), color.rgb + half3(light * rim * 0.165 * color.a));
+    color.rgb = min(half3(color.a), color.rgb + half3(light * rim * rimStrength * color.a));
     half4 body = color * half(coverage);
     half4 completed = completeOpticalSideStroke(body, p, key, darkMode, extent);
     if (ios27 > 0.5) completed = applyUnionPress(completed, p, coverage);

@@ -64,6 +64,30 @@ public final class GlassRimRenderer {
     private final int[] filterColors = new int[LAYERS];
     private final PorterDuffColorFilter[] filters = new PorterDuffColorFilter[LAYERS];
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private GlassRim flatRim;
+    private final float[] capsuleRadii = new float[8];
+
+    GlassRim configuredRim() {
+        float strength = NekoConfig.getGlassRimStrength();
+        if (strength <= 0f) return null;
+        float angle = NekoConfig.getGlassGlareAngle();
+        float sides = NekoConfig.getGlassRimMode() == NekoConfig.GLASS_GLARE_SOLID ? 1f : 0f;
+        float exponent = Math.max(.1f, NekoConfig.getGlassGlare());
+        int color = Color.argb(Math.round(255f * strength), 255, 255, 255);
+        if (flatRim == null || flatRim.lightAngle != angle || flatRim.ringColor != color
+                || flatRim.ringSides != sides || flatRim.ringExp != exponent) {
+            flatRim = new GlassRim(angle, 0, 0, 0, 0, Math.max(1f, org.telegram.messenger.AndroidUtilities.dpf2(.6f)), color, 1, 1, sides, exponent);
+        }
+        return flatRim;
+    }
+
+    public void drawFlatCapsule(Canvas canvas, RectF bounds, float radius) {
+        GlassRim edge = configuredRim();
+        if (edge == null) return;
+        java.util.Arrays.fill(capsuleRadii, radius);
+        draw(canvas, bounds.left, bounds.top, bounds.right, bounds.bottom, capsuleRadii, edge, 1f);
+    }
+
     private final float[] radii = new float[8];
     private final Rect dst = new Rect();
 

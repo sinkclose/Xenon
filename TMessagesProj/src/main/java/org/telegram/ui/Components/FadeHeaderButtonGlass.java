@@ -115,8 +115,8 @@ public final class FadeHeaderButtonGlass {
         backButton = back;
         boolean wasGrouped = grouped;
         grouped = false;
-        pressAnimations.sync(toolbar, NekoConfig.liquidChatElements && SharedConfig.chatBlurEnabled());
-        if (!SharedConfig.chatBlurEnabled() || searchVisible || actionModeVisible || !canvas.isHardwareAccelerated()
+        pressAnimations.sync(toolbar, NekoConfig.liquidChatElements);
+        if (searchVisible || actionModeVisible || !canvas.isHardwareAccelerated()
                 || !ViewPositionWatcher.computeRectInParent(bar, root, barInRoot)) {
             if (wasGrouped) for (Button button : active) button.view.invalidate();
             active.clear();
@@ -201,8 +201,9 @@ public final class FadeHeaderButtonGlass {
     }
 
     public boolean draw(Canvas canvas, View view, float cx, float cy) {
-        if (!SharedConfig.chatBlurEnabled() || !canvas.isHardwareAccelerated()) return false;
+        if (!canvas.isHardwareAccelerated()) return false;
         if (grouped) return true;
+        if (!SharedConfig.chatBlurEnabled()) return false;
         Button button = buttons.get(view == bar ? backButton : view);
         if (button == null || !active.contains(button)) return false;
         int save = canvas.save();

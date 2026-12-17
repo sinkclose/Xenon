@@ -714,12 +714,12 @@ public final class NavigationHeaderButtons {
             else source.setElementBlur();
         }
         if (present && !nativeChatControls) {
-            if (SharedConfig.chatBlurEnabled() && Build.VERSION.SDK_INT >= 33 && NekoConfig.liquidChatElements
+            if (Build.VERSION.SDK_INT >= 33 && NekoConfig.liquidChatElements
                     && union == null) {
                 union = LiquidGlassInputGroup.acquirePrepared(2, onUnionReady);
                 if (union != null) union.setPairMergeDistance(0, 1, AndroidUtilities.dp(12));
             }
-            if (SharedConfig.chatBlurEnabled() && Build.VERSION.SDK_INT >= 33 && NekoConfig.liquidChatElements && union != null) {
+            if (Build.VERSION.SDK_INT >= 33 && NekoConfig.liquidChatElements && union != null) {
                 // Group presence is opacity, never a shrinking mask (unlike composer controls).
                 union.draw(destination, members, bounds, surfaceAlpha, effects, null, null, false);
             } else for (int i = 0; i < 2; i++) {

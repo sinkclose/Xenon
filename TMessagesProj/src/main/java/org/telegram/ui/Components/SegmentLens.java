@@ -37,6 +37,7 @@ final class SegmentLens {
     private final int slop;
     private float center, width;
     private boolean initialized;
+    private final org.telegram.ui.Components.blur3.drawable.GlassRimRenderer flatEdge = new org.telegram.ui.Components.blur3.drawable.GlassRimRenderer();
     private final ControlLensMotion motion = new ControlLensMotion();
     private float lift, velocity, finger, start, shift;
     private long frame;
@@ -264,6 +265,7 @@ final class SegmentLens {
                 fill.setColor(Theme.isCurrentThemeDark() ? Color.WHITE : Color.BLACK);
                 fill.setAlpha(30);
                 canvas.drawRoundRect(bounds, r, r, fill);
+                flatEdge.drawFlatCapsule(canvas, bounds, r);
             }
             return;
         }
@@ -331,6 +333,7 @@ final class SegmentLens {
             }
             fill.setColor(Theme.isCurrentThemeDark() ? 0x1affffff : 0x1a000000);
             canvas.drawRoundRect(bounds, radius, radius, fill);
+            flatEdge.drawFlatCapsule(canvas, bounds, radius);
             save = canvas.save();
             canvas.clipPath(clip);
             foreground(canvas, true);

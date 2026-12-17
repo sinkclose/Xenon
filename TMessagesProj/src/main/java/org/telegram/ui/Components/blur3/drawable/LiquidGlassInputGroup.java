@@ -123,7 +123,8 @@ public final class LiquidGlassInputGroup {
         BlurredBackgroundDrawable center = members[sourceIndex];
         Arrays.fill(opacity, 0f);
         Arrays.fill(glows, 0f);
-        boolean refractive = SharedConfig.chatBlurEnabled() && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);
+        boolean blurEnabled = SharedConfig.chatBlurEnabled();
+        boolean refractive = blurEnabled && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);
         boolean ios27 = NekoConfig.ios27LiquidGlass && refractive;
         if (!materialModeKnown || previousGlassEnabled != refractive || previousIos27 != ios27) {
             materialModeKnown = true;
@@ -190,7 +191,7 @@ public final class LiquidGlassInputGroup {
             if (refractive && !NekoConfig.isAdvancedGlassEnabled() && BlurredBackgroundProviderImpl.isBlackWhiteTintEnabled()) {
                 tint *= Math.max(0f, Math.min(1f, NekoConfig.getGlassTintPercent() / 100f));
             }
-            float a = Color.alpha(color) / 255f * tint;
+            float a = blurEnabled ? Color.alpha(color) / 255f * tint : 1f;
             colors[j] = Color.red(color) / 255f * a;
             colors[j + 1] = Color.green(color) / 255f * a;
             colors[j + 2] = Color.blue(color) / 255f * a; colors[j + 3] = a;
@@ -199,12 +200,12 @@ public final class LiquidGlassInputGroup {
                 float originY = y - (origins == null ? 0f : origins[i * 2 + 1]);
                 if (ios27) effects[i].writeIos27Glow(glows, j, originX, originY);
                 else effects[i].writeGlow(glows, j, originX, originY);
-                touchActive |= refractive && opacity[i] > 0f && glows[j + (ios27 ? 2 : 3)] > 0f;
+                touchActive |= opacity[i] > 0f && glows[j + (ios27 ? 2 : 3)] > 0f;
             }
         }
         updateArrayUniforms();
         updateScalar("refractive", refractive ? 1f : 0f);
-        updateScalar("touchActive", refractive && touchActive ? 1f : 0f);
+        updateScalar("touchActive", touchActive ? 1f : 0f);
         boolean blurPlane = ios27 && NekoConfig.ios27GlassBlur > 0;
         updateScalar("backdropBlur", blurPlane ? 1f : 0f);
         updateScalar("blurFillWeight", NekoConfig.getIos27BlurFillWeight());
@@ -224,7 +225,9 @@ public final class LiquidGlassInputGroup {
         updateScalar("index", Math.max(1.001f, center.getLiquidIndexInternal()));
         updateScalar("dispersion", Math.max(0f, Math.min(1f, NekoConfig.getGlassDispersion())));
         updateScalar("angle", (float) Math.toRadians(NekoConfig.getGlassGlareAngle()));
-        updateScalar("glare", refractive ? Math.max(0f, NekoConfig.getGlassGlare()) : 0f);
+        updateScalar("glare", NekoConfig.getGlassRimMode() == NekoConfig.GLASS_GLARE_SOLID
+                ? 0f : Math.max(.1f, NekoConfig.getGlassGlare()));
+        updateScalar("rimStrength", NekoConfig.getGlassRimStrength());
         // Backdrop blur opacity is resolved before the union refracts the image.
         updateScalar("glassAlpha", 1f);
         int shadowColor = NekoConfig.ios27LiquidGlass
@@ -236,8 +239,8 @@ public final class LiquidGlassInputGroup {
             effectDirty = true;
         }
         updateScalar("shadowRadius", ios27 ? AndroidUtilities.dpf2(15f) : Math.max(1f, center.getShadowRadiusInternal()));
-        GlassSource source = center.getSource();
-        source.prepareToDraw();
+        GlassSource source = blurEnabled ? center.getGroupSource() : null;
+        if (source != null) source.prepareToDraw();
         // Sample the shared backdrop in host coordinates; spring movement affects shapes only.
         float sourceX = center.getSourceOffsetX() - (sourceOrigins == null ? 0f : sourceOrigins[sourceIndex * 2]);
         float sourceY = center.getSourceOffsetY() - (sourceOrigins == null ? 0f : sourceOrigins[sourceIndex * 2 + 1]);
@@ -283,6 +286,20 @@ public final class LiquidGlassInputGroup {
 
     private void recordBackdrop(GlassSource source, float left, float top, int width, int height,
                                 boolean blurPlane, float blurOpacity) {
+        // With blur off the shader only needs a canvas for the union mask.
+        // Never replay a retained backdrop from the previously enabled mode.
+        if (source == null) {
+            if (recordedSource != null || !node.hasDisplayList() || recordedWidth != width || recordedHeight != height) {
+                node.setPosition(0, 0, width, height);
+                Canvas solid = node.beginRecording();
+                solid.drawColor(Color.BLACK);
+                node.endRecording();
+                recordedSource = null;
+                recordedWidth = width;
+                recordedHeight = height;
+            }
+            return;
+        }
         long sourceKey = source.retainedDrawCommandsKey();
         if (sourceKey >= 0 && node.hasDisplayList() && recordedSource == source && recordedSourceKey == sourceKey
                 && recordedSourceLeft == left && recordedSourceTop == top

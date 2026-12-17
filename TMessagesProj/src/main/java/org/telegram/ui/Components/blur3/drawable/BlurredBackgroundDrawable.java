@@ -523,16 +523,22 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     private void drawRim(Canvas canvas, float alpha) {
-        if (zxc.iconic.xenon.NekoConfig.disableGlassGlare || !zxc.iconic.xenon.NekoConfig.strokeOnViews
-                || !org.telegram.messenger.SharedConfig.chatBlurEnabled()
+        GlassRim edge;
+        if (!org.telegram.messenger.SharedConfig.chatBlurEnabled()
                 || !org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS)) {
-            return;
+            if (!liquidGlassEffectAllowed && rim == null) return;
+            edge = rimRenderer.configuredRim();
+            if (edge == null) return;
+            if (rim != null) edge = rim;
+        } else {
+            if (zxc.iconic.xenon.NekoConfig.disableGlassGlare || !zxc.iconic.xenon.NekoConfig.strokeOnViews) return;
+            edge = getRim();
         }
         final Rect r = boundProps.boundsWithPadding;
         if (boundProps.hasArrow()) {
-            rimRenderer.drawPath(canvas, boundProps.path, boundProps.shapeKey, r.left, r.top, r.right, r.bottom, getRim(), alpha);
+            rimRenderer.drawPath(canvas, boundProps.path, boundProps.shapeKey, r.left, r.top, r.right, r.bottom, edge, alpha);
         } else {
-            rimRenderer.draw(canvas, r.left, r.top, r.right, r.bottom, boundProps.radii, getRim(), alpha);
+            rimRenderer.draw(canvas, r.left, r.top, r.right, r.bottom, boundProps.radii, edge, alpha);
         }
     }
 
@@ -868,7 +874,12 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     private boolean isLiquidGlassEffectEnabled() {
-        return liquidGlassEffectAllowed && getGlassSettings().isLiquidGlassEnabled && Build.VERSION.SDK_INT >= 33;
+        return liquidGlassEffectAllowed && getGlassSettings().isBlurEnabled && getGlassSettings().isLiquidGlassEnabled && Build.VERSION.SDK_INT >= 33;
+    }
+
+    GlassSource getGroupSource() {
+        checkGlassSettings();
+        return pickSource();
     }
 
     private GlassSource pickSource() {
