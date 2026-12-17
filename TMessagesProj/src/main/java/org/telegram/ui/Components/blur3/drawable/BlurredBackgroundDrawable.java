@@ -331,6 +331,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     int getBackgroundColorInternal() {
+        checkThemeColors();
+        checkGlassSettings();
         return backgroundColor;
     }
 
@@ -885,7 +887,19 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     /** Drawables drawn by hand are not reached by the engine: they see a change of the settings when drawn. */
+    private int tintSignature = -1;
+
     private void checkGlassSettings() {
+        // Tint sliders do not toggle GlassSettings.isLiquidGlassEnabled. Refresh
+        // cached provider colors even when the underlying source stays the same.
+        int signature = zxc.iconic.xenon.NekoConfig.getGlassTintPercent()
+                | (zxc.iconic.xenon.NekoConfig.ios27LiquidGlass ? 128 : 0)
+                | (zxc.iconic.xenon.NekoConfig.isAdvancedGlassEnabled() ? 256 : 0)
+                | (org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.isBlackWhiteTintEnabled() ? 512 : 0);
+        if (signature != tintSignature) {
+            tintSignature = signature;
+            updateColors();
+        }
         final int generation = GlassEngine.getGlassSettingsGenerationId();
         if (glassSettingsGeneration != generation) {
             glassSettingsGeneration = generation;
