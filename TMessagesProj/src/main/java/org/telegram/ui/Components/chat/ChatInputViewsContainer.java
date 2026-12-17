@@ -112,9 +112,7 @@ public class ChatInputViewsContainer extends FrameLayout implements LiquidTouchD
         if (iosLiquidEffects != null) for (LiquidTouchEffect effect : iosLiquidEffects) effect.reset();
         iosLiquidEffects = enabled ? new LiquidTouchEffect[] {
                 new LiquidTouchEffect(this), new LiquidTouchEffect(this), new LiquidTouchEffect(this)} : null;
-        if (iosLiquidEffects != null) for (LiquidTouchEffect effect : iosLiquidEffects) effect.setDragStrength(1.65f);
         liquidTouch = enabled ? new LiquidTouchEffect(this) : null;
-        if (liquidTouch != null) liquidTouch.setDragStrength(1.65f);
         if (!enabled) liquidPressAnimations.restore();
     }
 

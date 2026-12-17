@@ -16,7 +16,6 @@ public class LiquidCaptionLayout extends FrameLayout implements LiquidTouchDispa
 
     public LiquidCaptionLayout(Context context) {
         super(context);
-        liquidTouch.setDragStrength(1.65f);
         setClipChildren(false);
         setClipToPadding(false);
     }

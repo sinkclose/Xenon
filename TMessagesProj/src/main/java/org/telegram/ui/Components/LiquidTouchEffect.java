@@ -43,7 +43,7 @@ public final class LiquidTouchEffect {
     private org.telegram.ui.Components.blur3.GlasmioPressEffect nativeGlow;
     private Runnable onNativeGlowReady;
     private float dragStrength = 1f;
-    private float pressStrength = 1f;
+    private float pressStrength = .66f;
     private float pressDamping = .5f, pressStiffness = 300f;
     private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path glowClip = new Path();
@@ -249,12 +249,14 @@ public final class LiquidTouchEffect {
         translationX = translationY = 0f;
         if (bounds.isEmpty() || (progress == 0f && offsetX == 0f && offsetY == 0f)) return;
         float width = bounds.width(), height = bounds.height();
-        float min = Math.min(width, height), max = Math.max(width, height);
-        float dragScale = Math.min(0.12f, AndroidUtilities.dpf2(4f) / height);
+        // Match the channel's two 44dp buttons with a shared 6dp hit margin.
+        // Transfer edge travel in pixels so narrow buttons and wide fields stretch equally.
+        float min = AndroidUtilities.dp(56), max = min + AndroidUtilities.dp(44);
+        float dragScale = AndroidUtilities.dpf2(4f) / min;
         float scale = 1f + dragScale * pressStrength * progress;
         double angle = Math.atan2(offsetY, offsetX);
-        float stretchX = .70f * dragScale * dragStrength * (float) Math.abs(Math.cos(angle) * offsetX / max) * Math.min(width / height, 1f);
-        float stretchY = .70f * dragScale * dragStrength * (float) Math.abs(Math.sin(angle) * offsetY / max) * Math.min(height / width, 1f);
+        float stretchX = .70f * dragScale * dragStrength * (float) Math.abs(Math.cos(angle) * offsetX / max) * max / width;
+        float stretchY = .70f * dragScale * dragStrength * (float) Math.abs(Math.sin(angle) * offsetY / max) * min / max * min / height;
         scaleX = scale + stretchX;
         scaleY = scale + stretchY;
         // Keep the trailing edge anchored while stretching toward the finger.
