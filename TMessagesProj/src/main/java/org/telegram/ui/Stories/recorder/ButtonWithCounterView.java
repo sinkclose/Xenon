@@ -594,7 +594,7 @@ public class ButtonWithCounterView extends FrameLayout implements Loadable, Them
 
         if (loadingT > 0) {
             if (loadingDrawable == null) {
-                loadingDrawable = new CircularProgressDrawable(text.getTextColor());
+                loadingDrawable = new CircularProgressDrawable(dp(22), dp(2), text.getTextColor());
             }
             if (scaleLoading) {
                 loadingDrawable.setBounds(0, 0, getWidth(), getHeight());

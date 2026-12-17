@@ -25,6 +25,49 @@ import androidx.core.content.FileProvider;
 import zxc.iconic.xenon.NekoConfig;
 
 public class CloudSettingsHelper {
+    private static final class SaveIndicator implements org.telegram.messenger.NotificationCenter.NotificationCenterDelegate,
+            android.view.View.OnAttachStateChangeListener, Runnable {
+        private final ButtonWithCounterView button;
+        private final org.telegram.messenger.NotificationCenter center;
+        private final long user;
+        private String caption;
+
+        SaveIndicator(ButtonWithCounterView button, int account) {
+            this.button = button;
+            user = org.telegram.messenger.UserConfig.getInstance(account).getClientUserId();
+            center = org.telegram.messenger.NotificationCenter.getInstance(account);
+            button.setEnabled(false);
+            button.setLoading(true);
+            button.addOnAttachStateChangeListener(this);
+            center.addObserver(this, org.telegram.messenger.NotificationCenter.messageReceivedByServer);
+            caption = AutoBackupService.saveNow(account);
+            if (caption == null) run();
+            else AndroidUtilities.runOnUIThread(this, 120_000);
+        }
+
+        @Override public void didReceivedNotification(int id, int account, Object... args) {
+            if (args.length > 2 && args[2] instanceof org.telegram.tgnet.TLRPC.Message message
+                    && message.dialog_id == user && caption != null && caption.equals(message.message)) finish();
+        }
+
+        @Override public void onViewAttachedToWindow(android.view.View view) {}
+        @Override public void onViewDetachedFromWindow(android.view.View view) { finish(); }
+
+        @Override public void run() {
+            finish();
+            BulletinFactory.global().createSimpleBulletin(R.raw.chats_infotip,
+                    LocaleController.getString(R.string.XenonBackupSaveFailed)).show();
+        }
+
+        private void finish() {
+            AndroidUtilities.cancelRunOnUIThread(this);
+            center.removeObserver(this, org.telegram.messenger.NotificationCenter.messageReceivedByServer);
+            button.removeOnAttachStateChangeListener(this);
+            button.setLoading(false);
+            button.setEnabled(true);
+        }
+    }
+
 
     private static final class InstanceHolder {
         private static final CloudSettingsHelper instance = new CloudSettingsHelper();
@@ -53,11 +96,8 @@ public class CloudSettingsHelper {
         ButtonWithCounterView saveButton = new ButtonWithCounterView(context, true, resourcesProvider).setRound();
         saveButton.setText(LocaleController.getString(R.string.XenonSaveToSavedMessages), false);
         linearLayout.addView(saveButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 0, 16, 0));
-        saveButton.setOnClickListener(view -> {
-            String caption = AutoBackupService.saveNow(AutoBackupService.targetAccount(parentFragment.getCurrentAccount()));
-            BulletinFactory.global().createSimpleBulletin(R.raw.chats_infotip,
-                    LocaleController.getString(caption == null ? R.string.XenonBackupSaveFailed : R.string.XenonBackupQueued)).show();
-        });
+        saveButton.setOnClickListener(view -> new SaveIndicator(saveButton,
+                AutoBackupService.targetAccount(parentFragment.getCurrentAccount())));
         saveButton.setOnLongClickListener(view -> {
             try {
                 String json = NekoConfig.exportConfigs();
