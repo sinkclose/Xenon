@@ -3829,7 +3829,12 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         }
 
         final int[] counts = sharedMediaPreloader.getLastMediaCount();
-        final ArrayList<MessageObject> messages = sharedMediaPreloader.getSharedMediaData()[0].messages;
+        SharedMediaData data = sharedMediaData[0];
+        data.sections.clear();
+        data.sectionArrays.clear();
+        data.fastScrollPeriods.clear();
+        data.setMaxId(1, Integer.MAX_VALUE);
+        data.setEndReached(1, mergeDialogId == 0);
         sharedMediaData[0].setTotalCount(1, 0);
         if (sharedMediaData[0].filterType == FILTER_PHOTOS_AND_VIDEOS) {
             sharedMediaData[0].setTotalCount(0, counts[0]);
@@ -3842,21 +3847,19 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         jumpToDate(0, DialogObject.isEncryptedDialog(dialog_id) ? Integer.MIN_VALUE : Integer.MAX_VALUE, 0, true);
         loadFastScrollData(false);
         delegate.updateSelectedMediaTabText();
-        boolean enc = DialogObject.isEncryptedDialog(dialog_id);
-        for (int i = 0; i < messages.size(); i++) {
-            MessageObject messageObject = messages.get(i);
-            if (sharedMediaData[0].filterType == FILTER_PHOTOS_AND_VIDEOS) {
-                sharedMediaData[0].addMessage(messageObject, 0, false, enc);
-            } else if (sharedMediaData[0].filterType == FILTER_PHOTOS_ONLY) {
-                if (messageObject.isPhoto()) {
-                    sharedMediaData[0].addMessage(messageObject, 0, false, enc);
-                }
-            } else {
-                if (!messageObject.isPhoto()) {
-                    sharedMediaData[0].addMessage(messageObject, 0, false, enc);
-                }
-            }
-        }
+        // A preloaded mixed page may contain gaps. Start each filter at its own newest item.
+        data.min_id = DialogObject.isEncryptedDialog(dialog_id) ? Integer.MAX_VALUE : 0;
+        data.startReached = true;
+        data.loadingAfterFastScroll = false;
+        data.loading = true;
+        profileActivity.getMediaDataController().loadMedia(dialog_id, 50, 0, 0, photoVideoLoadType(),
+                topicId, 1, profileActivity.getClassGuid(), data.requestIndex, null, null);
+    }
+
+    private int photoVideoLoadType() {
+        if (sharedMediaData[0].filterType == FILTER_PHOTOS_ONLY) return MediaDataController.MEDIA_PHOTOS_ONLY;
+        if (sharedMediaData[0].filterType == FILTER_VIDEOS_ONLY) return MediaDataController.MEDIA_VIDEOS_ONLY;
+        return MediaDataController.MEDIA_PHOTOVIDEO;
     }
 
     private MediaPage getMediaPage(int type) {
@@ -6093,8 +6096,12 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             int type = (Integer) args[4];
             boolean fromStart = (boolean) args[6];
 
+            int loadType = type;
             if (type == 6 || type == 7) {
                 type = 0;
+            }
+            if (type == 0 && (loadType != photoVideoLoadType() || requestIndex != sharedMediaData[0].requestIndex)) {
+                return;
             }
 
             if (guid == profileActivity.getClassGuid() && requestIndex == sharedMediaData[type].requestIndex) {
@@ -6179,7 +6186,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 }
                 if (!fromStart && loadIndex == 0 && sharedMediaData[type].endReached[loadIndex] && mergeDialogId != 0) {
                     sharedMediaData[type].loading = true;
-                    profileActivity.getMediaDataController().loadMedia(mergeDialogId, 50, sharedMediaData[type].max_id[1], 0, type, topicId, 1, profileActivity.getClassGuid(), sharedMediaData[type].requestIndex, null, null);
+                    profileActivity.getMediaDataController().loadMedia(mergeDialogId, 50, sharedMediaData[type].max_id[1], 0, loadType, topicId, 1, profileActivity.getClassGuid(), sharedMediaData[type].requestIndex, null, null);
                 }
                 if (adapter != null) {
                     RecyclerListView listView = null;
