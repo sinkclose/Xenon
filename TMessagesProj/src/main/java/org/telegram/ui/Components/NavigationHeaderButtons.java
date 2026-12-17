@@ -313,7 +313,7 @@ public final class NavigationHeaderButtons {
         final boolean leading;
         ViewGroup colorBar;
         boolean positioned;
-        float x, y, sx = 1, sy = 1;
+        float x, y, surfaceWidth, sx = 1, sy = 1;
         Group(boolean leading) {
             this.leading = leading;
             motion = new HeaderButtonGroupMotion(!leading);
@@ -417,15 +417,28 @@ public final class NavigationHeaderButtons {
             sy = motion.shellScale(height, AndroidUtilities.dp(16), false, animate);
             float kick = animate ? motion.kick.value : 0;
             float cx = x + width / 2 + kick, cy = y + height / 2;
-            bounds[index].set(cx - width * sx / 2, cy - height * sy / 2, cx + width * sx / 2, cy + height * sy / 2);
+            // The avatar still owns its hit target and icon slot. Only the
+            // preceding actions share a surface when the portrait is enlarged.
+            surfaceWidth = width;
+            Icon avatar = leading ? null : icons.get("chat:avatar");
+            if (avatar != null && avatar.bar instanceof ActionBar bar && bar.avatarRightBigger) {
+                surfaceWidth = 0;
+                for (Icon icon : icons.values()) {
+                    if (icon == avatar || icon.action == null) continue;
+                    surfaceWidth = Math.max(surfaceWidth, motion.layerLeft(icon.motion) + icon.motion.width);
+                }
+                surfaceWidth = Math.min(width, surfaceWidth);
+            }
+            float left = cx - width * sx / 2;
+            bounds[index].set(left, cy - height * sy / 2, left + surfaceWidth * sx, cy + height * sy / 2);
             press.setBounds(bounds[index].left, bounds[index].top, bounds[index].right, bounds[index].bottom);
-            surface.setBounds(Math.round(x), Math.round(y), Math.round(x + width), Math.round(y + height));
+            surface.setBounds(Math.round(x), Math.round(y), Math.round(x + surfaceWidth), Math.round(y + height));
             surface.updateColors();
             surface.setAlpha(255);
             press.mapBounds(bounds[index], bounds[index]);
             LiquidTouchEffect.updateBackground(surface, press, 0, 0);
             alpha[index] = clamp(motion.presence.value);
-            surfaceAlpha[index] = alpha[index] * clamp(surfacePresence.value);
+            surfaceAlpha[index] = surfaceWidth > 0 ? alpha[index] * clamp(surfacePresence.value) : 0f;
         }
 
         void drawIcons(Canvas canvas, int index) {
@@ -714,7 +727,7 @@ public final class NavigationHeaderButtons {
                     destination.scale(group.sx, group.sy, group.motion.width.value / 2, AndroidUtilities.dp(22));
                     plain.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
                     plain.setAlpha(Math.round(255 * surfaceAlpha[i]));
-                    destination.drawRoundRect(0, 0, group.motion.width.value, AndroidUtilities.dp(44),
+                    destination.drawRoundRect(0, 0, group.surfaceWidth, AndroidUtilities.dp(44),
                             AndroidUtilities.dp(22), AndroidUtilities.dp(22), plain);
                     destination.restoreToCount(save);
                 } else {

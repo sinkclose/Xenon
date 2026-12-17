@@ -339,7 +339,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     }
 
     public boolean hasChatNavigationSurface(boolean leading) {
-        return !nonIsland && (leading || !doNotDrawGlassMenu && !avatarRightBigger && !glassOnlyBack);
+        return !nonIsland && (leading || !doNotDrawGlassMenu && !glassOnlyBack);
     }
 
     public boolean isChatNavigationAvatar(View action) {
@@ -3383,6 +3383,20 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     private void setMenuGlassBounds(int menuWidth, int top, int bottom) {
         if (!actionModeVisible && getSearchFactor() == 0f && menu != null) {
+            if (avatarRightBigger) {
+                float first = Float.POSITIVE_INFINITY, last = Float.NEGATIVE_INFINITY;
+                for (int i = 0; i < menu.getChildCount(); i++) {
+                    View child = menu.getChildAt(i);
+                    if (child.getVisibility() != VISIBLE || isChatNavigationAvatar(child)) continue;
+                    float center = menu.getX() + child.getX() + child.getWidth() / 2f;
+                    first = Math.min(first, center);
+                    last = Math.max(last, center);
+                }
+                int radius = (bottom - top) / 2;
+                if (first > last) glassDrawableMenu.setBounds(0, 0, 0, 0);
+                else glassDrawableMenu.setBounds(Math.round(first) - radius, top, Math.round(last) + radius, bottom);
+                return;
+            }
             View onlyAction = null;
             for (int i = 0; i < menu.getChildCount(); i++) {
                 View child = menu.getChildAt(i);
@@ -3499,7 +3513,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
         if (glassDrawableMenu != null) {
             setMenuGlassBounds(menuWidth, t, b);
-            glassDrawableMenu.setAlpha(menuWidth > 0 && !doNotDrawGlassMenu
+            if (liquidMenu != null && avatarRightBigger) {
+                android.graphics.Rect bounds = glassDrawableMenu.getBounds();
+                liquidMenu.setBounds(bounds.left, bounds.top, bounds.right, bounds.bottom);
+            }
+            glassDrawableMenu.setAlpha(menuWidth > 0 && !doNotDrawGlassMenu && !glassDrawableMenu.getBounds().isEmpty()
                     ? (hasForcedMenuWidth ? 255 : (int) (255 * animatorHasMenuItems.getFloatValue())) : 0);
         }
     }
@@ -3568,7 +3586,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             if (liquidTouchAllowed()) liquidBack.drawHighlight(canvas, dp(23), dp(6));
             if (save != -1) canvas.restoreToCount(save);
         }
-        if (!navigationButtonsOwned && !materialActivityHeader && !externalHeaderFade && glassDrawableMenu != null && menuWidth > 0 && !nonIsland && !glassOnlyBack && !doNotDrawGlassMenu && !avatarRightBigger && !liquidGlassGroupDrawn && !isMenuPillInOverlay()) {
+        if (!navigationButtonsOwned && !materialActivityHeader && !externalHeaderFade && glassDrawableMenu != null && menuWidth > 0 && !nonIsland && !glassOnlyBack && !doNotDrawGlassMenu && !glassDrawableMenu.getBounds().isEmpty() && !liquidGlassGroupDrawn && !isMenuPillInOverlay()) {
             setMenuGlassBounds(menuWidth, t, b);
             glassDrawableMenu.setAlpha(hasForcedMenuWidth ? 255 : (int) (255 * animatorHasMenuItems.getFloatValue()));
             boolean liquidSelection = actionModeVisible && actionMode != null && liquidTouchAllowed();
