@@ -186,12 +186,16 @@ public final class ActivityHeadersController {
         ((View) scrolling.getParent()).getLocationInWindow(scrollLocation);
         overlay.getLocationInWindow(overlayLocation);
         final long state = buttonCaptureState(color);
-        if (buttonBackdropRecorded && buttonBackdropState == state && !scrolling.isDirty()) return;
+        if (buttonBackdropRecorded && buttonBackdropState == state && !scrolling.isDirty()
+                && !ProgressiveFadeBlurController.glassFadeDirty(blur, plain)) return;
         android.graphics.Canvas backdrop = buttonSource.beginRecording(overlay.getWidth(), overlay.getHeight());
         try {
             backdrop.drawColor(color);
+            int save = backdrop.save();
             backdrop.translate(scrollLocation[0] - overlayLocation[0], scrollLocation[1] - overlayLocation[1]);
             capture.capture(backdrop, scrolling);
+            backdrop.restoreToCount(save);
+            ProgressiveFadeBlurController.drawGlassFades(backdrop, overlay, blur, plain);
         } finally {
             buttonSource.endRecording();
         }
@@ -335,7 +339,6 @@ public final class ActivityHeadersController {
             if (org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS)) {
                 buttonSource.setGlassBlur(AndroidUtilities.dp(8));
             } else buttonSource.setElementBlur();
-            updateButtonBackdrop(Theme.getColor(Theme.key_windowBackgroundGray, fragment.getResourceProvider()));
             bar.setFadeButtonGlass(buttonGlass);
         } else bar.setFadeButtonGlass(null);
         bar.setTranslationY(material ? AndroidUtilities.dp(4) : 0);
@@ -362,6 +365,7 @@ public final class ActivityHeadersController {
                 blur.invalidate();
             } else blur.stopContinuousUpdates();
         }
+        if (buttonSource != null && fade && !material) updateButtonBackdrop(color);
         float currentDistance = distance();
         if (currentDistance != lastDistance) {
             overlay.removeCallbacks(settle);

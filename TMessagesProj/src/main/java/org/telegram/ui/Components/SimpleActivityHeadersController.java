@@ -263,11 +263,13 @@ public final class SimpleActivityHeadersController {
     private void updateButtonBackdrop(int color) {
         if (host.getWidth() <= 0 || host.getHeight() <= 0) return;
         final long state = buttonCaptureState(color);
-        if (buttonBackdropRecorded && buttonBackdropState == state && !scrolling.isDirty()) return;
+        if (buttonBackdropRecorded && buttonBackdropState == state && !scrolling.isDirty()
+                && !ProgressiveFadeBlurController.glassFadeDirty(blur, plain)) return;
         Canvas backdrop = buttonSource.beginRecording(host.getWidth(), host.getHeight());
         try {
             backdrop.drawColor(color);
             captureScrolling(backdrop);
+            ProgressiveFadeBlurController.drawGlassFades(backdrop, host, blur, plain);
         } finally {
             buttonSource.endRecording();
         }
@@ -483,7 +485,6 @@ public final class SimpleActivityHeadersController {
             } else {
                 buttonSource.setElementBlur();
             }
-            updateButtonBackdrop(color);
             bar.setFadeButtonGlass(buttonGlass);
         } else {
             bar.setFadeButtonGlass(null);
@@ -509,6 +510,7 @@ public final class SimpleActivityHeadersController {
             } else blur.stopContinuousUpdates();
         }
 
+        if (buttonSource != null && fade && !material) updateButtonBackdrop(color);
         final float currentDistance = distance();
         if (currentDistance != lastDistance) {
             host.removeCallbacks(settle);

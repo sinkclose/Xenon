@@ -17,6 +17,7 @@ import org.telegram.utils.glass.source.GlassSourceColor;
 import org.telegram.ui.Components.blur3.capture.IBlur3Capture;
 import org.telegram.utils.glass.source.GlassSourceRenderNode;
 import org.telegram.ui.Components.chat.layouts.ChatActivityFadeView;
+import org.telegram.ui.Components.chat.ViewPositionWatcher;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -300,6 +301,36 @@ public class ProgressiveFadeBlurController {
     public void setFadeViewVisibility(int visibility) {
         fadeViewRequestedVisibility = visibility;
         fadeView.setVisibility(isEnabled() ? visibility : View.GONE);
+    }
+
+    public static void drawGlassFades(Canvas canvas, ViewGroup root, ProgressiveFadeBlurController blur, View overlay) {
+        if (blur != null) drawGlassFade(canvas, root, blur.fadeView);
+        drawGlassFade(canvas, root, overlay);
+    }
+
+    private static void drawGlassFade(Canvas canvas, ViewGroup root, View layer) {
+        if (layer == null || layer.getVisibility() != View.VISIBLE || layer.getAlpha() <= 0f || layer.getParent() == null) return;
+        int save = canvas.save();
+        try {
+            if (layer.getParent() != root) {
+                if (!(layer.getParent() instanceof View)) return;
+                RectF parent = new RectF();
+                if (!ViewPositionWatcher.computeRectInParent((View) layer.getParent(), root, parent)) return;
+                canvas.translate(parent.left, parent.top);
+            }
+            canvas.translate(layer.getLeft(), layer.getTop());
+            canvas.concat(layer.getMatrix());
+            if (!canvas.clipRect(0, 0, layer.getWidth(), layer.getHeight())) return;
+            if (layer.getAlpha() < 1f) canvas.saveLayerAlpha(null, Math.round(255 * layer.getAlpha()));
+            layer.draw(canvas);
+        } finally {
+            canvas.restoreToCount(save);
+        }
+    }
+
+    public static boolean glassFadeDirty(ProgressiveFadeBlurController blur, View plain) {
+        return plain != null && plain.getVisibility() == View.VISIBLE && plain.isDirty()
+                || blur != null && blur.fadeView.getVisibility() == View.VISIBLE && blur.fadeView.isDirty();
     }
 
     public void setFlipped(boolean flipped) {
