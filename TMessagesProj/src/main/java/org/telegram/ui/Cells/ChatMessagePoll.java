@@ -128,6 +128,7 @@ class ChatMessagePoll {
     private boolean animateAnswer;
     boolean animateAnswerAlpha;
     private long voteLastUpdateTime;
+    private final org.telegram.ui.Components.LoadingRing loadingRing = new org.telegram.ui.Components.LoadingRing();
     private float voteRadOffset;
     private boolean pressedVoteIsMedia;
     int mediaPressedIndex = PollAttachedMediaPack.INDEX_NONE;
@@ -1891,7 +1892,7 @@ class ChatMessagePoll {
                         Theme.chat_instantViewRectPaint.setAlpha((int) ((255 - buttonAlpha) * oldAlpha));
                     }
                     cell.rect.set(-dp(todoAllowed ? 35 : 22) - dp(8.5f), dp(9) - dp(8.5f), -dp(23) + dp(8.5f), dp(9) + dp(8.5f));
-                    canvas.drawArc(cell.rect, voteRadOffset, cell.voteCurrentCircleLength, false, Theme.chat_instantViewRectPaint);
+                    loadingRing.draw(canvas, cell.rect, Theme.chat_instantViewRectPaint, -1);
                 } else if (!(hasVoteRestrictions && (!hideResults || hasResults))) {
                     if (cell.currentMessageObject.isOutOwner()) {
                         Theme.chat_instantViewRectPaint.setColor(cell.getThemedColor(cell.isDrawSelectionBackground() ? Theme.key_chat_outMenuSelected : Theme.key_chat_outMenu));

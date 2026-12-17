@@ -16,6 +16,7 @@ import org.telegram.ui.ActionBar.Theme;
 public class ProgressButton extends Button {
 
     private final RectF progressRect;
+    private final org.telegram.ui.Components.LoadingRing loadingRing = new org.telegram.ui.Components.LoadingRing();
     private final Paint progressPaint;
 
     private boolean drawProgress;
@@ -49,7 +50,7 @@ public class ProgressButton extends Button {
             int x = getMeasuredWidth() - dp(11);
             progressRect.set(x, dp(3), x + dp(8), dp(8 + 3));
             progressPaint.setAlpha(Math.min(255, (int) (progressAlpha * 255)));
-            canvas.drawArc(progressRect, angle, 220, false, progressPaint);
+            loadingRing.draw(canvas, progressRect, progressPaint, -1);
             long newTime = System.currentTimeMillis();
             if (Math.abs(lastUpdateTime - System.currentTimeMillis()) < 1000) {
                 long delta = (newTime - lastUpdateTime);

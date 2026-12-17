@@ -373,8 +373,21 @@ public class RadialProgressView extends View implements Theme.Colorable {
         }
     }
 
+    private final LoadingRing ring = new LoadingRing();
+
+    private boolean drawIndicator(Canvas canvas, float cx, float cy) {
+        // Preserve the explicit morph to a closed circle and manually positioned static arcs.
+        if (toCircle || toCircleProgress > 0 || !rotationEnabled) return false;
+        float radius = (size - progressPaint.getStrokeWidth()) / 2f;
+        cicleRect.set(cx - radius, cy - radius, cx + radius, cy + radius);
+        ring.draw(canvas, cicleRect, progressPaint, noProgress ? -1 : animatedProgress);
+        updateAnimation();
+        return true;
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
+        if (drawIndicator(canvas, getMeasuredWidth() / 2f, getMeasuredHeight() / 2f)) return;
         if (!NekoConfig.wavyEnabled) {
             int x = (getMeasuredWidth() - size) / 2;
             int y = (getMeasuredHeight() - size) / 2;
@@ -410,6 +423,7 @@ public class RadialProgressView extends View implements Theme.Colorable {
     }
 
     public void draw(Canvas canvas, float cx, float cy) {
+        if (drawIndicator(canvas, cx, cy)) return;
         if (!NekoConfig.wavyEnabled) {
             cicleRect.set(cx - size / 2f, cy - size / 2f, cx + size / 2f, cy +  size / 2f);
             cicleRect.inset(AndroidUtilities.dp(1f), AndroidUtilities.dp(1f));

@@ -366,6 +366,7 @@ public class DownloadButton extends ImageView {
         private final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         private final TextPaint textPaint2 = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         private final Paint backgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final org.telegram.ui.Components.LoadingRing loadingRing = new org.telegram.ui.Components.LoadingRing();
         private final Paint whitePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint greyPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -499,7 +500,7 @@ public class DownloadButton extends ImageView {
             AndroidUtilities.rectTmp.set(cx - r, cy - r, cx + r, cy + r);
             whitePaint.setAlpha((int) (0xFF * alpha));
             whitePaint.setStrokeWidth(dp(4));
-            canvas.drawArc(AndroidUtilities.rectTmp, -90, progress * 360, false, whitePaint);
+            loadingRing.draw(canvas, AndroidUtilities.rectTmp, whitePaint, progress);
 
             final float cancelButtonScale = cancelButton.getScale(.15f);
             canvas.save();

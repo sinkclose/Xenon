@@ -21197,6 +21197,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         private final AnimatedFloat loadingAnimatedProgress = new AnimatedFloat(this, 0, 500, CubicBezierInterpolator.EASE_OUT_QUINT);
 
         private final Path path = new Path();
+        private final org.telegram.ui.Components.LoadingRing loadingRing = new org.telegram.ui.Components.LoadingRing();
         private final Paint loadingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         private final AnimatedTextView.AnimatedTextDrawable count = new AnimatedTextView.AnimatedTextDrawable(true, true, true);
@@ -21357,20 +21358,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     loadingPaint.setAlpha((int) (0xFF * loadingShown));
                     final float R = dp(8.66f);
                     AndroidUtilities.rectTmp.set(right - w / 2.0f - R, cy - R, right - w / 2.0f + R, cy + R);
-                    if (infiniteLoading) {
-                        final long t = System.currentTimeMillis() % 5400L;
-                        float segment0 = Math.max(0, 1520 * t / 5400f - 20);
-                        float segment1 = 1520 * t / 5400f;
-                        for (int i = 0; i < 4; ++i) {
-                            segment1 += loadingInterpolator.getInterpolation((t - i * 1350) / 667f) * 250;
-                            segment0 += loadingInterpolator.getInterpolation((t - (667 + i * 1350)) / 667f) * 250;
-                        }
-                        canvas.drawArc(AndroidUtilities.rectTmp, segment0, segment1 - segment0, false, loadingPaint);
-                    } else {
-                        float startAngle = -90f;
-                        startAngle += (System.currentTimeMillis() % 3000L / 1000f * 120f) % 360f;
-                        canvas.drawArc(AndroidUtilities.rectTmp, startAngle, 360 * loadingAnimatedProgress.set(this.loadingProgress), false, loadingPaint);
-                    }
+                    loadingRing.draw(canvas, AndroidUtilities.rectTmp, loadingPaint, infiniteLoading ? -1 : loadingAnimatedProgress.set(this.loadingProgress));
                     canvas.save();
                     final float s = AndroidUtilities.lerp(1f, .6f, loadingShown);
                     canvas.scale(s, s, right - w / 2.0f, cy);

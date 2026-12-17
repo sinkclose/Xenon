@@ -19,6 +19,7 @@ import org.telegram.ui.ActionBar.Theme;
 
 public class ContextProgressView extends View implements Theme.Colorable {
 
+    private CircularProgressDrawable spinner;
     private Paint innerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private Paint outerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private RectF cicleRect = new RectF();
@@ -95,16 +96,10 @@ public class ContextProgressView extends View implements Theme.Colorable {
         if (getVisibility() != VISIBLE) {
             return;
         }
-        long newTime = System.currentTimeMillis();
-        long dt = newTime - lastUpdateTime;
-        lastUpdateTime = newTime;
-        radOffset += 360 * dt / 1000.0f;
-
-        int x = getMeasuredWidth() / 2 - AndroidUtilities.dp(9);
-        int y = getMeasuredHeight() / 2 - AndroidUtilities.dp(9);
-        cicleRect.set(x, y, x + AndroidUtilities.dp(18), y + AndroidUtilities.dp(18));
-        canvas.drawCircle(getMeasuredWidth() / 2, getMeasuredHeight() / 2, AndroidUtilities.dp(9), innerPaint);
-        canvas.drawArc(cicleRect, -90 + radOffset, 90, false, outerPaint);
+        if (spinner == null) spinner = new CircularProgressDrawable(AndroidUtilities.dp(18), AndroidUtilities.dp(2), outerPaint.getColor());
+        spinner.setColor(outerPaint.getColor());
+        spinner.setBounds(0, 0, getWidth(), getHeight());
+        spinner.draw(canvas);
         invalidate();
     }
 }

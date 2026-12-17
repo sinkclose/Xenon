@@ -662,6 +662,7 @@ public class BotDownloads {
         private static class StatusDrawable extends Drawable {
 
             private final View view;
+            private final org.telegram.ui.Components.LoadingRing loadingRing = new org.telegram.ui.Components.LoadingRing();
             private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             private final RectF rect = new RectF();
             private final long start;
@@ -744,30 +745,7 @@ public class BotDownloads {
                     strokePaint.setColor(Theme.multAlpha(0xFFFFFFFF, 1.0f * (1.0f - done)));
                     rect.set(cx - r, cy - r, cx + r, cy + r);
 
-                    final float hasPercent = this.animatedHasPercent.set(this.hasPercent);
-
-                    strokePaint.setColor(Theme.multAlpha(0xFFFFFFFF, .15f * (1.0f - done) * (1.0f - hasPercent)));
-                    canvas.drawArc(rect, (-90 + -((-1.0f + ((System.currentTimeMillis() - start) % 600) / 600.0f) * 360)), -90.0f, false, strokePaint);
-
-                    float t = ((System.currentTimeMillis() - start) * .45f) % 5400;
-                    float segment0 = Math.max(0, 1520 * t / 5400f - 20);
-                    float segment1 = 1520 * t / 5400f;
-                    for (int i = 0; i < 4; ++i) {
-                        segment1 += CircularProgressDrawable.interpolator.getInterpolation((t - i * 1350) / 667f) * 250;
-                        segment0 += CircularProgressDrawable.interpolator.getInterpolation((t - (667 + i * 1350)) / 667f) * 250;
-                    }
-//
-////                    float offset = 0, length = 0;
-////                    if (hasPercent < 1) {
-////                        offset += (-90 + -((-1.0f + ((System.currentTimeMillis() - start) % 600) / 600.0f) * 360)) * (1.0f - hasPercent);
-////                        length += -90.0f * (1.0f - hasPercent);
-////                    }
-////                    if (hasPercent > 0) {
-////                        offset += -90 * hasPercent;
-////                        length += -animatedProgress.set(progress) * 360 * hasPercent;
-////                    }
-                    strokePaint.setColor(Theme.multAlpha(0xFFFFFFFF, 1.0f * (1.0f - done)));
-                    canvas.drawArc(rect, -90 - segment0, -360 * Math.max(.02f, animatedProgress.set(progress)) * hasPercent, false, strokePaint);
+                    loadingRing.draw(canvas, rect, strokePaint, this.hasPercent ? animatedProgress.set(progress) : -1);
                     invalidateSelf();
                     canvas.restore();
                 }

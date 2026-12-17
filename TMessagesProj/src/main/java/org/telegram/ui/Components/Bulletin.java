@@ -1993,6 +1993,7 @@ public class Bulletin {
             progressView = new FrameLayout(context) {
                 private final AnimatedFloat animatedProgress = new AnimatedFloat(this, 320, CubicBezierInterpolator.EASE_OUT_QUINT);
                 private final AnimatedFloat animatedDone = new AnimatedFloat(this, 320, CubicBezierInterpolator.EASE_OUT_QUINT);
+                private final org.telegram.ui.Components.LoadingRing loadingRing = new org.telegram.ui.Components.LoadingRing();
                 private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG); {
                     strokePaint.setStyle(Paint.Style.STROKE);
                     strokePaint.setColor(0xFFFFFFF);
@@ -2010,15 +2011,7 @@ public class Bulletin {
                     final float cx = getWidth() / 2.0f, cy = getHeight() / 2.0f;
                     rect.set(cx - dpf2(13), cy - dpf2(13), cx + dpf2(13), cy + dpf2(13));
 
-                    float t = ((System.currentTimeMillis() - start) * .45f) % 5400;
-                    float segment0 = Math.max(0, 1520 * t / 5400f - 20);
-                    float segment1 = 1520 * t / 5400f;
-                    for (int i = 0; i < 4; ++i) {
-                        segment1 += CircularProgressDrawable.interpolator.getInterpolation((t - i * 1350) / 667f) * 250;
-                        segment0 += CircularProgressDrawable.interpolator.getInterpolation((t - (667 + i * 1350)) / 667f) * 250;
-                    }
-                    strokePaint.setColor(Theme.multAlpha(0xFFFFFFFF, 1.0f * (1.0f - done)));
-                    canvas.drawArc(rect, -90 - segment0, -360 * Math.max(.02f, progress), false, strokePaint);
+                    loadingRing.draw(canvas, rect, strokePaint, progress);
 
                     if (progress < 1 && done < 1) {
                         invalidate();

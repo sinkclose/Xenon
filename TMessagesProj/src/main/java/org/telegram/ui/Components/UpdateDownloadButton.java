@@ -3,7 +3,6 @@ package org.telegram.ui.Components;
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.Paint;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -23,9 +22,6 @@ public class UpdateDownloadButton extends FrameLayout {
     private final ApplicationLoader updater = ApplicationLoader.applicationLoaderInstance;
     private final TextView label;
     private final LoadingIndicatorView spinner;
-    private final Paint progressPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private float displayedProgress;
-    private long lastProgressFrame;
     private final Runnable listener = this::update;
     private boolean connecting;
 
@@ -35,7 +31,6 @@ public class UpdateDownloadButton extends FrameLayout {
         setClipToOutline(true);
         setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
         int textColor = Theme.getColor(Theme.key_featuredStickers_buttonText);
-        progressPaint.setColor(textColor);
         label = new TextView(context);
         label.setTextSize(14);
         label.setTypeface(zxc.iconic.xenon.helpers.TypefaceHelper.createRoundedTypeface(700, false));
@@ -63,8 +58,10 @@ public class UpdateDownloadButton extends FrameLayout {
         boolean downloading = updater.isDownloadingUpdate();
         File apk = updater.getDownloadedUpdateFile();
         boolean nextConnecting = downloading && updater.getDownloadBytesDownloaded() == 0;
-        if (nextConnecting != connecting) {
-            connecting = nextConnecting;
+        spinner.setProgress(downloading && updater.getDownloadTotalSize() > 0 && !nextConnecting
+                ? updater.getDownloadingUpdateProgress() : -1, label.getCurrentTextColor());
+        if (downloading != connecting) {
+            connecting = downloading;
             spinner.animate().cancel();
             if (connecting) {
                 if (spinner.getVisibility() != View.VISIBLE) spinner.setAlpha(0);
@@ -82,7 +79,6 @@ public class UpdateDownloadButton extends FrameLayout {
         if (nextConnecting) {
             String text = LocaleController.getString(R.string.Connecting);
             label.setText(text);
-            spinner.setTranslationX(-label.getPaint().measureText(text) / 2 - AndroidUtilities.dp(7));
         } else if (downloading) {
             long total = updater.getDownloadTotalSize();
             String size = String.format(Locale.US, "%.1f MB", updater.getDownloadBytesDownloaded() / 1048576.0);
@@ -91,34 +87,29 @@ public class UpdateDownloadButton extends FrameLayout {
         } else {
             label.setText(LocaleController.getString(apk != null ? R.string.AppUpdateInstall : R.string.AppUpdateDownloadNow));
         }
+        if (downloading) {
+            int reserve = AndroidUtilities.dp(44);
+            label.setPadding(reserve, 0, reserve, 0);
+            label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            spinner.setTranslationX(-Math.min(label.getPaint().measureText(label.getText().toString()),
+                    Math.max(0, getWidth() - 2 * reserve)) / 2 - AndroidUtilities.dp(7));
+        } else {
+            label.setPadding(0, 0, 0, 0);
+        }
         setContentDescription(label.getText());
         invalidate();
     }
-    @Override protected void dispatchDraw(Canvas canvas) {
-        super.dispatchDraw(canvas);
-        float target = Math.max(0, Math.min(1, updater.getDownloadingUpdateProgress()));
-        long now = android.os.SystemClock.elapsedRealtime();
-        if (lastProgressFrame == 0 || !updater.isDownloadingUpdate() || target < displayedProgress) {
-            displayedProgress = target;
-        } else {
-            // Follow the latest byte progress every frame without restarting an animation.
-            float blend = 1f - (float) Math.exp(-(now - lastProgressFrame) / 80.0);
-            displayedProgress += (target - displayedProgress) * blend;
-            if (Math.abs(target - displayedProgress) < 0.0001f) displayedProgress = target;
-        }
-        lastProgressFrame = now;
-        canvas.drawRect(0, getHeight() - AndroidUtilities.dp(3), getWidth() * displayedProgress, getHeight(), progressPaint);
-        if (updater.isDownloadingUpdate()) postInvalidateOnAnimation();
+    @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        update();
     }
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         updater.addUpdateDownloadListener(listener);
-        lastProgressFrame = 0;
         update();
     }
     @Override protected void onDetachedFromWindow() {
         updater.removeUpdateDownloadListener(listener);
-        lastProgressFrame = 0;
         spinner.animate().cancel();
         label.animate().cancel();
         super.onDetachedFromWindow();
@@ -133,7 +124,31 @@ public class UpdateDownloadButton extends FrameLayout {
             drawable.setCallback(this);
         }
 
+        private MediaActionDrawable transfer;
+        private float fraction = -1;
+
+        void setProgress(float value, int color) {
+            fraction = value;
+            drawable.setColor(color);
+            if (value >= 0) {
+                if (transfer == null) {
+                    transfer = new MediaActionDrawable();
+                    transfer.setIcon(MediaActionDrawable.ICON_EMPTY, false);
+                }
+                transfer.setColor(color);
+                transfer.setProgress(value, true);
+            }
+            invalidate();
+        }
+
         @Override protected void onDraw(Canvas canvas) {
+            if (fraction >= 0) {
+                int pad = AndroidUtilities.dp(3);
+                transfer.setBounds(-pad, -pad, getWidth() + pad, getHeight() + pad);
+                transfer.draw(canvas);
+                postInvalidateOnAnimation();
+                return;
+            }
             drawable.setBounds(0, 0, getWidth(), getHeight());
             drawable.setAlpha(255);
             drawable.draw(canvas);

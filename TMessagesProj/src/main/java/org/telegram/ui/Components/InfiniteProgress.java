@@ -24,6 +24,7 @@ public class InfiniteProgress {
     private static final float rotationTime = 2000;
     private static final float risingTime = 500;
     private int radius;
+    private final LoadingRing ring = new LoadingRing();
 
     private final WavyProgressPath wavyProgressPath = new WavyProgressPath();
     private float wavePhaseAngle;
@@ -87,7 +88,7 @@ public class InfiniteProgress {
             cicleRect.set(cx - radius * scale, cy - radius * scale, cx + radius * scale, cy + radius * scale);
             cicleRect.inset(AndroidUtilities.dp(1f), AndroidUtilities.dp(1f));
             progressPaint.setStrokeWidth(AndroidUtilities.dp(2) * scale);
-            canvas.drawArc(cicleRect, radOffset, currentCircleLength, false, progressPaint);
+            ring.draw(canvas, cicleRect, progressPaint, -1);
             updateAnimation();
             return;
         }

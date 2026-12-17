@@ -1395,6 +1395,7 @@ public class VoiceLiveOverlay extends View {
 
     private final android.graphics.Path clipPill = new android.graphics.Path();
     private final Paint sideRim = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final org.telegram.ui.Components.LoadingRing loadingRing = new org.telegram.ui.Components.LoadingRing();
     private final Paint spinnerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float spinnerW, editMainWAnim;
     private boolean editHidden;
@@ -1411,7 +1412,7 @@ public class VoiceLiveOverlay extends View {
             spinnerPaint.setAlpha((int) (255 * a * .9f));
             final float ang = (SystemClock.uptimeMillis() % 900) / 900f * 360f;
             AndroidUtilities.rectTmp.set(sx - sr, sy - sr, sx + sr, sy + sr);
-            canvas.drawArc(AndroidUtilities.rectTmp, ang, 270, false, spinnerPaint);
+            loadingRing.draw(canvas, AndroidUtilities.rectTmp, spinnerPaint, -1);
         }
         final float cy = r.centerY(), divX = r.right - (dp(1) + dp(8) + dp(14) + dp(10));
         pillPaint.setColor(fg);
@@ -1439,7 +1440,7 @@ public class VoiceLiveOverlay extends View {
             spinnerPaint.setAlpha((int) (255 * a * .9f));
             final float ang = (SystemClock.uptimeMillis() % 900) / 900f * 360f;
             AndroidUtilities.rectTmp.set(slotX - sr, cy - sr, slotX + sr, cy + sr);
-            canvas.drawArc(AndroidUtilities.rectTmp, ang, 270, false, spinnerPaint);
+            loadingRing.draw(canvas, AndroidUtilities.rectTmp, spinnerPaint, -1);
         } else if (styleIcon != null) {
             final int is = dp(20);
             styleIcon.setBounds((int) (slotX - is / 2f), (int) (cy - is / 2f), (int) (slotX + is / 2f), (int) (cy + is / 2f));

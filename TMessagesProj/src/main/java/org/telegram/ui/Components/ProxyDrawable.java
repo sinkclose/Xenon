@@ -21,6 +21,7 @@ public class ProxyDrawable extends Drawable {
     private final Drawable emptyDrawable;
     private final Drawable fullDrawable;
 
+    private final org.telegram.ui.Components.LoadingRing loadingRing = new org.telegram.ui.Components.LoadingRing();
     private final Paint outerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF circleRect = new RectF();
     private int radOffset = 0;
@@ -76,7 +77,7 @@ public class ProxyDrawable extends Drawable {
             int x = width / 2 - r;
             int y = height / 2 - r;
             circleRect.set(x, y, x + r + r, y + r + r);
-            canvas.drawArc(circleRect, -90 + radOffset, 90, false, outerPaint);
+            loadingRing.draw(canvas, circleRect, outerPaint, -1);
             invalidateSelf();
         }
 

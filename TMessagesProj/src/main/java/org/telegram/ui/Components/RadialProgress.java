@@ -26,6 +26,7 @@ import org.telegram.ui.ActionBar.Theme;
 import zxc.iconic.xenon.NekoConfig;
 
 public class RadialProgress {
+    private final LoadingRing ring = new LoadingRing();
 
     private long lastUpdateTime = 0;
     private float radOffset = 0;
@@ -597,7 +598,7 @@ public class RadialProgress {
                 }
                 float miniSweep = currentProgress < 0.02f ? Math.max(4, indetSweep) : Math.max(4, 360 * animatedProgressValue);
                 cicleRect.set(cx - AndroidUtilities.dp(halfSize - 2) * alpha, cy - AndroidUtilities.dp(halfSize - 2) * alpha, cx + AndroidUtilities.dp(halfSize - 2) * alpha, cy + AndroidUtilities.dp(halfSize - 2) * alpha);
-                canvas.drawArc(cicleRect, -90 + radOffset, miniSweep, false, miniProgressPaint);
+                ring.draw(canvas, cicleRect, miniProgressPaint, currentProgress <= 0 ? -1 : animatedProgressValue);
                 updateAnimation(true);
             } else {
                 updateAnimation(false);
@@ -638,7 +639,7 @@ public class RadialProgress {
                 }
                 float mainSweep = currentProgress < 0.02f ? Math.max(4, indetSweep) : Math.max(4, 360 * animatedProgressValue);
                 cicleRect.set(progressRect.left + diff, progressRect.top + diff, progressRect.right - diff, progressRect.bottom - diff);
-                drawArc(canvas, cicleRect, -90 + radOffset, mainSweep, false, finalPaint);
+                ring.draw(canvas, cicleRect, finalPaint, currentProgress <= 0 ? -1 : animatedProgressValue);
                 updateAnimation(true);
             } else {
                 updateAnimation(false);
