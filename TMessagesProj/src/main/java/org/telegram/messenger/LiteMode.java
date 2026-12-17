@@ -2,6 +2,10 @@ package org.telegram.messenger;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.database.ContentObserver;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
@@ -193,6 +197,17 @@ public class LiteMode {
         } catch (Throwable e) {
             FileLog.e(e);
         }
+        try {
+            ApplicationLoader.applicationContext.getContentResolver().registerContentObserver(
+                    Settings.Global.getUriFor(LOW_POWER), false, new ContentObserver(new Handler(Looper.getMainLooper())) {
+                        @Override
+                        public void onChange(boolean selfChange) {
+                            refreshSystemSaver();
+                        }
+                    });
+        } catch (RuntimeException e) {
+            FileLog.e(e);
+        }
     }
 
     private static int preprocessFlag(int flag) {
@@ -378,6 +393,7 @@ public class LiteMode {
         if (!loaded) {
             loadPreference();
         }
+        systemSaverValidUntil = 0;
         syncWithSystemBatterySaver = enabled;
         MessagesController.getGlobalMainSettings().edit().putBoolean("lite_mode_sync_system_battery_saver", enabled).apply();
         getValue();
@@ -389,7 +405,7 @@ public class LiteMode {
     private static boolean monitoringSystemSaver;
     private static final Runnable systemSaverCheck = () -> {
         if (monitoringSystemSaver && syncWithSystemBatterySaver) {
-            getValue();
+            refreshSystemSaver();
             scheduleSystemSaverCheck();
         }
     };
@@ -403,16 +419,48 @@ public class LiteMode {
 
     public static void setPowerSaverMonitoring(boolean foreground) {
         monitoringSystemSaver = foreground;
-        if (foreground && isSyncWithSystemBatterySaverEnabled()) getValue();
+        if (foreground) refreshSystemSaver();
         scheduleSystemSaverCheck();
+    }
+
+    // Only the active mode counts. low_power_sticky is a request for a future unplug.
+    private static final String LOW_POWER = "low_power";
+    private static volatile long systemSaverValidUntil;
+    private static volatile boolean systemSaverEnabled;
+
+    public static void refreshSystemSaver() {
+        if (!isSyncWithSystemBatterySaverEnabled()) return;
+        synchronized (LiteMode.class) {
+            systemSaverValidUntil = 0;
+        }
+        getValue();
     }
 
     public static boolean isSystemBatterySaverEnabled() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) {
             return false;
         }
-        PowerManager powerManager = (PowerManager) ApplicationLoader.applicationContext.getSystemService(Context.POWER_SERVICE);
-        return powerManager != null && powerManager.isPowerSaveMode();
+        // This is on the drawing hot path. Events invalidate the snapshot immediately,
+        // and the short expiry covers missed callbacks on vendor builds.
+        long now = SystemClock.elapsedRealtime();
+        if (now < systemSaverValidUntil) return systemSaverEnabled;
+        synchronized (LiteMode.class) {
+            if (now < systemSaverValidUntil) return systemSaverEnabled;
+            Context context = ApplicationLoader.applicationContext;
+            if (context == null) return false;
+            PowerManager powerManager = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+            boolean enabled = powerManager != null && powerManager.isPowerSaveMode();
+            if (!enabled) {
+                try {
+                    enabled = Settings.Global.getInt(context.getContentResolver(), LOW_POWER, 0) == 1;
+                } catch (SecurityException ignored) {
+                    // A restricted settings provider leaves PowerManager authoritative.
+                }
+            }
+            systemSaverEnabled = enabled;
+            systemSaverValidUntil = now + 1000;
+            return enabled;
+        }
     }
 
     public static boolean isPowerSaverApplied() {
@@ -468,9 +516,9 @@ public class LiteMode {
         public void onReceive(Context context, Intent intent) {
             if (PowerManager.ACTION_POWER_SAVE_MODE_CHANGED.equals(intent.getAction())) {
                 if (isSyncWithSystemBatterySaverEnabled()) {
-                    getValue();
+                    refreshSystemSaver();
                     // Some devices update PowerManager after sending the broadcast.
-                    AndroidUtilities.runOnUIThread(() -> getValue(false), 350);
+                    AndroidUtilities.runOnUIThread(LiteMode::refreshSystemSaver, 350);
                 }
             } else {
                 onBatteryChanged(intent);

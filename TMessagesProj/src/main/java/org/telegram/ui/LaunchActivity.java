@@ -7002,7 +7002,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus && isResumed) {
-            if (LiteMode.isSyncWithSystemBatterySaverEnabled()) LiteMode.getValue();
+            LiteMode.refreshSystemSaver();
             showPendingSystemSaver();
         }
     }

@@ -199,7 +199,7 @@ public class LiteModeSettingsActivity extends BaseFragment {
     @Override
     public void onResume() {
         super.onResume();
-        LiteMode.getValue();
+        LiteMode.refreshSystemSaver();
         updateValues();
     }
 
