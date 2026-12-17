@@ -97,7 +97,8 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
     private RecordingCanvas recordingCanvas;
 
     public boolean needUpdateDisplayList(int width, int height) {
-        return !renderNode.hasDisplayList() || renderNode.getWidth() != captureSize(width) || renderNode.getHeight() != captureSize(height);
+        return !renderNode.hasDisplayList() || (sharpNode != null && !sharpNode.hasDisplayList())
+                || renderNode.getWidth() != captureSize(width) || renderNode.getHeight() != captureSize(height);
     }
 
     public RecordingCanvas beginRecording(int width, int height) {

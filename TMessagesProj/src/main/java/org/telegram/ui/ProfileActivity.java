@@ -454,7 +454,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
-    private int cardSourceWidth, cardSourceHeight;
+    private boolean refreshCardSource;
+
+    private void invalidateProfileCards() {
+        refreshCardSource = true;
+        if (contentView != null) contentView.invalidate();
+        if (listView != null) listView.invalidate();
+        if (actionsView != null) actionsView.invalidate();
+        if (membersCardHost != null) membersCardHost.invalidate();
+    }
     private final SparseArray<BlurredBackgroundDrawable> profileCards = new SparseArray<>();
     private final int[] cardRootLocation = new int[2], cardHostLocation = new int[2];
     private final BlurredBackgroundColorProvider cardColors = new BlurredBackgroundColorProvider() {
@@ -472,15 +480,18 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         int width = contentView.getWidth(), height = contentView.getHeight();
         if (width <= 0 || height <= 0) return;
         if (cardSource == null) cardSource = new GlassSourceRenderNode(null);
-        if (width != cardSourceWidth || height != cardSourceHeight) {
+        // The system can discard display lists while the window is hidden without a resize.
+        if (refreshCardSource || cardSource.needUpdateDisplayList(width, height)) {
             Canvas recording = cardSource.beginRecording(width, height);
             try {
                 profileBackdrop.drawCached(recording);
             } finally {
                 cardSource.endRecording();
             }
-            cardSourceWidth = width;
-            cardSourceHeight = height;
+            refreshCardSource = false;
+            for (int i = 0; i < profileCards.size(); i++) {
+                profileCards.valueAt(i).invalidateDisplayList();
+            }
         }
         if (LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS)) cardSource.setGlassBlur(dp(8));
         else cardSource.setElementBlur();
@@ -2731,7 +2742,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         membersCardHost = null;
         profileCards.clear();
         cardSource = null;
-        cardSourceWidth = cardSourceHeight = 0;
         profileBackdrop.destroy();
         profilePhotoEffects.destroy();
         if (avatarsBlurView != null) {
@@ -10549,6 +10559,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        if (cardSource != null) invalidateProfileCards();
         if (sharedMediaLayout != null) {
             sharedMediaLayout.onResume();
         }
