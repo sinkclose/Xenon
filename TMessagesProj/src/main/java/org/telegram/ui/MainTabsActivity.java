@@ -178,70 +178,107 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 hash.add(useMaterialTabsBlur());
                 hash.add(useFixedMaterialTabsBlur());
                 hash.add(NekoConfig.blurStrength);
+                if (fadeView != null) {
+                    hash.add(fadeView.getVisibility());
+                    hash.addF(fadeView.getAlpha());
+                    hash.addF(fadeView.getY());
+                    hash.add(fadeView.getHeight());
+                    hash.add(fadeView.getWidth());
+                }
 
                 for (int a = 0, N = fragmentsArr.size(); a < N; a++) {
                     final FragmentState state = fragmentsArr.valueAt(a);
                     final BaseFragment fragment = state.fragment;
-                    if (fragment.fragmentView == null) {
-                        continue;
-                    }
-                    if (!ViewPositionWatcher.computeRectInParent(fragment.fragmentView, contentView, fragmentPosition)) {
-                        continue;
-                    }
-                    if (fragmentPosition.right <= 0 || fragmentPosition.left >= fragmentView.getMeasuredWidth()) {
-                        continue;
-                    }
-
+                    if (viewPager != null && viewPager.getPageVisibility(fragmentsArr.keyAt(a)) <= 0f) continue;
+                    if (!resolveTabPage(fragment.fragmentView)) continue;
                     if (fragment instanceof TabFragmentDelegate) {
                         TabFragmentDelegate delegate = (TabFragmentDelegate) fragment;
                         final GlassSourceRenderNode pageSource = frosted ? delegate.getFrostedGlassSource() : delegate.getGlassSource();
                         if (pageSource != null) {
                             hash.addF(fragmentPosition.left);
                             hash.addF(fragmentPosition.top);
+                            hash.addF(fragmentPosition.right);
+                            hash.addF(fragmentPosition.bottom);
                             hash.add(fragment.getClassGuid());
                         }
                     }
                 }
             }
 
+            private android.graphics.RenderNode sharpScene;
+
             @Override
             public void renderNodeUpdateDisplayList(Canvas canvas) {
-                final int width = fragmentView.getMeasuredWidth();
-                final int height = fragmentView.getMeasuredHeight();
+                // A drawable can retain its sharp plane long after the pager moves.
+                // Keep a live node in that plane, just as in the filtered one.
+                if (GlassSourceRenderNode.isUnblurredCanvas(canvas)) {
+                    if (sharpScene == null) sharpScene = new android.graphics.RenderNode("Tab sharp scene");
+                    if (!sharpScene.hasDisplayList()) recordSharpScene();
+                    canvas.drawRenderNode(sharpScene);
+                    return;
+                }
+                drawTabScene(canvas, frosted, false);
+                if (sharpScene != null) recordSharpScene();
+            }
 
-                canvas.drawColor(getEstBackgroundColor());
-
-                for (int a = 0, N = fragmentsArr.size(); a < N; a++) {
-                    final FragmentState state = fragmentsArr.valueAt(a);
-                    final BaseFragment fragment = state.fragment;
-                    if (fragment.fragmentView == null) {
-                        continue;
-                    }
-                    if (!ViewPositionWatcher.computeRectInParent(fragment.fragmentView, contentView, fragmentPosition)) {
-                        continue;
-                    }
-                    if (fragmentPosition.right <= 0 || fragmentPosition.left >= fragmentView.getMeasuredWidth()) {
-                        continue;
-                    }
-
-                    if (fragment instanceof TabFragmentDelegate) {
-                        TabFragmentDelegate delegate = (TabFragmentDelegate) fragment;
-                        final GlassSourceRenderNode pageSource = frosted ? delegate.getFrostedGlassSource() : delegate.getGlassSource();
-                        if (pageSource != null) {
-                            canvas.save();
-                            canvas.translate(fragmentPosition.left, fragmentPosition.top);
-                            if (useMaterialTabsBlur()) {
-                                pageSource.drawUnblurred(canvas, 0, 0, width, height);
-                            } else {
-                                pageSource.draw(canvas, 0, 0, width, height);
-                            }
-                            canvas.restore();
-                        }
-                    }
+            private void recordSharpScene() {
+                sharpScene.setPosition(0, 0, fragmentView.getMeasuredWidth(), fragmentView.getMeasuredHeight());
+                Canvas target = sharpScene.beginRecording();
+                try {
+                    drawTabScene(target, frosted, true);
+                } finally {
+                    sharpScene.endRecording();
                 }
             }
         });
         return source;
+    }
+
+    // Only attached pager pages participate. Cached fragments can keep their last coordinates.
+    private boolean resolveTabPage(View page) {
+        if (page == null || page.getWidth() == 0 || page.getHeight() == 0) return false;
+        for (View v = page; v != contentView; ) {
+            if (v.getVisibility() != View.VISIBLE || !(v.getParent() instanceof View parent)) return false;
+            v = parent;
+        }
+        return ViewPositionWatcher.computeRectInParent(page, contentView, fragmentPosition)
+                && fragmentPosition.intersects(0, 0, contentView.getWidth(), contentView.getHeight());
+    }
+
+    private void drawTabScene(Canvas canvas, boolean frosted, boolean sharp) {
+        final int width = fragmentView.getMeasuredWidth();
+        final int height = fragmentView.getMeasuredHeight();
+        canvas.drawColor(getEstBackgroundColor());
+        canvas.save();
+        for (int a = 0, N = fragmentsArr.size(); a < N; a++) {
+            final FragmentState state = fragmentsArr.valueAt(a);
+            final BaseFragment fragment = state.fragment;
+            if (viewPager != null && viewPager.getPageVisibility(fragmentsArr.keyAt(a)) <= 0f) continue;
+            if (!resolveTabPage(fragment.fragmentView)) continue;
+            if (fragment instanceof TabFragmentDelegate) {
+                TabFragmentDelegate delegate = (TabFragmentDelegate) fragment;
+                final GlassSourceRenderNode pageSource = frosted ? delegate.getFrostedGlassSource() : delegate.getGlassSource();
+                if (pageSource != null) {
+                    canvas.save();
+                    // The page's opaque base is drawn before its own source clip.
+                    canvas.clipRect(fragmentPosition);
+                    canvas.translate(fragmentPosition.left, fragmentPosition.top);
+                    if (sharp || useMaterialTabsBlur()) {
+                        pageSource.drawUnblurred(canvas, 0, 0, width, height);
+                    } else {
+                        pageSource.draw(canvas, 0, 0, width, height);
+                    }
+                    canvas.restore();
+                    // Settings already captures the themed list surface. Exclude only its visible
+                    // part from the extra navigation gradient, including mid-swipe.
+                    if (NekoConfig.iosBottomBar && fragment instanceof SettingsActivity) {
+                        canvas.clipOutRect(fragmentPosition);
+                    }
+                }
+            }
+        }
+        org.telegram.ui.Components.ProgressiveFadeBlurController.drawGlassFades(canvas, contentView, null, fadeView);
+        canvas.restore();
     }
 
     @Override
@@ -276,9 +313,15 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                     canvas.drawRect(getWidth() - insetRight, 0, getWidth(), getHeight(), Theme.fillingPaint(color));
                 }
 
-                super.dispatchDraw(canvas);
-                blur3_invalidateBlur();
                 blur3_updateFadeColors();
+                super.dispatchDraw(canvas);
+            }
+
+            @Override
+            protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+                // Read the pager after its children have drawn, before the tab surfaces consume it.
+                if (child == tabsViewWrapper) blur3_invalidateBlur();
+                return super.drawChild(canvas, child, drawingTime);
             }
         };
     }
@@ -846,6 +889,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             setGestureSelectedOverride(0, false);
         }
         blur3_invalidateBlur();
+        // ViewPagerActivity resumes the destination after this callback. Sample its final layout too.
+        if (tabsView != null) tabsView.postOnAnimation(this::blur3_onFragmentGlassCaptured);
         checkSystemBarColors();
         if (iosBottomSearch != null && getCurrentVisibleFragment() !=
                 (settingsSearchOwner != null ? settingsSearchOwner : iosSearchOwner)) {
@@ -868,6 +913,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         checkUi_fadeView();
         blur3_invalidateBlur();
+        refreshTabSurfaces();
         contentView.invalidate();
         checkUi_tabsPosition();
     }
@@ -1683,7 +1729,18 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             iBlur3SourceTabGlass.invalidateRenderer();
             iBlur3SourceTabFrosted.invalidateRenderer();
             blur3_invalidateBlur();
+            refreshTabSurfaces();
         }
+    }
+
+    private void refreshTabSurfaces() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !NekoConfig.iosBottomBar) return;
+        GlassSourceRenderNode source = getActiveTabSource();
+        if (source == null) return;
+        // The panel, lens and search button cache their own display lists outside the page's GlassEngine.
+        source.invalidateDisplayListForDrawables();
+        if (tabsView != null) tabsView.invalidate();
+        if (iosBottomSearch != null) iosBottomSearch.invalidate();
     }
 
     /** The tabs go to the capture of the page under them: the full width, the place of the shown tabs whatever they do. */
@@ -1702,10 +1759,13 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             if (view == null || view.getWidth() <= 0 || !(fragment instanceof TabFragmentDelegate)) {
                 continue;
             }
-            if (top >= view.getHeight()) {
+            if (!ViewPositionWatcher.computeRectInParent(view, contentView, fragmentPosition)
+                    || top >= fragmentPosition.bottom || bottom <= fragmentPosition.top) {
                 fragment.setParentGlass(null, null);
             } else {
-                tabsCapturePosition.set(0, top - dp(1), view.getWidth(), bottom + dp(1));
+                final int padding = dp(NekoConfig.iosBottomBar ? 16 : 1);
+                tabsCapturePosition.set(0, Math.max(0, top - fragmentPosition.top - padding),
+                        view.getWidth(), Math.min(view.getHeight(), bottom - fragmentPosition.top + padding));
                 fragment.setParentGlass(tabsCapturePosition, onFragmentGlassCaptured);
             }
         }
