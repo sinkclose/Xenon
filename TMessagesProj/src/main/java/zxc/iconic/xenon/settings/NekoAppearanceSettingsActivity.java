@@ -59,6 +59,7 @@ public class NekoAppearanceSettingsActivity extends BaseNekoSettingsActivity imp
     private final int iosSwitchesRow = rowId++;
     private final int iosListItemsRow = rowId++;
     private final int iosSlidersRow = rowId++;
+    private final int iosSegmentsRow = rowId++;
     private final int iosBottomBarRow = rowId++;
     private final int iosPopupsRow = rowId++;
     private final int material3PopupsRow = rowId++;
@@ -247,7 +248,7 @@ public class NekoAppearanceSettingsActivity extends BaseNekoSettingsActivity imp
         items.add(UItem.asRoundCheckbox(material3PopupsRow, LocaleController.getString(R.string.Material3Popups)).setChecked(NekoConfig.material3Popups).slug("material3Popups"));
         items.add(InfoCheckboxCellFactory.of(material3DialogsRow, LocaleController.getString(R.string.Material3Dialogs), NekoConfig.material3Dialogs, this::showDialogsInfo).slug("material3Dialogs"));
         }
-        items.add(UItem.asExpandableSwitch(ios26Row, "iOS design", ios26Count() + "/7")
+        items.add(UItem.asExpandableSwitch(ios26Row, "iOS design", ios26Count() + "/8")
                 .setChecked(ios26Count() > 0).setCollapsed(!ios26Expanded)
                 .setClickCallback(v -> setIos26Enabled(ios26Count() == 0)).slug("ios26"));
         if (ios26Expanded) {
@@ -257,6 +258,7 @@ public class NekoAppearanceSettingsActivity extends BaseNekoSettingsActivity imp
             items.add(UItem.asRoundCheckbox(iosSwitchesRow, LocaleController.getString(R.string.Switches)).setChecked(NekoConfig.iosSwitches).slug("iosSwitches"));
             items.add(UItem.asRoundCheckbox(iosListItemsRow, LocaleController.getString(R.string.ListItems)).setChecked(NekoConfig.iosListItems).slug("iosListItems"));
             items.add(UItem.asRoundCheckbox(iosSlidersRow, LocaleController.getString(R.string.MaterialSliders)).setChecked(NekoConfig.iosSliders).slug("iosSliders"));
+            items.add(UItem.asRoundCheckbox(iosSegmentsRow, LocaleController.getString(R.string.Md3Folders)).setChecked(NekoConfig.iosSegments).slug("iosSegments"));
             items.add(UItem.asRoundCheckbox(iosBottomBarRow, LocaleController.getString(R.string.BottomNavigationBar)).setChecked(NekoConfig.iosBottomBar).slug("iosBottomBar"));
         }
         items.add(TextSettingsCellFactory.of(avatarShapeRow, LocaleController.getString(R.string.Avatars), "\u203A").slug("avatarShape"));
@@ -321,7 +323,7 @@ public class NekoAppearanceSettingsActivity extends BaseNekoSettingsActivity imp
     }
 
     private int ios26Count() {
-        return (NekoConfig.iosPopups ? 1 : 0) + (NekoConfig.iosLikeInputField ? 1 : 0) + (NekoConfig.liquidChatElements ? 1 : 0) + (NekoConfig.iosSwitches ? 1 : 0) + (NekoConfig.iosListItems ? 1 : 0) + (NekoConfig.iosSliders ? 1 : 0) + (NekoConfig.iosBottomBar ? 1 : 0);
+        return (NekoConfig.iosPopups ? 1 : 0) + (NekoConfig.iosLikeInputField ? 1 : 0) + (NekoConfig.liquidChatElements ? 1 : 0) + (NekoConfig.iosSwitches ? 1 : 0) + (NekoConfig.iosListItems ? 1 : 0) + (NekoConfig.iosSliders ? 1 : 0) + (NekoConfig.iosBottomBar ? 1 : 0) + (NekoConfig.iosSegments ? 1 : 0);
     }
 
     private void setIos26Enabled(boolean enabled) {
@@ -331,6 +333,7 @@ public class NekoAppearanceSettingsActivity extends BaseNekoSettingsActivity imp
         if (NekoConfig.iosSwitches != enabled) NekoConfig.toggleIosSwitches();
         if (NekoConfig.iosListItems != enabled) NekoConfig.toggleIosListItems();
         if (NekoConfig.iosSliders != enabled) NekoConfig.toggleIosSliders();
+        if (NekoConfig.iosSegments != enabled) NekoConfig.toggleIosSegments();
         if (NekoConfig.iosBottomBar != enabled) NekoConfig.toggleIosBottomBar();
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.mainTabsConfigUpdated);
         refreshListStyle();
@@ -436,6 +439,10 @@ public class NekoAppearanceSettingsActivity extends BaseNekoSettingsActivity imp
         } else if (id == material3PopupsRow) {
             NekoConfig.toggleMaterial3Popups();
             listView.adapter.update(true);
+        } else if (id == iosSegmentsRow) {
+            NekoConfig.toggleIosSegments();
+            listView.adapter.update(true);
+            refreshListStyle();
         } else if (id == iosBottomBarRow) {
             NekoConfig.toggleIosBottomBar();
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.mainTabsConfigUpdated);

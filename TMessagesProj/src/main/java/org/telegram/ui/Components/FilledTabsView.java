@@ -85,8 +85,32 @@ public class FilledTabsView extends View {
         invalidate();
     }
 
+    private final SegmentLens segmentLens = new SegmentLens(this);
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+        segmentLens.touch(event);
+        return super.dispatchTouchEvent(event);
+    }
+
     @Override
     protected void dispatchDraw(Canvas canvas) {
+        if (zxc.iconic.xenon.NekoConfig.iosSegments && tabs != null) {
+            drawIosTrack(canvas);
+            segmentLens.colors(selectedTextColor, textColor);
+        }
+        segmentLens.draw(canvas, this::drawSegments);
+    }
+
+    void drawIosTrack(Canvas canvas) {
+        if (tabs == null) return;
+        int w = dp(4) + tabs.length * dp(24) + dp(4);
+        for (Text tab : tabs) w += tab.getWidth();
+        canvas.drawRoundRect((getWidth() - w) / 2f, (getHeight() - dp(36)) / 2f,
+                (getWidth() + w) / 2f, (getHeight() + dp(36)) / 2f, dp(18), dp(18), backgroundPaint);
+    }
+
+    private void drawSegments(Canvas canvas) {
         if (tabs == null) {
             return;
         }
@@ -104,7 +128,8 @@ public class FilledTabsView extends View {
         float x = contentLeft;
 
         AndroidUtilities.rectTmp.set(x, top, x + w, bottom);
-        canvas.drawRoundRect(AndroidUtilities.rectTmp, dp(18), dp(18), backgroundPaint);
+        if (!zxc.iconic.xenon.NekoConfig.md3Folders && !zxc.iconic.xenon.NekoConfig.iosSegments)
+            canvas.drawRoundRect(AndroidUtilities.rectTmp, dp(18), dp(18), backgroundPaint);
 
         x += dp(4 + 12);
         for (int i = 0; i < tabs.length; ++i) {
@@ -124,7 +149,14 @@ public class FilledTabsView extends View {
         AndroidUtilities.rectTmp.set(left, top, right, bottom);
         selectedPath.rewind();
         selectedPath.addRoundRect(AndroidUtilities.rectTmp, dp(15), dp(15), Path.Direction.CW);
-        canvas.drawRoundRect(AndroidUtilities.rectTmp, dp(15), dp(15), selectedPaint);
+        if (zxc.iconic.xenon.NekoConfig.iosSegments) {
+            segmentLens.select(left - dp(2), top - dp(2), right + dp(2), bottom + dp(2));
+        } else if (zxc.iconic.xenon.NekoConfig.md3Folders) {
+            for (int j = 0; j < tabs.length; j++) {
+                SegmentLens.material(canvas, bounds[j].left + dp(4), top, bounds[j].right - dp(4),
+                        bottom, j, tabs.length, j == Math.round(selectedTabIndex));
+            }
+        } else canvas.drawRoundRect(AndroidUtilities.rectTmp, dp(15), dp(15), selectedPaint);
 
         drawTabsText(canvas, textLeft, H, textColor);
 

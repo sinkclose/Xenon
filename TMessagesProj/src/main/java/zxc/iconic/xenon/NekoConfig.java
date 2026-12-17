@@ -251,6 +251,7 @@ public class NekoConfig {
     public static boolean iosPopups = false;
     public static boolean material3Popups = false;
     public static boolean chatBackIncludeMuted;
+    public static boolean iosSegments;
     public static boolean chatBackShowUnread;
     public static boolean centerChatHeader = false;
     public static boolean centerTitle = false;
@@ -628,6 +629,7 @@ public class NekoConfig {
             iosSliders = preferences.getBoolean("iosSliders", false);
             materialSliders = preferences.getBoolean("materialSliders", false) && !iosSliders;
             chatBackIncludeMuted = preferences.getBoolean("chatBackIncludeMuted", false);
+            iosSegments = preferences.getBoolean("iosSegments", false);
             chatBackShowUnread = preferences.getBoolean("chatBackShowUnread", true);
             centerChatHeader = preferences.getBoolean("centerChatHeader", false);
             centerTitle = preferences.getBoolean("centerTitle", false);
@@ -2597,10 +2599,19 @@ public class NekoConfig {
                 .putBoolean("material3BottomNavigationBar", material3BottomNavigationBar).apply();
     }
 
+    public static void toggleIosSegments() {
+        iosSegments = !iosSegments;
+        if (iosSegments) md3Folders = false;
+        ApplicationLoader.applicationContext.getSharedPreferences("nekoconfig", Activity.MODE_PRIVATE)
+                .edit().putBoolean("iosSegments", iosSegments).putBoolean("md3Folders", md3Folders).apply();
+    }
+
     public static void toggleMd3Folders() {
         md3Folders = !md3Folders;
         SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("nekoconfig", Activity.MODE_PRIVATE);
         SharedPreferences.Editor editor = preferences.edit();
+        if (md3Folders) iosSegments = false;
+        editor.putBoolean("iosSegments", iosSegments);
         editor.putBoolean("md3Folders", md3Folders);
         editor.apply();
     }

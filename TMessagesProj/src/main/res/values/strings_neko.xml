@@ -146,7 +146,7 @@
     <string name="Switches">Switches</string>
     <string name="MaterialSliders">Sliders</string>
     <string name="BottomNavigationBar">Bottom navigation bar</string>
-    <string name="Md3Folders">Folder</string>
+    <string name="Md3Folders">Segmented controls</string>
     <string name="Material3Dialogs">Dialogs</string>
     <string name="Material3DialogsConflict">Disable \"%1$s\" to enable \"%2$s\"</string>
     <string name="TelegramDefaultDialog">Telegram default dialog</string>
