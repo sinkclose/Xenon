@@ -211,10 +211,6 @@ public class NekoGeneralSettingsActivity extends BaseNekoSettingsActivity {
         items.add(UItem.asCheck(autoCheckUpdateRow, LocaleController.getString(R.string.AutoCheckUpdate)).slug("autoCheckUpdate").setChecked(NekoConfig.autoCheckUpdate));
         items.add(UItem.asCheck(autoDownloadUpdateRow, LocaleController.getString(R.string.AutoDownloadUpdate)).slug("autoDownloadUpdate").setChecked(NekoConfig.autoDownloadUpdate));
         items.add(UItem.asShadow(null));
-
-        boolean isPosral = GitHubUpdateHelper.CHANNEL_POSRAL.equalsIgnoreCase(BuildConfig.BUILD_CHANNEL);
-        items.add(UItem.asButton(switchToAyuRow, R.drawable.msg_download, LocaleController.getString(isPosral ? R.string.SwitchToMain : R.string.SwitchToAyu)).slug(isPosral ? "switchToMain" : "switchToAyu"));
-        items.add(UItem.asShadow(null));
     }
 
     @Override

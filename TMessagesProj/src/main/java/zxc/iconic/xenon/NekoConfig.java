@@ -292,6 +292,7 @@ public class NekoConfig {
     public static int fadeDuration = DEFAULT_FADE_DURATION;
     public static boolean removeChatDelay = false;
     public static boolean showOnlineDotsInChat = false;
+    public static final boolean OPTIMIZED_PUSH_AVAILABLE = false;
     public static boolean optimizedPushService = false;
     private static final String XRAY_DEFAULT_CHECK_URL = "https://www.gstatic.com/generate_204";
 
@@ -669,7 +670,10 @@ public class NekoConfig {
             predictiveBackAnimation = predictiveBackIntensity > 0;
             removeChatDelay = preferences.getBoolean("removeChatDelay", false);
             showOnlineDotsInChat = preferences.getBoolean("showOnlineDotsInChat", false);
-            optimizedPushService = preferences.getBoolean("optimizedPushService", false);
+            optimizedPushService = OPTIMIZED_PUSH_AVAILABLE && preferences.getBoolean("optimizedPushService", false);
+            if (!OPTIMIZED_PUSH_AVAILABLE && preferences.contains("optimizedPushService")) {
+                preferences.edit().remove("optimizedPushService").apply();
+            }
             roundedBulletin = preferences.getBoolean("roundedBulletin", false);
             nonIslandTabBars = preferences.getBoolean("nonIslandTabBars", false);
             nonIslandGlobalSearch = preferences.getBoolean("nonIslandGlobalSearch", false);

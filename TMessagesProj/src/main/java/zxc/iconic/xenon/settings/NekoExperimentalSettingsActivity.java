@@ -170,7 +170,6 @@ public class NekoExperimentalSettingsActivity extends BaseNekoSettingsActivity {
         items.add(UItem.asCheck(disableTypingRow, LocaleController.getString(R.string.DisableTypingIndicator), LocaleController.getString(R.string.DisableTypingIndicatorDesc)).slug("disableTyping").setChecked(NekoConfig.disableTypingIndicator));
         items.add(UItem.asCheck(ghostModeRow, LocaleController.getString(R.string.GhostMode), LocaleController.getString(R.string.GhostModeDesc)).slug("ghostMode").setChecked(NekoConfig.ghostModeEnabled));
         items.add(UItem.asCheck(telegaDetectorRow, LocaleController.getString(R.string.TelegaDetectorEnabled), LocaleController.getString(R.string.TelegaDetectorHint)).slug("telegaDetector").setChecked(NekoConfig.telegaDetectorEnabled));
-        items.add(UItem.asCheck(optimizedPushServiceRow, LocaleController.getString(R.string.OptimizedPushService), LocaleController.getString(R.string.OptimizedPushServiceDesc)).slug("optimizedPushService").setChecked(NekoConfig.optimizedPushService));
         items.add(UItem.asShadow(null));
 
         items.add(UItem.asHeader(LocaleController.getString(R.string.Tweaks)));
@@ -197,7 +196,6 @@ public class NekoExperimentalSettingsActivity extends BaseNekoSettingsActivity {
         }
         items.add(UItem.asCheck(showRPCErrorRow, LocaleController.getString(R.string.ShowRPCError), LocaleController.formatString(R.string.ShowRPCErrorException, "FILE_REFERENCE_EXPIRED")).slug("showRPCError").setChecked(NekoConfig.showRPCError));
         items.add(UItem.asCheck(removeChatDelayRow, LocaleController.getString(R.string.RemoveChatDelay)).slug("removeChatDelay").setChecked(NekoConfig.removeChatDelay));
-        items.add(UItem.asCheck(bypassBlockingRow, LocaleController.getString(R.string.BypassBlocking), LocaleController.getString(R.string.BypassBlockingDesc)).slug("bypassBlocking").setChecked(NekoConfig.bypassBlocking));
         XrayProxyProfileStore.Profile activeProfile = XrayProxyProfileStore.getActiveProfile();
         String xrayStatus = NekoConfig.xrayAppProxyEnabled ? LocaleController.getString(R.string.XrayProxyStatusRunning) : LocaleController.getString(R.string.XrayProxyStatusStopped);
         if (activeProfile != null && !TextUtils.isEmpty(activeProfile.name)) {
@@ -209,8 +207,6 @@ public class NekoExperimentalSettingsActivity extends BaseNekoSettingsActivity {
         items.add(TextSettingsCellFactory.of(deleteAccountRow, LocaleController.getString(R.string.DeleteAccount), "").slug("deleteAccount").red());
         items.add(UItem.asShadow(null));
 
-        items.add(UItem.asHeader(LocaleController.getString(R.string.Channel)));
-        items.add(TextSettingsCellFactory.of(buildInfoRow, NekoConfig.getChannelName(), "").slug("channelInfo"));
         items.add(TextSettingsCellFactory.of(logcatRow, "Logcat", "").slug("logcat"));
         items.add(UItem.asShadow(null));
     }
@@ -251,7 +247,7 @@ public class NekoExperimentalSettingsActivity extends BaseNekoSettingsActivity {
             if (view instanceof TextCheckCell) {
                 ((TextCheckCell) view).setChecked(NekoConfig.telegaDetectorEnabled);
             }
-        } else if (id == optimizedPushServiceRow) {
+        } else if (NekoConfig.OPTIMIZED_PUSH_AVAILABLE && id == optimizedPushServiceRow) {
             NekoConfig.toggleOptimizedPushService();
             if (view instanceof TextCheckCell) {
                 ((TextCheckCell) view).setChecked(NekoConfig.optimizedPushService);
