@@ -181,11 +181,15 @@ class GlasmioPopupRenderer {
                 c.drawRenderNode(filteredSample);
             }
         }
-        float tintStrength = NekoConfig.getGlassTintPercent() * .006f;
+        float tintStrength = org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.tintStrength();
+        if (glassEnabled) {
+            tint = org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.resolveGlassTint(
+                    tint, null, org.telegram.ui.ActionBar.Theme.isCurrentThemeDark());
+        }
         if (!glassEnabled || !ios27 || !optical) {
             paint.setShader(null);
             paint.setColor(tint);
-            paint.setAlpha(glassEnabled ? Math.round(255f * tintStrength) : blurEnabled ? 194 : 235);
+            paint.setAlpha(glassEnabled ? Math.round(android.graphics.Color.alpha(tint) * tintStrength) : blurEnabled ? 194 : 235);
             c.drawRect(0, 0, w, h, paint);
         }
         materialSurface.endRecording();

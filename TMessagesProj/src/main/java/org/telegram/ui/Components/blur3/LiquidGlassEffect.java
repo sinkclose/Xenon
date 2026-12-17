@@ -249,13 +249,6 @@ public class LiquidGlassEffect {
             float rLT, float rRT, float rRB, float rLB,
             float thickness, float intensity, float index, int foregroundColor
     ) {
-        if (!advanced && org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.isBlackWhiteTintEnabled()) {
-            // B/W has no accent RGB to blend. Control the premultiplied tint's
-            // opacity instead, before comparing the cached uniform values.
-            final float strength = Math.max(0f, Math.min(1f,
-                    zxc.iconic.xenon.NekoConfig.getGlassTintPercent() / 100f));
-            foregroundColor = org.telegram.ui.ActionBar.Theme.multAlpha(foregroundColor, strength);
-        }
         float resX = backdropWidth > 0 ? backdropWidth : node.getWidth();
         float resY = node.getHeight();
         float cX = (left + right) / 2f;
@@ -348,7 +341,7 @@ public class LiquidGlassEffect {
                         shader.setFloatUniform("blurFillWeight", zxc.iconic.xenon.NekoConfig.getIos27BlurFillWeight());
                         shader.setFloatUniform("blurMix", alphaPercent == 0 ? -1f : alphaPercent / 100f);
                         shader.setFloatUniform("lensParams", ios27Lens);
-                        float tint = clearControl ? 0f : .006f * zxc.iconic.xenon.NekoConfig.getGlassTintPercent();
+                        float tint = clearControl ? 0f : org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.tintStrength();
                         shader.setFloatUniform("glassTint", r * tint, g * tint, b * tint, a * tint);
                         shader.setFloatUniform("clearControl", clearControl ? 1f : 0f);
                         shader.setFloatUniform("lightIntensity", zxc.iconic.xenon.NekoConfig.getIos27GlassLightIntensity());

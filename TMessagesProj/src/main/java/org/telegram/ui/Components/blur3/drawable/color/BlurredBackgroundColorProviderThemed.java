@@ -107,15 +107,10 @@ public class BlurredBackgroundColorProviderThemed implements BlurredBackgroundCo
     public void updateColors() {
         themeGeneration = ThemeBind.generation();
         final boolean dark = isDark();
-        if (glassTintEnabled && org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.isBlackWhiteTintEnabled()) {
-            // Pure black/white base with no accent mixing, mirrors
-            // BlurredBackgroundProviderImpl.chatTitlePill/bottomSheet.
-            // Only for glass surfaces — see setGlassTintEnabled.
-            backgroundColor = Theme.multAlpha(dark ? android.graphics.Color.BLACK : android.graphics.Color.WHITE, alpha);
-        } else {
-            final int color = Theme.getColor(backgroundColorId, resourcesProvider);
-            backgroundColor = org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.tintWithAccent(Theme.multAlpha(color, alpha), resourcesProvider);
-        }
+        int base = Theme.multAlpha(Theme.getColor(backgroundColorId, resourcesProvider), alpha);
+        backgroundColor = glassTintEnabled
+                ? org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.resolveGlassTint(base, resourcesProvider, dark)
+                : base;
 
         if (dark) {
             strokeColorTop = 0x28FFFFFF;

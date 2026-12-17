@@ -186,11 +186,7 @@ public final class LiquidGlassInputGroup {
                         Math.min(shapes[j + 2], shapes[j + 3]));
             }
             int color = members[i].getBackgroundColorInternal();
-            float tint = refractive && NekoConfig.isAdvancedGlassEnabled()
-                    ? Math.max(0f, Math.min(1f, NekoConfig.getGlassTintPercent() / 100f)) * .60f : 1f;
-            if (refractive && !NekoConfig.isAdvancedGlassEnabled() && BlurredBackgroundProviderImpl.isBlackWhiteTintEnabled()) {
-                tint *= Math.max(0f, Math.min(1f, NekoConfig.getGlassTintPercent() / 100f));
-            }
+            float tint = refractive ? BlurredBackgroundProviderImpl.tintStrength() : 1f;
             float a = blurEnabled ? Color.alpha(color) / 255f * tint : 1f;
             colors[j] = Color.red(color) / 255f * a;
             colors[j + 1] = Color.green(color) / 255f * a;

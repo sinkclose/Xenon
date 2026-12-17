@@ -47,18 +47,20 @@ public class BlurredBackgroundProviderImpl {
      * given primary theme color with the user-controlled accent tint applied.
      */
     private static int glassTint(int themeColor, Theme.ResourcesProvider r, boolean isDark, float alpha) {
-        if (useBlackWhiteTint()) {
-            return blackWhiteBase(isDark, alpha);
-        }
-        return tintWithAccent(Theme.multAlpha(themeColor, alpha), r);
+        return resolveGlassTint(Theme.multAlpha(themeColor, alpha), r, isDark);
+    }
+
+    public static int resolveGlassTint(int color, Theme.ResourcesProvider provider, boolean dark) {
+        if (useBlackWhiteTint()) return ColorUtils.setAlphaComponent(dark ? Color.BLACK : Color.WHITE, Color.alpha(color));
+        return tintWithAccent(color, provider);
+    }
+
+    public static float tintStrength() {
+        float fraction = MathUtils.clamp(zxc.iconic.xenon.NekoConfig.getGlassTintPercent() / 100f, 0f, 1f);
+        return zxc.iconic.xenon.NekoConfig.isAdvancedGlassEnabled() ? fraction * .60f : fraction;
     }
 
     public static BlurredBackgroundProvider mainTabs(Theme.ResourcesProvider resourcesProvider) {
-        return mainTabs(resourcesProvider, () -> false);
-    }
-
-    public static BlurredBackgroundProvider mainTabs(Theme.ResourcesProvider resourcesProvider,
-                                                      java.util.function.BooleanSupplier neutralTint) {
         if (MainTabsUiHelper.isMaterial3NavigationBar()) {
             // Material navigation uses a semantic surface over plain blur, without refraction.
             return new BlurredBackgroundProviderBuilder(resourcesProvider)
@@ -80,8 +82,7 @@ public class BlurredBackgroundProviderImpl {
                     return ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhite, r), 255);
                 }
                 final float alpha = glassTintAlpha(LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.86f : 0.82f);
-                if ((LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS)
-                        && (neutralTint.getAsBoolean() || usesStyledListSurface())) || useBlackWhiteTint()) {
+                if (useBlackWhiteTint()) {
                     return blackWhiteBase(isDark, alpha);
                 }
                 final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
@@ -103,7 +104,7 @@ public class BlurredBackgroundProviderImpl {
                     return ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhite, r), 255);
                 }
                 final float alpha = glassTintAlpha(LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.86f : 0.82f);
-                if ((LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) && usesStyledListSurface()) || useBlackWhiteTint()) {
+                if (useBlackWhiteTint()) {
                     return blackWhiteBase(isDark, alpha);
                 }
                 final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
@@ -118,11 +119,6 @@ public class BlurredBackgroundProviderImpl {
             .build();
     }
 
-    private static boolean usesStyledListSurface() {
-        return zxc.iconic.xenon.helpers.M3SectionsHelper.isEnabled()
-                || zxc.iconic.xenon.helpers.IosListItemsHelper.isEnabled();
-    }
-
     /** topPanel with a tighter shadow, closer to the pill: the folder tabs of the chat list and News (designer 11-20) */
     public static BlurredBackgroundProvider topPanelTabs(Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
@@ -130,7 +126,7 @@ public class BlurredBackgroundProviderImpl {
                 final float alpha = LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.76f;
                 final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
                 final int colorTarget = Theme.getColor(Theme.key_glass_targetMainTopPanel, r);
-                return solveSrcColor(colorBg, colorTarget, alpha);
+                return resolveGlassTint(solveSrcColor(colorBg, colorTarget, alpha), r, isDark);
             })
             .setStrokeColorTop(0x11000000, 0x06FFFFFF)
             .setStrokeColorBottom(0x20000000, 0x11FFFFFF)
@@ -143,7 +139,7 @@ public class BlurredBackgroundProviderImpl {
     public static BlurredBackgroundProvider tabsPanelNoShadow(Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) ->
-                Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhite, r), 0.88f))
+                glassTint(Theme.getColor(Theme.key_windowBackgroundWhite, r), r, isDark, 0.88f))
             .setStrokeColorTop(0, 0)
             .setStrokeColorBottom(0, 0)
             .setShadowColor(0, 0)
@@ -154,11 +150,7 @@ public class BlurredBackgroundProviderImpl {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
                 .setBackgroundColor((r, isDark) -> {
                     final float alpha = LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.76f;
-                    if (useBlackWhiteTint()) {
-                        return blackWhiteBase(isDark, alpha);
-                    }
-                    final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
-                    return Theme.multAlpha(colorBg, alpha);
+                    return glassTint(Theme.getColor(Theme.key_windowBackgroundWhite, r), r, isDark, alpha);
                 })
                 .setStrokeColorTop(0xFFFFFFFF, 0x28FFFFFF)
                 .setStrokeColorBottom(0xFFFFFFFF, 0x14FFFFFF)
@@ -269,11 +261,7 @@ public class BlurredBackgroundProviderImpl {
                     }
 
                     final float alpha = LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.76f;
-                    if (useBlackWhiteTint()) {
-                        return blackWhiteBase(isDark, alpha);
-                    }
-                    final int colorBg = Theme.getColor(Theme.key_chat_messagePanelBackground, r);
-                    return Theme.multAlpha(colorBg, alpha);
+                    return glassTint(Theme.getColor(Theme.key_chat_messagePanelBackground, r), r, isDark, alpha);
                 })
                 .setStrokeColorTop(0xFFFFFFFF, 0x28FFFFFF)
                 .setStrokeColorBottom(0xFFFFFFFF, 0x14FFFFFF)
@@ -390,7 +378,7 @@ public class BlurredBackgroundProviderImpl {
                 final float alpha = LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.80f;
                 final int colorBg = Theme.getColor(Theme.key_windowBackgroundGray, r);
                 final int colorTarget = Theme.getColor(Theme.key_windowBackgroundWhite, r);
-                return solveSrcColor(colorBg, colorTarget, alpha);
+                return resolveGlassTint(solveSrcColor(colorBg, colorTarget, alpha), r, isDark);
             })
             .setStrokeColorTop(0xFFFFFFFF, 0x20FFFFFF)
             .setStrokeColorBottom(0xFFFFFFFF, 0x14FFFFFF)

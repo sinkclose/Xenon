@@ -1520,7 +1520,9 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                     thickness,
                     boundProps.liquidIntensity < 0 ? zxc.iconic.xenon.NekoConfig.liquidGlassIntensity : boundProps.liquidIntensity,
                     boundProps.liquidIndex,
-                    backgroundColor,
+                    !fixedIos26Lens && !zxc.iconic.xenon.NekoConfig.isAdvancedGlassEnabled()
+                            ? Theme.multAlpha(backgroundColor, org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.tintStrength())
+                            : backgroundColor,
                     downsample > 1 ? originX - sL : 0, downsample > 1 ? originY - sT : 0,
                     downsample
                 );
@@ -1559,15 +1561,15 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             final boolean ios27 = usesIos27Glass();
             final boolean refraction = liquidGlassEffect != null && liquidGlassEffect.hasRefractionShader();
             c = renderNode.beginRecording();
-            if (!ios27 && Color.alpha(backgroundColor) == 255) {
+            if (!liquidGlassEnabled && Color.alpha(backgroundColor) == 255) {
                 // nothing shows through an opaque tint (the glass without blur)
                 c.drawColor(backgroundColor);
             } else {
                 c.drawRenderNode(renderNodeFill);
-                if (usesAdvancedTintOverlay()) {
-                    final int percent = zxc.iconic.xenon.NekoConfig.getGlassTintPercent();
-                    if (percent > 0 && Color.alpha(backgroundColor) != 0) {
-                        c.drawColor(Theme.multAlpha(backgroundColor, Math.min(100, Math.max(0, percent)) / 100f * 0.60f));
+                if (usesAdvancedTintOverlay() || (liquidGlassEnabled && !fixedIos26Lens && !refraction)) {
+                    float strength = org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.tintStrength();
+                    if (strength > 0f && Color.alpha(backgroundColor) != 0) {
+                        c.drawColor(Theme.multAlpha(backgroundColor, strength));
                     }
                 } else if (!(followGlassStyleLens && ios27) && !refraction && Color.alpha(backgroundColor) != 0) {
                     // the basic lens tints in its shader, nothing else does
