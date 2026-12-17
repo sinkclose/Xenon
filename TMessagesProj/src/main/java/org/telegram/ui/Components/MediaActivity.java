@@ -241,7 +241,10 @@ public class MediaActivity extends BaseFragment implements SharedMediaLayout.Sha
         frameLayout.addView(navigationBarFadeView, storiesTabsView != null ? frameLayout.indexOfChild(storiesTabsView) : frameLayout.getChildCount(), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.BOTTOM));
 
         glass.setViews(frameLayout, simpleActionBar, getResourceProvider());
-        glass.setCapture((canvas, position) -> sharedMediaLayout.capturePages(canvas, position, frameLayout));
+        glass.setCapture((canvas, position) -> {
+            sharedMediaLayout.capturePages(canvas, position, frameLayout);
+            ProgressiveFadeBlurController.drawGlassFades(canvas, frameLayout, headerBlur, headerFade);
+        });
         sharedMediaLayout.setPagesGlassEngine(glassEngine);
         simpleActionBar.setBackground(null);
         createHeaderFade(context, frameLayout);
