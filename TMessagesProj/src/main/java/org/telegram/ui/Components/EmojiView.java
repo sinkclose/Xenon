@@ -2690,7 +2690,9 @@ public class EmojiView extends FrameLayout implements
         bottomTabContainer.addView(bottomTabContainerBackground, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, AndroidUtilities.dp(40), Gravity.LEFT | Gravity.BOTTOM));
 
         if (needSearch) {
-            addView(bottomTabContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.BOTTOM));
+            int switchHeight = zxc.iconic.xenon.NekoConfig.iosSegments ? 54 : 48;
+            bottomTabContainer.setClipChildren(false);
+            addView(bottomTabContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, switchHeight, Gravity.BOTTOM));
             bottomTabContainer.addView(backspaceButton, LayoutHelper.createFrame(48, 48, Gravity.BOTTOM | Gravity.RIGHT, 2, 0, 2, 0));
 
             if (needStickers) {
@@ -2716,8 +2718,9 @@ public class EmojiView extends FrameLayout implements
             typeTabs.setIndicatorColor(ColorUtils.setAlphaComponent(getThemedColor(Theme.key_chat_emojiPanelIconSelected), 20));
             typeTabs.setUnderlineHeight(0);
             typeTabs.setTabPaddingLeftRight(AndroidUtilities.dp(11));
-            typeTabs.setPadding(dp(4), dp(11), dp(4), dp(11));
-            bottomTabContainer.addView(typeTabs, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 48, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM));
+            int segmentInset = zxc.iconic.xenon.NekoConfig.iosSegments || zxc.iconic.xenon.NekoConfig.md3Folders ? dp(8) : dp(11);
+            typeTabs.setPadding(dp(4), segmentInset, dp(4), segmentInset);
+            bottomTabContainer.addView(typeTabs, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, switchHeight, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM));
             typeTabs.setOnPageChangeListener(new ViewPager.OnPageChangeListener() {
                 @Override
                 public void onPageScrolled(int position, float positionOffset, int positionOffsetPixels) {
@@ -2930,9 +2933,9 @@ public class EmojiView extends FrameLayout implements
         }
 
         if (typeTabs != null) {
-            typeTabs.setBackground(factory.create(typeTabs)
+            typeTabs.setBackground(zxc.iconic.xenon.NekoConfig.md3Folders ? null : factory.create(typeTabs)
                 .setColorProvider(BlurredBackgroundProviderImpl.emojiViewButton(resourcesProvider))
-                .setRadius(dp(18))
+                .setRadius(dp(zxc.iconic.xenon.NekoConfig.iosSegments ? 21 : 18))
                 .setPadding(dp(6)));
         }
 
