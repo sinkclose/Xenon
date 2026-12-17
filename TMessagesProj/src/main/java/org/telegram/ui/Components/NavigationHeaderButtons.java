@@ -337,6 +337,11 @@ public final class NavigationHeaderButtons {
                         ? ((android.widget.ImageView) action).getDrawable().getClass().getName()
                         : action.getContentDescription()) : action instanceof ActionBarMenuItem
                         ? String.valueOf(((ActionBarMenuItem) action).getNavigationIconKey()) : "header:done";
+                // SimpleActionBar reuses the same back view for selection. Retain the
+                // outgoing pixels separately so the group can animate both glyphs.
+                if (leading && bar instanceof SimpleActionBar simple && simple.isActionModeShowed()) {
+                    visual = "selection:close";
+                }
                 if (chat && legacy.isChatNavigationAvatar(action)) visual = "chat:avatar";
                 String key = visual;
                 int occurrence = 1;
@@ -505,7 +510,7 @@ public final class NavigationHeaderButtons {
 
     private boolean eligible(SimpleActionBar bar) {
         return bar != null && bar.getVisibility() == View.VISIBLE && bar.hasPlainButtonCircles()
-                && !bar.isSearchFieldVisible() && !bar.isActionModeShowed() && belongsToHost(bar);
+                && (!bar.isSearchFieldVisible() || bar.isActionModeShowed()) && belongsToHost(bar);
     }
 
     private boolean belongsToHost(View bar) {
@@ -615,9 +620,11 @@ public final class NavigationHeaderButtons {
                 simple.setNavigationButtonsOwned(true);
             }
             View back = simple.getBackButton();
-            if (visible(back) && simple.getBackButtonDrawable() != null) leadingActions.add(back);
-            ViewGroup menu = simple.getMenu();
-            if (menu != null && menu.getVisibility() == View.VISIBLE) {
+            boolean selecting = simple.isActionModeShowed();
+            if (visible(back) && (selecting || simple.getBackButtonDrawable() != null)) leadingActions.add(back);
+            // Follow the target menu immediately, independent of the local parent crossfade.
+            ViewGroup menu = selecting ? simple.getActionMode() : simple.getMenu();
+            if (menu != null) {
                 for (int i = 0; i < menu.getChildCount(); i++) {
                     View child = menu.getChildAt(i);
                     if (child instanceof ActionBarMenuItem && visible(child)) trailingActions.add(child);
@@ -626,7 +633,7 @@ public final class NavigationHeaderButtons {
             final float top = layoutCoordinate(simple, false) + simple.getTranslationY()
                     + (simple.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0);
             groups[0].y = groups[1].y = top + (ActionBar.getCurrentActionBarHeight() - AndroidUtilities.dp(44)) / 2f;
-            if (visible(simple.getDoneButton())) trailingActions.add(simple.getDoneButton());
+            if (!selecting && visible(simple.getDoneButton())) trailingActions.add(simple.getDoneButton());
         }
         final ViewGroup buttonBar = simple != null ? simple : currentBar;
         groups[0].retarget(leadingActions, buttonBar);

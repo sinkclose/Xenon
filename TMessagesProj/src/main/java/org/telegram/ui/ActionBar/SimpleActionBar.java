@@ -114,12 +114,16 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         if (navigationButtonsOwned != owned) {
             navigationButtonsOwned = owned;
             backButton.invalidate();
-            if (menu != null) {
-                menu.invalidate();
-                for (int i = 0; i < menu.getChildCount(); i++) menu.getChildAt(i).invalidate();
-            }
+            invalidateNavigationMenu(menu);
+            invalidateNavigationMenu(actionMode);
             invalidate();
         }
+    }
+
+    private static void invalidateNavigationMenu(SimpleActionBarMenu target) {
+        if (target == null) return;
+        target.invalidate();
+        for (int i = 0; i < target.getChildCount(); i++) target.getChildAt(i).invalidate();
     }
 
     boolean hidesNavigationButton() {
@@ -1598,7 +1602,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         }
         actionModeAnimator.setValue(true, animated && isAnimationsAllowed());
         applyFactors();
-        backButton.setActionMode(true, animated && isAnimationsAllowed());
+        backButton.setActionMode(true, !navigationButtonsOwned && animated && isAnimationsAllowed());
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needCheckSystemBarColors);
     }
 
@@ -1610,7 +1614,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         actionMode.hideAllPopupMenus();
         actionModeAnimator.setValue(false, isAnimationsAllowed());
         applyFactors();
-        backButton.setActionMode(false, isAnimationsAllowed());
+        backButton.setActionMode(false, !navigationButtonsOwned && isAnimationsAllowed());
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needCheckSystemBarColors);
     }
 
