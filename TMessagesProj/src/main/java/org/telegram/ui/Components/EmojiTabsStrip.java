@@ -77,6 +77,13 @@ public class EmojiTabsStrip extends ScrollableHorizontalScrollView {
 
     private boolean forceTabsShow = !UserConfig.getInstance(UserConfig.selectedAccount).isPremium();
     private boolean showSelected = true;
+    private boolean circularSelection;
+
+    public void setCircularSelection(boolean circular) {
+        if (circularSelection == circular) return;
+        circularSelection = circular;
+        contentView.invalidate();
+    }
     private AnimatedFloat showSelectedAlpha;
 
     private Theme.ResourcesProvider resourcesProvider;
@@ -267,10 +274,12 @@ public class EmojiTabsStrip extends ScrollableHorizontalScrollView {
                 }
 
                 path.rewind();
-                path.addRoundRect(rect,
-                    isGlassDesign ? rect.height() / 2f : r,
-                    isGlassDesign ? rect.height() / 2f : r,
-                    Path.Direction.CW);
+                if (circularSelection) {
+                    path.addCircle(rect.centerX(), rect.centerY(), Math.min(hw, hh), Path.Direction.CW);
+                } else {
+                    float radius = isGlassDesign ? rect.height() / 2f : r;
+                    path.addRoundRect(rect, radius, radius, Path.Direction.CW);
+                }
                 canvas.drawPath(path, paint);
 
                 if (forceTabsShow) {
@@ -372,7 +381,7 @@ public class EmojiTabsStrip extends ScrollableHorizontalScrollView {
             return;
         }
         if (show) {
-            recentTab.setBackground(new StabDrawable(selectorColor()));
+            recentTab.setBackground(new StabDrawable(selectorColor(), circularSelection));
         } else {
             recentTab.setBackground(null);
         }
@@ -468,7 +477,10 @@ public class EmojiTabsStrip extends ScrollableHorizontalScrollView {
         private final Paint paint = new Paint();
         private final RectF rectF = new RectF();
 
-        public StabDrawable(int color){
+        private final boolean circular;
+
+        public StabDrawable(int color, boolean circular) {
+            this.circular = circular;
             paint.setAlpha(45);
             paint.setColor(color);
         }
@@ -476,7 +488,8 @@ public class EmojiTabsStrip extends ScrollableHorizontalScrollView {
         @Override
         public void draw(@NonNull Canvas canvas) {
             rectF.set(0, 0, AndroidUtilities.dp(30), AndroidUtilities.dp(30));
-            canvas.drawRoundRect(rectF, AndroidUtilities.dpf2(8), AndroidUtilities.dpf2(8), paint);
+            float radius = circular ? rectF.height() / 2f : AndroidUtilities.dpf2(8);
+            canvas.drawRoundRect(rectF, radius, radius, paint);
         }
 
         @Override

@@ -112,6 +112,14 @@ public class CustomEmojiReactionsWindow {
     private ValueAnimator valueAnimator;
     private final int type;
 
+    private boolean isMessageReactionPicker() {
+        return type == ReactionsContainerLayout.TYPE_DEFAULT || type == TYPE_TAGS;
+    }
+
+    private float expandedRadius() {
+        return dp(isMessageReactionPicker() ? 24 : 8);
+    }
+
     public CustomEmojiReactionsWindow(int type, BaseFragment baseFragment, List<ReactionsLayoutInBubble.VisibleReaction> reactions, HashSet<ReactionsLayoutInBubble.VisibleReaction> selectedReactions, ReactionsContainerLayout reactionsContainerLayout, Theme.ResourcesProvider resourcesProvider, boolean forceAttachToParent) {
         this.type = type;
         this.reactions = reactions;
@@ -236,6 +244,9 @@ public class CustomEmojiReactionsWindow {
                 containerView.invalidate();
             }
         };
+        if (isMessageReactionPicker() && selectAnimatedEmojiDialog.emojiTabs != null) {
+            selectAnimatedEmojiDialog.emojiTabs.setCircularSelection(true);
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             selectAnimatedEmojiDialog.setOutlineProvider(new ViewOutlineProvider() {
                 final Rect rect = new Rect();
@@ -244,7 +255,7 @@ public class CustomEmojiReactionsWindow {
 
                 @Override
                 public void getOutline(View view, Outline outline) {
-                    float radius = AndroidUtilities.lerp(fromRadius, dp(8), enterTransitionProgress);
+                    float radius = AndroidUtilities.lerp(fromRadius, expandedRadius(), enterTransitionProgress);
                     rectTmp.set(0, 0, view.getMeasuredWidth(), view.getMeasuredHeight());
                     AndroidUtilities.lerp(fromRect, rectTmp, enterTransitionProgress, rectF);
                     rectF.round(rect);
@@ -887,7 +898,7 @@ public class CustomEmojiReactionsWindow {
                 fromRect.offset(fromRectTranslateX, fromRectTranslateY);
             }
             AndroidUtilities.lerp(fromRect, AndroidUtilities.rectTmp, enterTransitionProgress, drawingRect);
-            float radius = AndroidUtilities.lerp(fromRadius, dp(type == TYPE_MESSAGE_EFFECTS ? 20 : 8), enterTransitionProgress);
+            float radius = AndroidUtilities.lerp(fromRadius, type == TYPE_MESSAGE_EFFECTS ? dp(20) : expandedRadius(), enterTransitionProgress);
 
             transitionReactions.clear();
             if (type == TYPE_STORY || (reactionsContainerLayout.getDelegate() != null && reactionsContainerLayout.getDelegate().drawBackground())) {
