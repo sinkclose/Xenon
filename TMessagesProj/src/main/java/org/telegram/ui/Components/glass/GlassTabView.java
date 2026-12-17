@@ -147,6 +147,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
     @Override
     protected void onDetachedFromWindow() {
+        releaseLensIcons();
         if (fontWeightAnimator != null) fontWeightAnimator.cancel();
         if (navigationSelectionSpring != null) navigationSelectionSpring.cancel();
         navigationSelection = isTabSelected() ? 1f : 0f;
@@ -244,10 +245,82 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
-        drawTabFrame(canvas, null);
+        drawTabFrame(canvas, null, false);
     }
 
-    public void drawTabFrame(Canvas canvas, Paint foreground) {
+    // The lens can intersect two slots at once. Each plane needs its own
+    // endpoints, independent of the selected destination and animation clock.
+    private final RLottieDrawable[] lensIcons = new RLottieDrawable[2];
+    private TabAnimation lensAnimation;
+    private final TextPaint lensLabel = new TextPaint();
+
+    private void releaseLensIcons() {
+        for (int i = 0; i < lensIcons.length; i++) {
+            if (lensIcons[i] != null) {
+                lensIcons[i].recycle(true);
+                lensIcons[i] = null;
+            }
+        }
+        lensAnimation = null;
+    }
+
+    private RLottieDrawable lensIcon(boolean filled) {
+        if (lensAnimation != tabAnimation) {
+            releaseLensIcons();
+            lensAnimation = tabAnimation;
+        }
+        if (tabAnimation == null || tabAnimation.iconStatic != -1) return null;
+        int index = filled ? 1 : 0;
+        if (lensIcons[index] == null) {
+            int res = filled ? tabAnimation.iconToFilled : tabAnimation.iconToOutline;
+            RLottieDrawable icon = new RLottieDrawable(res, dp(24), dp(24), false, null);
+            icon.setMasterParent(getParent() instanceof View parent ? parent : this);
+            int frame = iconEndpoint(tabAnimation, filled, icon.getFramesCount());
+            icon.setCustomEndFrame(frame);
+            icon.setCurrentFrame(frame, true);
+            icon.setAllowDecodeSingleFrame(true);
+            lensIcons[index] = icon;
+        }
+        return lensIcons[index];
+    }
+
+    private static int iconEndpoint(TabAnimation animation, boolean filled, int frames) {
+        if (animation.endFrameMid != -1) return filled ? animation.endFrameMid : 0;
+        return filled || animation.iconToFilled != animation.iconToOutline ? (int) (frames * .99f) : 0;
+    }
+
+    private void drawLensChild(Canvas canvas, View child, boolean filled) {
+        RLottieDrawable icon = child == imageView ? lensIcon(filled) : null;
+        if (child != textView && (icon == null || !icon.hasBitmap())) {
+            drawChild(canvas, child, getDrawingTime());
+            return;
+        }
+        int save = canvas.save();
+        canvas.translate(child.getLeft(), child.getTop());
+        canvas.concat(child.getMatrix());
+        if (child.getAlpha() < 1f) canvas.saveLayerAlpha(null, Math.round(255 * child.getAlpha()));
+        if (child == textView) {
+            lensLabel.set(textView.getPaint());
+            if (zxc.iconic.xenon.helpers.TypefaceHelper.supportsRoundedTypeface()) {
+                lensLabel.setTypeface(zxc.iconic.xenon.helpers.TypefaceHelper.createRoundedTypeface(filled ? 800 : 500, false));
+            } else {
+                lensLabel.setTypeface(filled ? AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_EXTRA_BOLD)
+                        : zxc.iconic.xenon.helpers.TypefaceHelper.createRoundedTypeface(700, false));
+            }
+            lensLabel.setTextAlign(Paint.Align.CENTER);
+            int width = Math.max(0, child.getWidth() - child.getPaddingLeft() - child.getPaddingRight());
+            CharSequence label = TextUtils.ellipsize(textView.getText(), lensLabel, width, TextUtils.TruncateAt.END);
+            canvas.drawText(label, 0, label.length(), child.getPaddingLeft() + width * .5f, textView.getBaseline(), lensLabel);
+        } else {
+            int size = Math.min(child.getWidth(), child.getHeight());
+            int left = (child.getWidth() - size) / 2, top = (child.getHeight() - size) / 2;
+            icon.setBounds(left, top, left + size, top + size);
+            icon.draw(canvas);
+        }
+        canvas.restoreToCount(save);
+    }
+
+    public void drawTabFrame(Canvas canvas, Paint foreground, boolean filled) {
         final float viewWidth = hasVisualWidth ? visualWidth : getWidth();
         final float selectedFactor = useMainTabSelectedIndicator ? navigationSelection
                 : hasGestureSelectedOverride ? gestureSelectedOverride : isSelectedAnimator.getFloatValue();
@@ -302,7 +375,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 View child = getChildAt(i);
                 if (child.getVisibility() != VISIBLE) continue;
                 int save = child == backupImageView ? -1 : canvas.saveLayer(null, foreground);
-                drawChild(canvas, child, getDrawingTime());
+                drawLensChild(canvas, child, filled);
                 if (save >= 0) canvas.restoreToCount(save);
             }
         }
@@ -640,16 +713,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         imageView.stopAnimation();
         final RLottieDrawable drawable = imageView.getAnimatedDrawable();
         if (drawable != null) {
-            final int end = (int) (drawable.getFramesCount() * 0.99f);
-            final int frame;
-            if (tabAnimation.endFrameMid != -1) {
-                frame = selected ? tabAnimation.endFrameMid : 0;
-            } else if (tabAnimation.iconToFilled != tabAnimation.iconToOutline) {
-                // each file ends at its state
-                frame = end;
-            } else {
-                frame = selected ? end : 0;
-            }
+            final int frame = iconEndpoint(tabAnimation, selected, drawable.getFramesCount());
             drawable.setPlayInDirectionOfCustomEndFrame(false);
             drawable.setCustomEndFrame(frame);
             if (frame > 0) {

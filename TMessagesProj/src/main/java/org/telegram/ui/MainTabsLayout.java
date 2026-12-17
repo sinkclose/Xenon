@@ -441,7 +441,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         canvas.translate(child.getLeft(), child.getTop());
         canvas.concat(child.getMatrix());
         if (child.getAlpha() < 1f) canvas.saveLayerAlpha(null, Math.round(255 * child.getAlpha()));
-        tab.drawTabFrame(canvas, paint);
+        tab.drawTabFrame(canvas, paint, inside);
         canvas.restoreToCount(save);
         return true;
     }
