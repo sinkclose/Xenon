@@ -17,6 +17,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.NotificationCenter;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarMenu;
@@ -268,6 +269,7 @@ public class NekoChatHeaderSettingsActivity extends BaseNekoSettingsActivity {
             updatePreview();
         } else if (id == mutedRow) {
             NekoConfig.toggleChatBackIncludeMuted();
+            updatePreview();
             listView.adapter.update(true);
         } else if (id == centerHeaderRow) {
             NekoConfig.toggleCenterChatHeader();
@@ -363,6 +365,24 @@ public class NekoChatHeaderSettingsActivity extends BaseNekoSettingsActivity {
 
         previewContainer = new FrameLayout(getContext()) {
             private Paint scrimPaint = new Paint();
+            private final NotificationCenter notifications = NotificationCenter.getInstance(currentAccount);
+            private final NotificationCenter.NotificationCenterDelegate unreadObserver =
+                    (id, account, args) -> updateUnreadPreview();
+
+            @Override
+            protected void onAttachedToWindow() {
+                super.onAttachedToWindow();
+                notifications.addObserver(unreadObserver, NotificationCenter.dialogsUnreadCounterChanged);
+                notifications.addObserver(unreadObserver, NotificationCenter.dialogsNeedReload);
+                updateUnreadPreview();
+            }
+
+            @Override
+            protected void onDetachedFromWindow() {
+                notifications.removeObserver(unreadObserver, NotificationCenter.dialogsUnreadCounterChanged);
+                notifications.removeObserver(unreadObserver, NotificationCenter.dialogsNeedReload);
+                super.onDetachedFromWindow();
+            }
 
             @Override
             protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
@@ -476,12 +496,20 @@ public class NekoChatHeaderSettingsActivity extends BaseNekoSettingsActivity {
         return previewContainer;
     }
 
+    private void updateUnreadPreview() {
+        if (previewActionBar == null) return;
+        boolean showUnread = NekoConfig.chatHeadersCustomizationEnabled() && NekoConfig.chatBackShowUnread;
+        boolean includeMuted = NekoConfig.chatBackIncludeMuted;
+        int unread = showUnread ? org.telegram.ui.ChatActivity.countChatBackUnread(getMessagesController(), 0, includeMuted, false) : 0;
+        previewActionBar.setChatBackUnreadCount(showUnread, unread > 0 ? unread : (includeMuted ? 2 : 1));
+    }
+
     private void applyPreviewPlacement() {
         if (previewActionBar == null || previewAvatar == null) return;
         int placement = effectivePlacement();
         boolean textOnlyPill = previewCenter && placement != NekoConfig.AVATAR_PLACEMENT_CENTER;
         boolean avatarRight = placement == NekoConfig.AVATAR_PLACEMENT_RIGHT;
-        previewActionBar.setChatBackUnreadCount(NekoConfig.chatHeadersCustomizationEnabled() && NekoConfig.chatBackShowUnread, 7);
+        updateUnreadPreview();
         previewActionBar.centerChatHeader = previewCenter && placement == NekoConfig.AVATAR_PLACEMENT_CENTER;
         previewActionBar.textOnlyPill = textOnlyPill;
         previewAvatar.setAvatarPlacement(placement);

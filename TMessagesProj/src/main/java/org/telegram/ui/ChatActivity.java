@@ -15964,40 +15964,40 @@ if (feedIntegration != null) {
 
     private void updateChatBackUnread() {
         if (actionBar == null) return;
-        int count = 0;
         boolean enabled = NekoConfig.chatHeadersCustomizationEnabled() && NekoConfig.chatBackShowUnread && !inPreviewMode;
-        if (enabled) {
-            MessagesController controller = getMessagesController();
-            // The folder projection can be empty during a reload or hide community members.
-            for (TLRPC.Dialog dialog : controller.getAllDialogs()) {
-                if (dialog.id == 0 || dialog.id == dialog_id || dialog.folder_id != 0
-                        || dialog instanceof TLRPC.TL_dialogFolder || dialog instanceof TLRPC.TL_dialogCommunity
-                        || controller.isNewsOnlyDialog(dialog.id)) continue;
-                // Mentions remain visible in muted chats, as in the main dialogs counter.
-                if (dialog.unread_mentions_count > 0) {
-                    count++;
-                    continue;
-                }
-                boolean forum = dialog.id < 0 && (controller.isForum(dialog.id)
-                        || controller.isMonoForumWithManageRights(dialog.id));
-                if (!forum && !dialog.unread_mark && dialog.unread_count <= 0) continue;
-                boolean unmuted = NekoConfig.chatBackIncludeMuted || !controller.isDialogMuted(dialog.id, 0);
-                if (dialog.unread_mark && unmuted) {
-                    count++;
-                    continue;
-                }
-                if (forum) {
-                    var loaded = controller.getTopicsController().getTopics(-dialog.id);
-                    if (loaded != null && !loaded.isEmpty()) {
-                        int[] topics = controller.getTopicsController().getForumUnreadCount(-dialog.id);
-                        if (topics[NekoConfig.chatBackIncludeMuted ? 0 : 3] > 0) count++;
-                        continue;
-                    }
-                }
-                if (unmuted && dialog.unread_count > 0) count++;
+        actionBar.setChatBackUnreadCount(enabled, enabled ? countChatBackUnread(getMessagesController(), dialog_id, NekoConfig.chatBackIncludeMuted, true) : 0);
+    }
+
+    public static int countChatBackUnread(MessagesController controller, long excludedDialogId,
+                                          boolean includeMuted, boolean showMutedMentions) {
+        int count = 0;
+        // The folder projection can be empty during a reload or hide community members.
+        for (TLRPC.Dialog dialog : controller.getAllDialogs()) {
+            if (dialog.id == 0 || dialog.id == excludedDialogId || dialog.folder_id != 0
+                    || dialog instanceof TLRPC.TL_dialogFolder || dialog instanceof TLRPC.TL_dialogCommunity
+                    || controller.isNewsOnlyDialog(dialog.id)) continue;
+            boolean mentioned = dialog.unread_mentions_count > 0;
+            boolean forum = dialog.id < 0 && (controller.isForum(dialog.id)
+                    || controller.isMonoForumWithManageRights(dialog.id));
+            if (!mentioned && !forum && !dialog.unread_mark && dialog.unread_count <= 0) continue;
+            boolean unmuted = includeMuted || !controller.isDialogMuted(dialog.id, 0);
+            // The chat badge keeps mention exceptions. The preview filters muted chats strictly.
+            if (!unmuted && !showMutedMentions) continue;
+            if (mentioned || (dialog.unread_mark && unmuted)) {
+                count++;
+                continue;
             }
+            if (forum) {
+                var loaded = controller.getTopicsController().getTopics(-dialog.id);
+                if (loaded != null && !loaded.isEmpty()) {
+                    int[] topics = controller.getTopicsController().getForumUnreadCount(-dialog.id);
+                    if (topics[includeMuted ? 0 : 3] > 0) count++;
+                    continue;
+                }
+            }
+            if (unmuted && dialog.unread_count > 0) count++;
         }
-        actionBar.setChatBackUnreadCount(enabled, count);
+        return count;
     }
 
     public ChatActivityEnterView getChatActivityEnterView() {
