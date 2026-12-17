@@ -1444,7 +1444,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 progressiveFadeController.setIos27Dimming(NekoConfig.ios27DimmingEnabled(), dimBottom,
                         getThemedColor(Theme.key_windowBackgroundGray));
                 progressiveFadeController.setIos27SeparatorSource(viewPages[0].listView, ios27DialogsFirstPosition());
-                progressiveFadeController.setFadeZoneTop(visibleFadeZone);
+                final boolean progressive = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                        && NekoConfig.progressiveFadeBlurEnabled();
+                progressiveFadeController.setFadeZoneTop(progressive ? visibleFadeZone : visibleFadeZone - dp(12));
                 View currentPage = viewPages[0];
                 View extraPage = viewPages.length > 1 && viewPages[1].getVisibility() == View.VISIBLE ? viewPages[1] : null;
                 if (capturePage != currentPage || capturePageExtra != extraPage) {
@@ -4519,6 +4521,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (searchViewPager != null && searchViewPager.getVisibility() == View.VISIBLE && searchViewPager.getAlpha() > 0f) {
                 Blur3Utils.captureRelativeParent(searchViewPager, canvas, position, searchViewPager, contentView, searchViewAlpha);
             }
+            ProgressiveFadeBlurController.drawGlassFades(canvas, contentView, progressiveFadeController, dialogsTopDimOverlay);
         };
 
         int pagesCount = folderId == 0 && communityId == 0 && (initialDialogsType == DIALOGS_TYPE_DEFAULT && !onlySelect || initialDialogsType == DIALOGS_TYPE_FORWARD) ? 2 : 1;
