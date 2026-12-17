@@ -990,6 +990,7 @@ public class ChannelAdminLogActivity extends BaseFragment implements Notificatio
 
         avatarContainer = new ChatAvatarContainer(context, null, false);
         avatarContainer.setGlassMode();
+        actionBar.setLiquidTouchAvatar(avatarContainer);
         avatarContainer.setOccupyStatusBar(!AndroidUtilities.isTablet());
         actionBar.addView(avatarContainer, 0, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT, 54, 0, 52, 0));
 

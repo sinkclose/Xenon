@@ -362,6 +362,10 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         listView.adapter.setApplyBackground(false);
         listView.setSectionsDrawBackground(true);
         listView.setSections();
+        // Material uses the legacy decoration, which does not paint the scrolling backdrop.
+        if (zxc.iconic.xenon.NekoConfig.m3SectionsStyle) {
+            ThemeBind.backgroundColor(listView, Theme.key_windowBackgroundGray, getResourceProvider());
+        }
         BaseFragmentSimpleGlass.setListViewParams(listView, 0, 0, dp(12), additionNavigationBarHeight);
         listView.setClipToPadding(false);
         listView.addOnScrollListener(new RecyclerView.OnScrollListener() {
