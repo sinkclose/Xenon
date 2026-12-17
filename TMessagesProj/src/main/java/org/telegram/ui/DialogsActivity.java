@@ -5680,7 +5680,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         if (filterTabsView != null) {
             BlurredBackgroundDrawable filterTabsViewBackground = iBlur3FactoryLiquidGlass.create(filterTabsView, BlurredBackgroundProviderImpl.topPanelTabs(resourceProvider));
-            filterTabsViewBackground.setRadius(dp(18));
+            filterTabsViewBackground.setRadius(dp(FilterTabsView.tabsHeightDp() / 2f));
             filterTabsViewBackground.setPadding(dp(6.666f));
             filterTabsView.setPadding(0, dp(7), 0, dp(7));
             filterTabsView.setBlurredBackground(filterTabsViewBackground);
@@ -5704,7 +5704,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             var index = bottomFilterTabs() && chatInputViewsContainer != null ?
                     contentView.indexOfChild(chatInputViewsContainer) :
                     -1;
-            contentView.addView(filterTabsView, index, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, (NekoConfig.md3Folders ? 41 : 36) + 7 + 7, bottomFilterTabs() ? Gravity.BOTTOM : Gravity.TOP, 4, 0, 4, 0));
+            contentView.addView(filterTabsView, index, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, FilterTabsView.tabsHeightDp() + 7 + 7, bottomFilterTabs() ? Gravity.BOTTOM : Gravity.TOP, 4, 0, 4, 0));
             NonIslandHelper.applyFilterTabBar(filterTabsView, contentView);
         }
 
@@ -6009,7 +6009,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             fragmentSearchField.editText.setSelection(initialSearchString.length());
             initialSearchString = null;
             if (fragmentSearchField != null) {
-                fragmentSearchField.setTranslationY(-dp(FILTER_TABS_HEIGHT) + getSearchFieldAdditionOffset());
+                fragmentSearchField.setTranslationY(-dp(FilterTabsView.tabsHeightDp()) + getSearchFieldAdditionOffset());
             }
         } else {
             showSearch(false, false, false);
@@ -8541,7 +8541,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 searchViewPager.setVisibility(show ? View.VISIBLE : View.GONE);
             }
             if (fragmentSearchField != null) {
-                fragmentSearchField.setTranslationY((show ? -dp(FILTER_TABS_HEIGHT) : 0) + getSearchFieldAdditionOffset());
+                fragmentSearchField.setTranslationY((show ? -dp(FilterTabsView.tabsHeightDp()) : 0) + getSearchFieldAdditionOffset());
             }
             if (dialogStoriesCell != null) {
                 if (dialogStoriesCellVisible && !isInPreviewMode() && !show) {
@@ -15246,7 +15246,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (filterTabsView == null || filterTabsView.getVisibility() != View.VISIBLE || !bottomFilterTabs()) {
             return 0;
         }
-        float height = dp(FILTER_TABS_HEIGHT + 7) + filterTabsView.getUnreadOnlyBannerHeight();
+        float height = dp(FilterTabsView.tabsHeightDp() + 7) + filterTabsView.getUnreadOnlyBannerHeight();
         if (!floatingButton && false) {
             height += dp(7);
         }

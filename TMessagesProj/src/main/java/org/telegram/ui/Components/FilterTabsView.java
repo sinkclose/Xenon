@@ -1211,7 +1211,7 @@ public class FilterTabsView extends FrameLayout {
 
             @Override
             protected void dispatchDraw(@NonNull Canvas canvas) {
-                setDrawSelection(!Md3FilterTabsHelper.isEnabled());
+                setDrawSelection(!Md3FilterTabsHelper.isEnabled() && !zxc.iconic.xenon.NekoConfig.iosSegments);
                 super.dispatchDraw(canvas);
             }
 
@@ -1353,8 +1353,10 @@ public class FilterTabsView extends FrameLayout {
         itemAnimator.setDelayAnimations(false);
         listView.setItemAnimator(itemAnimator);
         listView.setSelectorType(9);
+        listView.setInstantClick(zxc.iconic.xenon.NekoConfig.iosSegments);
         listView.setSelectorRadius(6);
-        ThemeBind.listSelectorColor(listView, selectorColorKey, resourcesProvider);
+        if (zxc.iconic.xenon.NekoConfig.iosSegments) listView.setSelectorDrawableColor(0);
+        else ThemeBind.listSelectorColor(listView, selectorColorKey, resourcesProvider);
         listView.setLayoutManager(layoutManager = new LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false) {
 
             @Override
@@ -1443,7 +1445,7 @@ public class FilterTabsView extends FrameLayout {
     }
 
     public static int tabsHeightDp() {
-        return Md3FilterTabsHelper.isEnabled() ? 41 : 36;
+        return Md3FilterTabsHelper.isEnabled() ? 41 : zxc.iconic.xenon.NekoConfig.iosSegments ? 40 : 36;
     }
 
     // "Show All Chats" banner under the tabs, in the same glass pill, while a tab shows only unread chats
@@ -1761,7 +1763,8 @@ public class FilterTabsView extends FrameLayout {
         activeTextColorKey = active;
         unactiveTextColorKey = unactive;
         selectorDrawable.setColor(Theme.getColor(tabLineColorKey, resourcesProvider));
-        ThemeBind.listSelectorColor(listView, selector, resourcesProvider);
+        if (zxc.iconic.xenon.NekoConfig.iosSegments) listView.setSelectorDrawableColor(0);
+        else ThemeBind.listSelectorColor(listView, selector, resourcesProvider);
 
         listView.invalidateViews();
         listView.invalidate();
@@ -1777,7 +1780,8 @@ public class FilterTabsView extends FrameLayout {
         aUnactiveTextColorKey = unactive;
         aBackgroundColorKey = background;
         selectorColorKey = selector;
-        ThemeBind.listSelectorColor(listView, selectorColorKey, resourcesProvider);
+        if (zxc.iconic.xenon.NekoConfig.iosSegments) listView.setSelectorDrawableColor(0);
+        else ThemeBind.listSelectorColor(listView, selectorColorKey, resourcesProvider);
 
         colorChangeAnimator = new AnimatorSet();
         colorChangeAnimator.playTogether(ObjectAnimator.ofFloat(this, COLORS, 0.0f, 1.0f));
@@ -1896,7 +1900,7 @@ public class FilterTabsView extends FrameLayout {
         float indicatorX = 0;
         float indicatorWidth = 0;
         float counterVisible = 0;
-        if (animatingIndicator || manualScrollingToPosition != -1) {
+        if ((animatingIndicator && !zxc.iconic.xenon.NekoConfig.iosSegments) || manualScrollingToPosition != -1) {
             int position = layoutManager.findFirstVisibleItemPosition();
             if (position != RecyclerListView.NO_POSITION) {
                 RecyclerListView.ViewHolder holder = listView.findViewHolderForAdapterPosition(position);
@@ -1954,7 +1958,14 @@ public class FilterTabsView extends FrameLayout {
             final int y = listView.getTop() + listView.getMeasuredHeight() / 2 - dp(14);
             selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(28));
             selectorDrawable.setAlpha(31);
-            selectorDrawable.draw(canvas);
+            if (zxc.iconic.xenon.NekoConfig.iosSegments) {
+                android.graphics.Rect b = selectorDrawable.getBounds();
+                float cx = listView.getX() + listView.getPivotX()
+                        + (b.exactCenterX() - listView.getPivotX()) * listView.getScaleX();
+                float half = b.width() * listView.getScaleX() / 2f;
+                float cy = b.exactCenterY(), ry = getHeight() / 2f - dp(feedMode ? 2 : 11);
+                segmentLens.select(cx - half, cy - ry, cx + half, cy + ry);
+            } else selectorDrawable.draw(canvas);
             canvas.restore();
         }
     }
@@ -1974,8 +1985,32 @@ public class FilterTabsView extends FrameLayout {
             dp(16), dp(16), Path.Direction.CW);
     }
 
+    private final SegmentLens segmentLens = new SegmentLens(this);
+
     @Override
-    protected void dispatchDraw(@NonNull Canvas canvas) {
+    public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+        if (!zxc.iconic.xenon.NekoConfig.iosSegments) return super.dispatchTouchEvent(event);
+        return segmentLens.dispatch(event, listView, !isEditing && !listView.canScrollHorizontally(-1) && !listView.canScrollHorizontally(1),
+                x -> {
+                    View item = listView.findChildViewUnder(x - listView.getX(), listView.getHeight() / 2f);
+                    if (item instanceof TabView tab && delegate != null && delegate.canPerformActions()) {
+                        int index = listView.getChildAdapterPosition(tab);
+                        if (index >= 0 && index != currentPosition) scrollToTab(tab.currentTab, index);
+                    }
+                }, super::dispatchTouchEvent);
+    }
+
+    @Override
+    protected void dispatchDraw(Canvas canvas) {
+        if (zxc.iconic.xenon.NekoConfig.iosSegments) {
+            if (blurHelper != null && !feedMode) blurHelper.draw(canvas);
+            segmentLens.colors(getTabThemeColor(activeTextColorKey, aActiveTextColorKey),
+                    getTabThemeColor(unactiveTextColorKey, aUnactiveTextColorKey));
+        }
+        segmentLens.draw(canvas, this::drawSegments);
+    }
+
+    private void drawSegments(@NonNull Canvas canvas) {
         if (feedMode) {
             canvas.save();
             if (Md3FilterTabsHelper.isEnabled()) {
@@ -1999,7 +2034,7 @@ public class FilterTabsView extends FrameLayout {
             return;
         }
         if (blurHelper != null) {
-            blurHelper.draw(canvas);
+            if (!zxc.iconic.xenon.NekoConfig.iosSegments) blurHelper.draw(canvas);
             super.dispatchDraw(canvas);
             return;
         }
