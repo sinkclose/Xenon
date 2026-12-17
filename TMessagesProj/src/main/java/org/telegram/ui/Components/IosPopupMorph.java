@@ -239,10 +239,15 @@ public final class IosPopupMorph extends FrameLayout {
 
     @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.getSize(heightMeasureSpec));
-        // The pack name arrives asynchronously and can wrap onto another line.
-        if (content instanceof ViewGroup group && group.getChildCount() == 1
+        // Reflow after fixing the final width. A caption can gain a line once the
+        // widest action has determined the width of the scroll container.
+        if (content instanceof ActionBarPopupWindow.ActionBarPopupWindowLayout ||
+                content instanceof ViewGroup group && group.getChildCount() == 1
                 && group.getChildAt(0) instanceof MessageContainsEmojiButton) {
-            int limit = Math.max(1, getMeasuredHeight() - AndroidUtilities.dp(12));
+            android.graphics.Rect frame = new android.graphics.Rect();
+            host.getWindowVisibleDisplayFrame(frame);
+            int available = frame.isEmpty() ? getMeasuredHeight() : Math.min(frame.height(), getMeasuredHeight());
+            int limit = Math.max(1, available - AndroidUtilities.dp(12));
             content.measure(MeasureSpec.makeMeasureSpec(menuWidth, MeasureSpec.EXACTLY),
                     MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST));
             menuHeight = content.getMeasuredHeight();
@@ -427,7 +432,9 @@ public final class IosPopupMorph extends FrameLayout {
 
     private static void drawFallback(Canvas canvas,View content,float x,float y,GlasmioMenuMotion f,RectF target,int tint,Paint paint) {
         int save=canvas.saveLayerAlpha(f.bounds,Math.round(255*f.contentProgress));
-        canvas.clipRect(f.bounds);
+        android.graphics.Path clip = new android.graphics.Path();
+        clip.addRoundRect(f.bounds, f.radiusX, f.radiusY, android.graphics.Path.Direction.CW);
+        canvas.clipPath(clip);
         paint.setColor(Theme.multAlpha(tint, org.telegram.messenger.SharedConfig.chatBlurEnabled() ? 1f : .92f)); canvas.drawRoundRect(f.bounds,f.radiusX,f.radiusY,paint);
         canvas.translate(f.bounds.centerX(),f.bounds.centerY());
         canvas.scale(f.bounds.width()/target.width(),f.bounds.height()/target.height());

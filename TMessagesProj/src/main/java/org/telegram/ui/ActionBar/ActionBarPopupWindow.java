@@ -529,7 +529,7 @@ public class ActionBarPopupWindow extends PopupWindow {
 
             if (resId != 0) {
                 backgroundDrawable = getResources().getDrawable(resId).mutate();
-                setPadding(dp(zxc.iconic.xenon.NekoConfig.iosPopups ? 10 : 8), dp(zxc.iconic.xenon.NekoConfig.iosPopups ? 10 : 8), dp(zxc.iconic.xenon.NekoConfig.iosPopups ? 10 : 8), dp(zxc.iconic.xenon.NekoConfig.iosPopups ? 10 : 8));
+                setPadding(dp(zxc.iconic.xenon.NekoConfig.iosPopups ? 10 : 8), dp(zxc.iconic.xenon.NekoConfig.iosPopups ? 13 : 8), dp(zxc.iconic.xenon.NekoConfig.iosPopups ? 10 : 8), dp(zxc.iconic.xenon.NekoConfig.iosPopups ? 13 : 8));
             }
             if (backgroundDrawable != null) {
                 backgroundDrawable.getPadding(bgPaddings);
@@ -554,6 +554,12 @@ public class ActionBarPopupWindow extends PopupWindow {
             if ((flags & FLAG_DONT_USE_SCROLLVIEW) == 0) {
                 try {
                     scrollView = new ScrollView(context);
+                    if (zxc.iconic.xenon.NekoConfig.iosPopups) {
+                        scrollView.setVerticalScrollBarEnabled(false);
+                        scrollView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+                        scrollView.setVerticalFadingEdgeEnabled(true);
+                        scrollView.setFadingEdgeLength(dp(14));
+                    }
                     scrollView.getViewTreeObserver().addOnScrollChangedListener(new ViewTreeObserver.OnScrollChangedListener() {
                         @Override
                         public void onScrollChanged() {
