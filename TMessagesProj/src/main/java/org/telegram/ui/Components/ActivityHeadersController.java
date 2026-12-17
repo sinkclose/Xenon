@@ -80,7 +80,10 @@ public final class ActivityHeadersController {
 
     public static ActivityHeadersController attach(BaseFragment fragment) {
         if (!NekoConfig.materialActivityHeaders && !NekoConfig.fadeViewOtherActivities()) return null;
-        if (fragment instanceof org.telegram.ui.ProfileActivity
+        // The member picker measures its own action bar, search and selected chips
+        // and writes list padding in onMeasure. Replacing it in pre-draw vetoes every frame.
+        if (fragment instanceof org.telegram.ui.GroupCreateActivity
+                || fragment instanceof org.telegram.ui.ProfileActivity
                 || fragment instanceof org.telegram.ui.ChatActivity
                 || fragment instanceof org.telegram.ui.DialogsActivity
                 || fragment instanceof zxc.iconic.xenon.settings.BaseNekoSettingsActivity) return null;
