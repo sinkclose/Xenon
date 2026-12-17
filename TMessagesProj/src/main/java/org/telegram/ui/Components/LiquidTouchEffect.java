@@ -44,6 +44,7 @@ public final class LiquidTouchEffect {
     private Runnable onNativeGlowReady;
     private float dragStrength = 1f;
     private float pressStrength = .66f;
+    private final Paint heldLight = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float pressDamping = .5f, pressStiffness = 300f;
     private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path glowClip = new Path();
@@ -352,7 +353,17 @@ public final class LiquidTouchEffect {
         drawHighlight(canvas, cornerRadius, 0f);
     }
 
+    public void drawHeldLight(Canvas canvas, float cornerRadius, float inset) {
+        if (progress > 0f && !bounds.isEmpty() && org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS)) {
+            heldLight.setColor(0x00ffffff);
+            heldLight.setAlpha(Math.round(16 * Math.min(1f, progress)));
+            canvas.drawRoundRect(bounds.left + inset, bounds.top + inset, bounds.right - inset,
+                    bounds.bottom - inset, cornerRadius, cornerRadius, heldLight);
+        }
+    }
+
     public void drawHighlight(Canvas canvas, float cornerRadius, float inset) {
+        drawHeldLight(canvas, cornerRadius, inset);
         if (zxc.iconic.xenon.NekoConfig.ios27LiquidGlass) {
             if (!org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS)) return;
             if (android.os.Build.VERSION.SDK_INT >= 36 && glowProgress > 0f) {

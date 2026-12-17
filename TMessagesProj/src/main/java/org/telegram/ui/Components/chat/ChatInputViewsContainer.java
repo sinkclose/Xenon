@@ -497,7 +497,10 @@ public class ChatInputViewsContainer extends FrameLayout implements LiquidTouchD
                 float surfaceAlpha = i == 1 ? 1f : visibility * (i == 2 ? 1f - iosComposer.getIosInputProgress() : 1f);
                 int layer = surfaceAlpha < 1f ? canvas.saveLayerAlpha(bounds.left - dp(8), bounds.top - dp(8), bounds.right + dp(8), bounds.bottom + dp(8), Math.round(255 * surfaceAlpha)) : -1;
                 if (!merged) drawable.draw(canvas);
-                if (!merged && effect != null && liquidTouchAllowed()) effect.drawHighlight(canvas, dp(INPUT_BUBBLE_RADIUS), 0);
+                if (effect != null && liquidTouchAllowed()) {
+                    if (merged) effect.drawHeldLight(canvas, dp(INPUT_BUBBLE_RADIUS), 0);
+                    else effect.drawHighlight(canvas, dp(INPUT_BUBBLE_RADIUS), 0);
+                }
                 if (layer != -1) canvas.restoreToCount(layer);
                 if (save != -1) canvas.restoreToCount(save);
             }
