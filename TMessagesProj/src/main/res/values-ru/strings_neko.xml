@@ -487,6 +487,7 @@
     <string name="SaveDeletedMessagesDesc">Сохранять сообщения при удалении</string>
     <string name="DeletedMessage">удалено</string>
     <string name="RoundedBulletin">Скруглённый bulletin</string>
+    <string name="SnowInChats">Снег в чатах</string>
     <string name="ApplyGlassToButtons">Применять стекло к кнопкам</string>
     <string name="TestBottomSheet">Тест BottomSheet</string>
     <string name="TestBottomSheetTitle">привет</string>

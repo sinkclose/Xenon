@@ -162,7 +162,11 @@ public class SnowflakesEffect {
     }
 
     public void onDraw(View parent, Canvas canvas) {
-        if (parent == null || canvas == null || !LiteMode.isEnabled(LiteMode.FLAG_CHAT_BACKGROUND)) {
+        if (LiteMode.isEnabled(LiteMode.FLAG_CHAT_BACKGROUND)) drawFrame(parent, canvas, true);
+    }
+
+    public void drawFrame(View parent, Canvas canvas, boolean animate) {
+        if (parent == null || canvas == null) {
             return;
         }
         updateColors(); // cheap (cached), follows theme switches: owners never call it
@@ -190,6 +194,7 @@ public class SnowflakesEffect {
             }
         }
 
+        if (!animate) return;
         int createPerFrame = viewType == 0 ? 1 : 10;
         if (particles.size() < maxCount) {
             for (int i = 0; i < createPerFrame; i++) {

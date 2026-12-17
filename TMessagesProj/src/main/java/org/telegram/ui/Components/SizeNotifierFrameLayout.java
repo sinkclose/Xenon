@@ -632,7 +632,7 @@ public class SizeNotifierFrameLayout extends FrameLayout implements Theme.Colora
             && ((MotionBackgroundDrawable) backgroundDrawable).isStatic()
             && parallaxEffect == null
             && oldBackgroundDrawable == null
-            && snowflakesEffect == null;
+            && snowflakesEffect == null && !hasAnimatedWallpaperOverlay();
         final int type = cache ? LAYER_TYPE_HARDWARE : LAYER_TYPE_NONE;
         if (backgroundView.getLayerType() != type) {
             backgroundView.setLayerType(type, null);
@@ -666,6 +666,7 @@ public class SizeNotifierFrameLayout extends FrameLayout implements Theme.Colora
     }
 
     public void onResume() {
+        checkLayerType();
         if (parallaxEffect != null) {
             parallaxEffect.setEnabled(true);
         }
@@ -768,7 +769,11 @@ public class SizeNotifierFrameLayout extends FrameLayout implements Theme.Colora
         }
     }
 
-    private void checkSnowflake(Canvas canvas) {
+    protected boolean hasAnimatedWallpaperOverlay() {
+        return false;
+    }
+
+    protected void checkSnowflake(Canvas canvas) {
         if (backgroundView != null && Theme.canStartHolidayAnimation() && LiteMode.isEnabled(LiteMode.FLAG_CHAT_BACKGROUND)) {
             if (snowflakesEffect == null) {
                 snowflakesEffect = new SnowflakesEffect(1);

@@ -19889,6 +19889,17 @@ if (feedIntegration != null) {
         private final zxc.iconic.xenon.triangles.TriangleWallpaperRenderer triangleWallpaperRenderer =
                 new zxc.iconic.xenon.triangles.TriangleWallpaperRenderer();
         private int wallpaperOverlayCaptureSuppression;
+        private org.telegram.ui.Components.SnowflakesEffect chatSnow;
+
+        @Override
+        protected boolean hasAnimatedWallpaperOverlay() {
+            return zxc.iconic.xenon.NekoConfig.snowInChats;
+        }
+
+        @Override
+        protected void checkSnowflake(Canvas canvas) {
+            // Chat snow is drawn once above both wallpaper passes, independently of holiday dates.
+        }
 
         @Override
         protected void drawWallpaperOverlay(Canvas canvas, View host, Drawable wallpaper, int width, int height) {
@@ -19901,6 +19912,16 @@ if (feedIntegration != null) {
                         getThemedColor(Theme.key_chat_wallpaper), width, height,
                         !triangleBackdropTransition && !ChatActivity.this.paused
                                 && !photoViewerBackdropVisible && isAttachedToWindow());
+            }
+            if (zxc.iconic.xenon.NekoConfig.snowInChats) {
+                if (chatSnow == null) {
+                    chatSnow = new org.telegram.ui.Components.SnowflakesEffect(1);
+                    chatSnow.setForcedColor(0xFFFFFFFF);
+                }
+                chatSnow.drawFrame(host, canvas, glassSourceCaptureDepth == 0 && !ChatActivity.this.paused
+                        && !photoViewerBackdropVisible && isAttachedToWindow());
+            } else {
+                chatSnow = null;
             }
         }
 

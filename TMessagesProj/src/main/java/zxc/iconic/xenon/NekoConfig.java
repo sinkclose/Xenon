@@ -355,6 +355,9 @@ public class NekoConfig {
     public static int blurOverlayRefreshInterval = 2;
     public static int blurAnimationDuration = 500;
     public static boolean blurSmoothly = false;
+    // Change only this default when the seasonal rollout ends. A saved choice always wins.
+    private static final boolean DEFAULT_SNOW_IN_CHATS = true;
+    public static boolean snowInChats = DEFAULT_SNOW_IN_CHATS;
     public static boolean glassSheetButtons;
     public static boolean disableBlurBs = false;
     public static int blurPixelation = 0;
@@ -456,6 +459,7 @@ public class NekoConfig {
             blurOverlayRefreshInterval = preferences.getInt("blurOverlayRefreshInterval", 2);
             blurAnimationDuration = preferences.getInt("blurAnimationDuration", 500);
             blurSmoothly = preferences.getBoolean("blurSmoothly", false);
+            snowInChats = preferences.getBoolean("snowInChats", DEFAULT_SNOW_IN_CHATS);
             glassSheetButtons = preferences.getBoolean("glassSheetButtons", false);
             disableBlurBs = preferences.getBoolean("disableBlurBs", false);
             blurPixelation = preferences.getInt("blurPixelation", 0);
@@ -1933,6 +1937,12 @@ public class NekoConfig {
         SharedPreferences.Editor editor = preferences.edit();
         editor.putBoolean("blurSmoothly", blurSmoothly);
         editor.apply();
+    }
+
+    public static void toggleSnowInChats() {
+        snowInChats = !snowInChats;
+        ApplicationLoader.applicationContext.getSharedPreferences("nekoconfig", Activity.MODE_PRIVATE)
+                .edit().putBoolean("snowInChats", snowInChats).apply();
     }
 
     public static void toggleGlassSheetButtons() {
