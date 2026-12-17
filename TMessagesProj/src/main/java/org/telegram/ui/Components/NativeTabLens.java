@@ -44,7 +44,7 @@ public final class NativeTabLens {
         int w = (int) Math.ceil(bounds.width()) + 2 * pad;
         int h = (int) Math.ceil(bounds.height()) + 2 * pad;
         float x = bounds.centerX() - w * .5f, y = bounds.centerY() - h * .5f;
-        boolean blur = !moving && lift < .05f;
+        boolean blur = !moving && lift < 1f;
         record(surface, w, h, c -> {
             c.translate(-x, -y);
             background.draw(c);
@@ -161,7 +161,7 @@ public final class NativeTabLens {
             float4 raw = readPlane(inner, 0.);
             float4 warped = readPlane(inner + displacement(field(inner), 36. * dp) * (9. * dp * lift), 0.);
             float4 back = mix(raw, warped, lift);
-            if (state.z > .5) back = mix(body(inner), back, smoothstep(0., .05, lift));
+            if (state.z > .5) back = mix(body(inner), back, lift);
             float aa = max(abs(f.y) + abs(f.z), .0001);
             float strip = nativeHighlightStrip(2. * dp / 3. - f.x, dp, .75, aa);
             float key = glare.y * strip * (nativeHighlightAngular(f.y, -.5) + nativeHighlightAngular(-f.y, -.5)) * lift;
