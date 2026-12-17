@@ -2597,8 +2597,65 @@ public class EmojiView extends FrameLayout implements
         currentTabs.addAll(allTabs);
 
         pager = new ViewPager(context) {
+            private final AnimatedFloat pageAlpha = new AnimatedFloat(this, 250, CubicBezierInterpolator.EASE_OUT_QUINT);
+            private android.graphics.RenderNode outgoing;
+            private boolean fading;
+
+            private void finishFade() {
+                fading = false;
+                if (Build.VERSION.SDK_INT >= 29 && outgoing != null) {
+                    outgoing.discardDisplayList();
+                    outgoing = null;
+                }
+            }
+
+            private void startFade() {
+                // A direct Emoji -> Stickers jump can detach the old page immediately.
+                View old = currentTabs.get(getCurrentItem()).view;
+                if (old.getParent() != this || !old.isLaidOut()) return;
+                if (Build.VERSION.SDK_INT >= 29 && isHardwareAccelerated()) {
+                    outgoing = new android.graphics.RenderNode("EmojiView outgoing page");
+                    outgoing.setPosition(0, 0, old.getWidth(), old.getHeight());
+                    Canvas recording = outgoing.beginRecording();
+                    try {
+                        old.draw(recording);
+                    } finally {
+                        outgoing.endRecording();
+                    }
+                }
+                pageAlpha.set(0f, true);
+                fading = true;
+            }
+
+            @Override
+            protected void dispatchDraw(Canvas canvas) {
+                float alpha = fading ? pageAlpha.set(1f) : 1f;
+                if (alpha >= 1f) {
+                    if (fading) finishFade();
+                    super.dispatchDraw(canvas);
+                    return;
+                }
+                if (Build.VERSION.SDK_INT >= 29 && outgoing != null && canvas.isHardwareAccelerated()) {
+                    int save = canvas.save();
+                    canvas.translate(getScrollX() + getPaddingLeft(), getPaddingTop());
+                    outgoing.setAlpha(1f - alpha);
+                    canvas.drawRenderNode(outgoing);
+                    canvas.restoreToCount(save);
+                }
+                int layer = canvas.saveLayerAlpha(null, Math.round(255 * alpha));
+                super.dispatchDraw(canvas);
+                canvas.restoreToCount(layer);
+            }
+
+            @Override
+            protected void onDetachedFromWindow() {
+                finishFade();
+                super.onDetachedFromWindow();
+            }
+
             @Override
             public boolean onInterceptTouchEvent(MotionEvent ev) {
+                if (fading && ev.getActionMasked() == MotionEvent.ACTION_MOVE) finishFade();
                 if (ignorePagerScroll) {
                     return false;
                 }
@@ -2632,6 +2689,12 @@ public class EmojiView extends FrameLayout implements
                         stickersGridView.smoothScrollToPosition(1);
                     }
                     return;
+                }
+                finishFade();
+                if (!smoothScroll && isShown() && isLaidOut() && item >= 0 && item < currentTabs.size()
+                        && getCurrentItem() < currentTabs.size()
+                        && (Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled())) {
+                    startFade();
                 }
                 super.setCurrentItem(item, smoothScroll);
             }
