@@ -193,6 +193,7 @@ public class NekoConfig {
     public static boolean telegaDetectorEnabled = false;
     public static boolean disableTypingIndicator = false;
     public static boolean ghostModeEnabled = false;
+    private static final boolean BYPASS_BLOCKING_AVAILABLE = false;
     public static boolean bypassBlocking = false;
     public static boolean pluginsEnabled = false;
     /**
@@ -555,7 +556,10 @@ public class NekoConfig {
             telegaDetectorEnabled = preferences.getBoolean("telegaDetectorEnabled", false);
             disableTypingIndicator = preferences.getBoolean("disableTypingIndicator", false);
             ghostModeEnabled = preferences.getBoolean("ghostModeEnabled", false);
-            bypassBlocking = preferences.getBoolean("bypassBlocking", false);
+            bypassBlocking = BYPASS_BLOCKING_AVAILABLE && preferences.getBoolean("bypassBlocking", false);
+            if (!BYPASS_BLOCKING_AVAILABLE && preferences.contains("bypassBlocking")) {
+                preferences.edit().remove("bypassBlocking").apply();
+            }
             pluginsEnabled = preferences.getBoolean("pluginsEnabled", false);
             pluginGodMode = preferences.getBoolean("pluginGodMode", false);
             pluginAutoSafeMode = preferences.getBoolean("pluginAutoSafeMode", true);
@@ -1435,7 +1439,7 @@ public class NekoConfig {
     }
 
     public static void setBypassBlocking(boolean enabled) {
-        bypassBlocking = enabled;
+        bypassBlocking = BYPASS_BLOCKING_AVAILABLE && enabled;
         SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("nekoconfig", Activity.MODE_PRIVATE);
         SharedPreferences.Editor editor = preferences.edit();
         editor.putBoolean("bypassBlocking", bypassBlocking);
