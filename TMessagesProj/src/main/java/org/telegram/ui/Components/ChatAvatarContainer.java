@@ -1122,13 +1122,8 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         final int actionBarHeight = ActionBar.getCurrentActionBarHeight();
-        final boolean rightPlacement = avatarPlacement == zxc.iconic.xenon.NekoConfig.AVATAR_PLACEMENT_RIGHT && avatarImageView.getVisibility() == VISIBLE;
-        int viewTop;
-        if (rightPlacement) {
-            viewTop = (actionBarHeight - avatarImageView.getMeasuredHeight() - 2) / 2 + (occupyStatusBar ? AndroidUtilities.statusBarHeight : 0);
-        } else {
-            viewTop = (actionBarHeight - avatarImageView.getMeasuredHeight() - 2) / 2 + (occupyStatusBar ? AndroidUtilities.statusBarHeight : 0);
-        }
+        int viewTop = (actionBarHeight - avatarImageView.getMeasuredHeight() - 2) / 2
+                + (occupyStatusBar ? AndroidUtilities.statusBarHeight : 0);
         final boolean m3 = effectiveM3();
         int subtitleTop;
         if (m3) {
@@ -1252,6 +1247,21 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             subtitleL = l;
             pillRight = Integer.MAX_VALUE;
         }
+        // The text capsule shares its center with the action bar, independently
+        // of the size and position of the detached avatar.
+        if (textOnlyPill && actionBar != null && getParent() == actionBar) {
+            int centerY = actionBar.getHeight() - actionBar.getExtraHeight() - actionBarHeight / 2 - getTop();
+            int titleHeight = titleTextView.getTextHeight();
+            if (getSubtitleTextView().getVisibility() != GONE) {
+                int subtitleHeight = subtitleTextView != null ? subtitleTextView.getTextHeight()
+                        : animatedSubtitleTextView.getTextHeight();
+                int titleTop = centerY - (titleHeight + subtitleHeight) / 2;
+                viewTop = titleTop - dp(m3 ? 2.5f : 1.66f);
+                subtitleTop = titleTop + titleHeight;
+            } else {
+                viewTop = centerY - titleHeight / 2 - dp(11);
+            }
+        }
         SimpleTextView titleTextLargerCopyView = this.titleTextLargerCopyView.get();
         if (getSubtitleTextView().getVisibility() != GONE) {
             titleTextView.layout(titleL, viewTop + dp(m3 ? 2.5f : 1.66f) - titleTextView.getPaddingTop(), Math.min(titleL + titleTextView.getMeasuredWidth(), pillRight), viewTop + titleTextView.getTextHeight() + dp(m3 ? 2.5f : 1.66f) - titleTextView.getPaddingTop() + titleTextView.getPaddingBottom());
@@ -1312,7 +1322,13 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             child.getMatrix().mapPoints(center);
             center[0] += child.getLeft() - parent.getScrollX();
             center[1] += child.getTop() - parent.getScrollY();
-            if (p == targetParent) return center;
+            if (p == targetParent) {
+                if (parent == actionBar && actionBar.getSearchFactor() == 0f && actionBar.getActionModeFactor() == 0f) {
+                    center[1] = actionBar.getHeight() - actionBar.getExtraHeight() - ActionBar.getCurrentActionBarHeight() / 2f;
+                    center[0] = actionBar.getChatAvatarCenterX(rightAnchorView, center[0]);
+                }
+                return center;
+            }
             child = parent;
             p = child.getParent();
         }

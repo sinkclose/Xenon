@@ -3287,6 +3287,21 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         return true;
     }
 
+    public float getChatAvatarCenterX(View avatar, float anchorX) {
+        if (menu == null || avatar.getParent() != menu || nonIsland || glassOnlyBack || doNotDrawGlassMenu || avatarRightBigger) {
+            return anchorX;
+        }
+        boolean grouped = false;
+        for (int i = 0; i < menu.getChildCount(); i++) {
+            View child = menu.getChildAt(i);
+            if (child == avatar || child.getVisibility() != VISIBLE) continue;
+            if (child.getX() > avatar.getX()) return anchorX;
+            grouped = true;
+        }
+        // The end cap follows the glass bounds, independently of the wider touch target.
+        return grouped ? getWidth() - dp(6) - dp(46) / 2f : anchorX;
+    }
+
     private void setMenuGlassBounds(int menuWidth, int top, int bottom) {
         if (!actionModeVisible && getSearchFactor() == 0f && menu != null) {
             View onlyAction = null;
