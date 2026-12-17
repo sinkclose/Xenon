@@ -2045,14 +2045,21 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                 final int i = a + 20;
                 btn.setOnClickListener(v -> {
                     parentAlert.actionBar.getActionBarMenuOnItemClick().onItemClick(i);
-                    parentAlert.simpleActionBar.closeMenuOverlay(true);
+                    if (dropDownContainer.isSubMenuShowing()) dropDownContainer.closeSubMenu();
+                    else parentAlert.simpleActionBar.closeMenuOverlay(true);
                 });
             }
         }
         updateHeaderTitle(false);
     }
 
-    private final Runnable openAlbums = () -> parentAlert.simpleActionBar.openTitleMenu(dropDownContainer.getPopupLayout());
+    private final Runnable openAlbums = () -> {
+        if (zxc.iconic.xenon.NekoConfig.iosPopups || zxc.iconic.xenon.NekoConfig.material3Popups) {
+            dropDownContainer.toggleCenteredSubMenu(parentAlert.simpleActionBar.getTitleTextView());
+        } else {
+            parentAlert.simpleActionBar.openTitleMenu(dropDownContainer.getPopupLayout());
+        }
+    };
 
     /** The album shown is the header's title; a tap on it lists the albums, growing out of it (see getHeaderSpec). */
     private void updateHeaderTitle(boolean animated) {

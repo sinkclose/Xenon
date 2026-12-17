@@ -236,6 +236,7 @@ public class ActionBarMenuItem extends FrameLayout {
 
     private float transitionOffset;
     private View showSubMenuFrom;
+    private boolean centeredSubMenu;
     private final Theme.ResourcesProvider resourcesProvider;
     public int searchItemPaddingStart;
 
@@ -981,7 +982,15 @@ public class ActionBarMenuItem extends FrameLayout {
     }
 
     public void toggleSubMenu(View topView, View fromView) {
-        if (topView == null && toggleSubMenuInOverlay()) {
+        toggleSubMenu(topView, fromView, false);
+    }
+
+    public void toggleCenteredSubMenu(View anchor) {
+        if (anchor != null && anchor.isAttachedToWindow()) toggleSubMenu(null, anchor, true);
+    }
+
+    private void toggleSubMenu(View topView, View fromView, boolean centered) {
+        if (!centered && topView == null && toggleSubMenuInOverlay()) {
             return;
         }
         if (popupWindow == null || !popupWindow.isShowing()) {
@@ -1001,6 +1010,7 @@ public class ActionBarMenuItem extends FrameLayout {
         }
 
         showSubMenuFrom = fromView;
+        centeredSubMenu = centered;
 
         if (subMenuDelegate != null) {
             subMenuDelegate.onShowSubMenu();
@@ -2174,6 +2184,12 @@ public class ActionBarMenuItem extends FrameLayout {
             if (zxc.iconic.xenon.NekoConfig.iosPopups && parentMenu != null && parentMenu.parentActionBar != null)
                 animationSource = parentMenu.parentActionBar.getChatNavigationPopupAnchor(fromView);
             popupWindow.setAnimationSource(animationSource);
+        }
+        if (centeredSubMenu) {
+            int x = (fromView.getWidth() - popupWindow.getContentView().getMeasuredWidth()) / 2;
+            if (show) popupWindow.showAsDropDown(fromView, x, 0);
+            else if (update) popupWindow.update(fromView, x, 0, -1, -1);
+            return;
         }
         if (parentMenu != null) {
             View parent = parentMenu.parentActionBar;

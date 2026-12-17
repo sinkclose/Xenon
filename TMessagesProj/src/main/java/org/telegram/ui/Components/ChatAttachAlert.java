@@ -2446,7 +2446,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         optionsItem.setVisibility(View.GONE);
         ThemeBind.selectorBackground(optionsItem, Theme.createSelectorDrawable(getThemedColor(Theme.key_dialogButtonSelector), Theme.RIPPLE_MASK_CIRCLE_TO_BOUND_EDGE), null, ThemeBind.of(Theme.key_dialogButtonSelector), resourcesProvider);
         optionsItem.addSubItem(1, R.drawable.msg_addbot, getString(R.string.StickerCreateEmpty)).setOnClickListener(v -> {
-            simpleActionBar.closeMenuOverlay(true);
+            closeHeaderMenu();
             PhotoViewer.getInstance().setParentActivity(baseFragment, resourcesProvider);
             PhotoViewer.getInstance().setParentAlert(this);
             PhotoViewer.getInstance().setMaxSelectedPhotos(maxSelectedPhotos, allowOrder);
@@ -9191,6 +9191,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         if (selectedMenuItem != null) {
             selectedMenuItem.closeSubMenu();
         }
+        if (optionsItem != null) optionsItem.closeSubMenu();
     }
 
     public void setCaptionAbove(boolean above) {

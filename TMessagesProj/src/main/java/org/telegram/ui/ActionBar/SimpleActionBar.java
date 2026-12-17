@@ -516,6 +516,10 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
      * hidden), out of {@code item} of the menu, as if it were {@code item}'s own sub menu.
      */
     public void openMenu(SimpleActionBarMenuItem item, ActionBarMenuItem owner) {
+        if (ActionBarMenuItem.overlayMenusDisabled()) {
+            owner.toggleCenteredSubMenu(item);
+            return;
+        }
         final SimpleActionBarMenuOverlay overlay = getMenuOverlay();
         if (overlay == null) {
             owner.toggleSubMenu();
