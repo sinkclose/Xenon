@@ -286,13 +286,13 @@ final class SegmentLens {
                 canvas.translate(host.getScrollX(), 0);
                 float ox = bg.getSourceOffsetX(), oy = bg.getSourceOffsetY();
                 bg.getSource().prepareToDraw();
+                int outside = canvas.save();
+                canvas.clipOutPath(bg.getPath());
                 canvas.translate(-ox, -oy);
                 bg.getSource().drawWithBlurOpacity(canvas, ox - dp(48), oy - dp(48),
                         ox + host.getWidth() + dp(48), oy + host.getHeight() + dp(48), ControlLensMotion.backdropOpacity(lift));
-                canvas.translate(ox, oy);
-                int panel = canvas.saveLayerAlpha(null, ControlLensMotion.panelAlpha(lift));
+                canvas.restoreToCount(outside);
                 bg.draw(canvas);
-                canvas.restoreToCount(panel);
                 canvas.restoreToCount(save);
             } else if (host instanceof FilledTabsView filled) {
                 filled.drawIosTrack(canvas);

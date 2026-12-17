@@ -525,6 +525,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private void drawLiquidCapture(Canvas canvas, float l, float t, float r, float b) {
         float ox = liquidBackdrop.getSourceOffsetX(), oy = liquidBackdrop.getSourceOffsetY();
         canvas.save();
+        clipOutBar(canvas);
         canvas.translate(-ox, -oy);
         liquidBackdrop.getSource().drawWithBlurOpacity(canvas, l + ox, t + oy, r + ox, b + oy, 1f);
         canvas.restore();
@@ -777,16 +778,25 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private void drawIosSurface(Canvas canvas) {
         float ox = liquidBackdrop.getSourceOffsetX(), oy = liquidBackdrop.getSourceOffsetY();
         int save = canvas.save();
+        clipOutBar(canvas);
         canvas.translate(-ox, -oy);
         liquidBackdrop.getSource().prepareToDraw();
         liquidBackdrop.getSource().drawWithBlurOpacity(canvas, ox - dp(48), oy - dp(48),
                 ox + getWidth() + dp(48), oy + getHeight() + dp(48),
                 org.telegram.ui.Components.ControlLensMotion.backdropOpacity(liquidPressProgress));
         canvas.restoreToCount(save);
-        // Refract the panel edges while retaining the sharp scene underneath.
-        int panel = canvas.saveLayerAlpha(null, org.telegram.ui.Components.ControlLensMotion.panelAlpha(liquidPressProgress));
         drawLiquidBarBackground(canvas);
-        canvas.restoreToCount(panel);
+    }
+
+    // The panel already samples the scene. Only the protruding lens needs a separate backdrop.
+    private void clipOutBar(Canvas canvas) {
+        if (getBackground() instanceof BlurredBackgroundDrawable panel) {
+            float scale = barScale();
+            float cx = getWidth() * .5f, cy = getHeight() * .5f;
+            canvas.scale(scale, scale, cx, cy);
+            canvas.clipOutPath(panel.getPath());
+            canvas.scale(1f / scale, 1f / scale, cx, cy);
+        }
     }
 
     private void drawLiquidBarBackground(Canvas canvas) {

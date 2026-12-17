@@ -130,10 +130,6 @@ public final class ControlLensMotion {
         return 1f - t * t * (3f - 2f * t);
     }
 
-    public static int panelAlpha(float lift) {
-        return Math.round(255f * (.9f + .1f * restingWeight(lift)));
-    }
-
     public static float backdropOpacity(float lift) {
         return backdropOpacity() * restingWeight(lift);
     }
