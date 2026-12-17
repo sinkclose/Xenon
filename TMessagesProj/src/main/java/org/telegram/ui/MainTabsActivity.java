@@ -252,6 +252,17 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 super.onLayout(changed, left, top, right, bottom);
                 checkUi_tabsPosition();
                 checkUi_fadeView();
+                // Newly rebuilt pages may attach after the window insets were dispatched.
+                if (tabsView != null && !isTabsHidden()) {
+                    int bar = tabsView.getHeight();
+                    int inset = zxc.iconic.xenon.helpers.MainTabsUiHelper.isMaterial3NavigationBar() ? 0 : navigationBarHeight;
+                    for (int i = 0; i < fragmentsArr.size(); i++) {
+                        BaseFragment page = fragmentsArr.valueAt(i).fragment;
+                        if (page.fragmentView == null || bar <= 0) continue;
+                        if (page instanceof SettingsActivity settings) settings.syncTabsInset(bar, inset);
+                        if (page instanceof ProfileActivity profile) profile.syncTabsInset(bar, inset);
+                    }
+                }
                 blur3_updateFragmentsGlass();
             }
 

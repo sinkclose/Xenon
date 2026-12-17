@@ -3445,6 +3445,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         paddingTop = listView.getMeasuredWidth() + getActionsExtraHeight();
                         paddingBottom = Math.max(0, getMeasuredHeight() - (listContentHeight + getHeaderExtraHeight() + actionBarHeight));
                     }
+                    if (hasMainTabs && sharedMediaRow == -1) {
+                        paddingBottom = Math.max(paddingBottom, navigationBarHeight + additionNavigationBarHeight);
+                    }
                     if (banFromGroup != 0) {
                         paddingBottom += dp(48) + AndroidUtilities.navigationBarHeight;
                         listView.setBottomGlowOffset(dp(48) + AndroidUtilities.navigationBarHeight);
@@ -3471,6 +3474,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     } else {
                         paddingTop = listView.getMeasuredWidth() + getActionsExtraHeight();
                         paddingBottom = Math.max(0, getMeasuredHeight() - (listContentHeight + getHeaderExtraHeight() + actionBarHeight));
+                    }
+                    if (hasMainTabs && sharedMediaRow == -1) {
+                        paddingBottom = Math.max(paddingBottom, navigationBarHeight + additionNavigationBarHeight);
                     }
                     if (banFromGroup != 0) {
                         paddingBottom += AndroidUtilities.dp(48) + AndroidUtilities.navigationBarHeight;
@@ -5464,7 +5470,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             listView.setPadding(0, getHeaderExtraHeight(), 0, AndroidUtilities.dp(48));
             listView.setBottomGlowOffset(AndroidUtilities.dp(48));
         } else {
-            listView.setPadding(0, getHeaderExtraHeight(), 0, 0);
+            listView.setPadding(0, getHeaderExtraHeight(), 0, hasMainTabs ? navigationBarHeight + additionNavigationBarHeight : 0);
         }
 
         topView = new TopView(context);
@@ -16700,7 +16706,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         contentHeight += holder.itemView.getMeasuredHeight();
                     }
                     int paddingBottom = Math.max(0, fragmentView.getMeasuredHeight() - (contentHeight + getHeaderExtraHeight() + actionBarHeight));
-                    listView.setPadding(0, listView.getPaddingTop(), 0, paddingBottom);
+                    listView.setPadding(0, listView.getPaddingTop(), 0, hasMainTabs ? Math.max(paddingBottom, navigationBarHeight + additionNavigationBarHeight) : paddingBottom);
                 }
             }
             undoView.showWithAction(dialogId, UndoView.ACTION_CONTACT_ADDED, user);
@@ -18069,6 +18075,28 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public boolean drawEdgeNavigationBar() {
         return false;
+    }
+
+    void syncTabsInset(int bar, int inset) {
+        if (!hasMainTabs || listView == null) return;
+        boolean changed = additionNavigationBarHeight != bar || navigationBarHeight != inset;
+        additionNavigationBarHeight = additionFloatingButtonOffset = bar;
+        navigationBarHeight = inset;
+        if (bottomButtonsContainer != null) {
+            ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) bottomButtonsContainer.getLayoutParams();
+            if (lp != null && lp.bottomMargin != bar + inset) {
+                lp.bottomMargin = bar + inset;
+                bottomButtonsContainer.setLayoutParams(lp);
+                changed = true;
+            }
+        }
+        if (changed) {
+            listView.requestLayout();
+            if (sharedMediaLayout != null) {
+                applyPagesInsets();
+                if (sharedMediaLayout.giftsContainer != null) sharedMediaLayout.giftsContainer.setButtonOffset(bar + inset);
+            }
+        }
     }
 
     private int additionNavigationBarHeight;

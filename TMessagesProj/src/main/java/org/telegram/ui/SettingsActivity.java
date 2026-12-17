@@ -1153,6 +1153,17 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         listView.setPadding(0, listView.getPaddingTop(), 0, padding);
     }
 
+    void syncTabsInset(int bar, int inset) {
+        if (!hasMainTabs || listView == null) return;
+        additionNavigationBarHeight = bar;
+        navigationBarHeight = inset;
+        ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) listView.getLayoutParams();
+        int bottom = bar + inset + searchKeyboardInset - lp.bottomMargin;
+        if (listView.getPaddingBottom() != bottom) {
+            listView.setPadding(0, listView.getPaddingTop(), 0, bottom);
+        }
+    }
+
     private int additionNavigationBarHeight;
 
     @NonNull
