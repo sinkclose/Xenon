@@ -104,7 +104,8 @@ public final class IosSwitchHelper {
         float position = rtl ? 1f - fraction : fraction;
         float thumbLeft = left + (2f + (ios27 ? 22f : 20f) * position) * scale;
         thumb.set(thumbLeft, top + 2f * scale, thumbLeft + (ios27 ? 37f : 40f) * scale, top + 26f * scale);
-        float pressProgress = motion.pressProgress();
+        // The spring can overshoot for the thumb geometry, but alpha must stay in range.
+        float pressProgress = Math.max(0f, Math.min(1f, motion.pressProgress()));
         float thumbWidth = thumb.width() * motion.thumbScaleX();
         float thumbHeight = thumb.height() * motion.thumbScaleY();
         float thumbCx = thumb.centerX(), thumbCy = thumb.centerY();
@@ -131,6 +132,7 @@ public final class IosSwitchHelper {
             paint.setAlpha(Math.round(255f * (1f - pressProgress)));
             canvas.drawRoundRect(thumb, thumb.height() / 2f, thumb.height() / 2f, paint);
             paint.setAlpha(255);
+            if (ios27) glass.drawInnerShadow(canvas, thumb, pressProgress);
         } else {
             paint.setColor(Color.WHITE);
             canvas.drawRoundRect(thumb, thumb.height() / 2f, thumb.height() / 2f, paint);

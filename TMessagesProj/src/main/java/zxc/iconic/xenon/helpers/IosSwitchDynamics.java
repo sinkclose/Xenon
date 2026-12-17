@@ -64,7 +64,7 @@ public final class IosSwitchDynamics {
 
     public void animateTo(float value, boolean simulatePress) {
         position.target = clamp(value, 0f, 1f);
-        if (simulatePress && !glasmio()) {
+        if (simulatePress && !held) {
             press();
             release();
         }
