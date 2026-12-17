@@ -3520,11 +3520,14 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         if (isSectionView == null || isViewTypeSection == null || drawSectionBackground == null) {
             return;
         }
+        // Glass lists that own their background need the same scrolling decoration
+        // in iOS mode. Only the membership and corner radius change.
         if (!legacySections && !M3SectionsHelper.isEnabled()
-                && !zxc.iconic.xenon.helpers.IosListItemsHelper.isEnabled()) {
+                && (bitmapSectionsDrawBackground || !zxc.iconic.xenon.helpers.IosListItemsHelper.isEnabled())) {
             bitmapSectionsItemDecoration = new BitmapSectionsItemDecoration(
                     this,
-                    isSectionView,
+                    view -> zxc.iconic.xenon.helpers.IosListItemsHelper.isSection(
+                            isSectionView.run(view), view instanceof org.telegram.ui.Cells.HeaderCell),
                     isViewTypeSection,
                     sectionPadding,
                     sectionRadius,

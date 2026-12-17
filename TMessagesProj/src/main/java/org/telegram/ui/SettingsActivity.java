@@ -329,16 +329,39 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         search = new ProfileActivity.SearchAdapter(this, context) {
             @Override
             public void notifyDataSetChanged() {
-                listView.adapter.update(true);
+                // FAQ results are only part of the search page. A late response
+                // must not rebuild the regular settings list during a swipe.
+                if (listView != null && (bottomSearchClose != null || searchItem.isSearchFieldVisible2())) {
+                    listView.adapter.update(true);
+                }
             }
         };
         search.loadFaqWebPage();
 
         listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, this::onLongClick);
+        if (zxc.iconic.xenon.helpers.IosListItemsHelper.isEnabled()) {
+            listView.setItemAnimator(null);
+            listView.setLayoutManager(listView.layoutManager = new androidx.recyclerview.widget.LinearLayoutManager(context) {
+                @Override
+                public void onLayoutChildren(RecyclerView.Recycler recycler, RecyclerView.State state) {
+                    // A header relayout may run between MOVE events. Reuse the
+                    // decorated edge after scrolling, including overscan padding.
+                    if (!state.isPreLayout() && listView.getScrollState() != RecyclerView.SCROLL_STATE_IDLE
+                            && !listView.hasPendingAdapterUpdates()) {
+                        int position = findFirstVisibleItemPosition();
+                        View row = position == RecyclerView.NO_POSITION ? null : findViewByPosition(position);
+                        if (row != null) {
+                            scrollToPositionWithOffset(position, getDecoratedTop(row) - getPaddingTop());
+                        }
+                    }
+                    super.onLayoutChildren(recycler, state);
+                }
+            });
+        }
         listView.setCaptureSectionsDecoratorAllowed(true);
         listView.adapter.setApplyBackground(false);
-        listView.setSections();
         listView.setSectionsDrawBackground(true);
+        listView.setSections();
         BaseFragmentSimpleGlass.setListViewParams(listView, 0, 0, dp(12), additionNavigationBarHeight);
         listView.setClipToPadding(false);
         listView.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -346,13 +369,14 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
                 updateActionBarVisible();
                 updateAvatarHide();
-                if (listView.scrollingByUser) {
-                    AndroidUtilities.hideKeyboard(fragmentView);
-                }
             }
 
             @Override
             public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
+                if (newState == RecyclerView.SCROLL_STATE_DRAGGING
+                        && (bottomSearchClose != null || searchItem.isSearchFieldVisible2())) {
+                    AndroidUtilities.hideKeyboard(fragmentView);
+                }
                 // Let short swipes settle where the user left them instead of scrolling the list back.
                 if (newState == RecyclerView.SCROLL_STATE_IDLE && !zxc.iconic.xenon.helpers.IosListItemsHelper.isEnabled()) {
                     snapAvatarHide();
@@ -504,6 +528,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
     @Override
     public void onFragmentDestroy() {
+        restoreSearchInputMode();
         super.onFragmentDestroy();
         if (observersGroup != null) {
             observersGroup.removeAllObservers();
@@ -1114,8 +1139,26 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     private Runnable bottomSearchClose;
     private org.telegram.ui.Components.FragmentSearchField bottomField;
     private int searchKeyboardInset;
+    private Integer previousSoftInputMode;
+
+    private void restoreSearchInputMode() {
+        if (previousSoftInputMode != null && getParentActivity() != null) {
+            android.view.Window window = getParentActivity().getWindow();
+            if (window.getAttributes().softInputMode == android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE) {
+                window.setSoftInputMode(previousSoftInputMode);
+            }
+        }
+        previousSoftInputMode = null;
+    }
 
     org.telegram.ui.Components.FragmentSearchField openBottomSearch(Runnable close) {
+        // MainTabsActivity positions the field from IME insets. System panning
+        // would lift the whole settings page a second time.
+        if (getParentActivity() != null) {
+            android.view.Window window = getParentActivity().getWindow();
+            previousSoftInputMode = window.getAttributes().softInputMode;
+            window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
         bottomSearchClose = close;
         bottomField = new org.telegram.ui.Components.FragmentSearchField(getContext(), resourceProvider);
         bottomField.setHintText(getString(R.string.Search), false);
@@ -1139,6 +1182,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         bottomSearchClose = null;
         AndroidUtilities.hideKeyboard(bottomField.editText);
         bottomField.editText.clearFocus();
+        restoreSearchInputMode();
         bottomField = null;
         setSearchKeyboardInset(0);
         animatorSearchPageVisible.setValue(false, true);

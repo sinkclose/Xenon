@@ -137,6 +137,10 @@ public class BitmapSectionsItemDecoration extends RecyclerView.ItemDecoration im
 
     @Override
     public void getItemOffsets(@NonNull Rect outRect, @NonNull View view, @NonNull RecyclerView recyclerView, @NonNull RecyclerView.State state) {
+        if (zxc.iconic.xenon.helpers.IosListItemsHelper.isEnabled() && view instanceof org.telegram.ui.Cells.HeaderCell) {
+            outRect.left = outRect.right = padding;
+            return;
+        }
         if (!isSectionItem(view)) return;
         outRect.left = outRect.right = padding;
         final RecyclerView.ViewHolder holder = recyclerView.getChildViewHolder(view);
