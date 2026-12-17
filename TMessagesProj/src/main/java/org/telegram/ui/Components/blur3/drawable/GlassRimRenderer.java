@@ -65,12 +65,39 @@ public final class GlassRimRenderer {
     private final PorterDuffColorFilter[] filters = new PorterDuffColorFilter[LAYERS];
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private GlassRim flatRim;
+    private android.graphics.RuntimeShader flatShader;
+    private final Paint flatPaint = new Paint();
+
+    boolean drawFlatEdge(Canvas canvas, float left, float top, float right, float bottom,
+                         float[] corners, float alpha, Runnable onReady) {
+        float strength = NekoConfig.getGlassRimStrength();
+        if (strength <= 0f || alpha <= 0f || right <= left || bottom <= top) return true;
+        if (Build.VERSION.SDK_INT < 33 || !canvas.isHardwareAccelerated()) return false;
+        if (flatShader == null) {
+            flatShader = org.telegram.ui.Components.blur3.GlassShaderCache.acquireFlatRim(onReady);
+            if (flatShader == null) return false;
+            flatPaint.setShader(flatShader);
+            flatPaint.setBlendMode(android.graphics.BlendMode.PLUS);
+        }
+        fitRadii(corners, right - left, bottom - top, radii);
+        flatShader.setFloatUniform("center", (left + right) * .5f, (top + bottom) * .5f);
+        flatShader.setFloatUniform("extent", (right - left) * .5f, (bottom - top) * .5f);
+        flatShader.setFloatUniform("radii", radii[0], radii[2], radii[4], radii[6]);
+        flatShader.setFloatUniform("rim27", NekoConfig.ios27LiquidGlass ? 1f : 0f);
+        flatShader.setFloatUniform("solidRim", NekoConfig.getGlassRimMode() == NekoConfig.GLASS_GLARE_SOLID ? 1f : 0f);
+        flatShader.setFloatUniform("lightAngle", (float) Math.toRadians(NekoConfig.getGlassGlareAngle()));
+        flatShader.setFloatUniform("lightFalloff", Math.max(.1f, NekoConfig.getGlassGlare()));
+        flatShader.setFloatUniform("pixelScale", org.telegram.messenger.AndroidUtilities.density);
+        flatPaint.setAlpha(Math.round(255f * alpha * strength));
+        canvas.drawRect(left, top, right, bottom, flatPaint);
+        return true;
+    }
     private final float[] capsuleRadii = new float[8];
 
     GlassRim configuredRim() {
         float strength = NekoConfig.getGlassRimStrength();
         if (strength <= 0f) return null;
-        float angle = NekoConfig.getGlassGlareAngle();
+        float angle = NekoConfig.getGlassGlareAngle() + (NekoConfig.ios27LiquidGlass ? 0f : 90f);
         float sides = NekoConfig.getGlassRimMode() == NekoConfig.GLASS_GLARE_SOLID ? 1f : 0f;
         float exponent = Math.max(.1f, NekoConfig.getGlassGlare());
         int color = Color.argb(Math.round(255f * strength), 255, 255, 255);
@@ -82,9 +109,10 @@ public final class GlassRimRenderer {
     }
 
     public void drawFlatCapsule(Canvas canvas, RectF bounds, float radius) {
+        java.util.Arrays.fill(capsuleRadii, radius);
+        if (drawFlatEdge(canvas, bounds.left, bounds.top, bounds.right, bounds.bottom, capsuleRadii, 1f, null)) return;
         GlassRim edge = configuredRim();
         if (edge == null) return;
-        java.util.Arrays.fill(capsuleRadii, radius);
         draw(canvas, bounds.left, bounds.top, bounds.right, bounds.bottom, capsuleRadii, edge, 1f);
     }
 

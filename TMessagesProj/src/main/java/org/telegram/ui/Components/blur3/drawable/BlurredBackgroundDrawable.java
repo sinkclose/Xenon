@@ -522,11 +522,16 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         return rimFromColors;
     }
 
+    private final Runnable onFlatRimReady = this::invalidateSelf;
+
     private void drawRim(Canvas canvas, float alpha) {
         GlassRim edge;
         if (!org.telegram.messenger.SharedConfig.chatBlurEnabled()
                 || !org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS)) {
             if (!liquidGlassEffectAllowed && rim == null) return;
+            Rect bounds = boundProps.boundsWithPadding;
+            if (!boundProps.hasArrow() && rimRenderer.drawFlatEdge(canvas, bounds.left, bounds.top,
+                    bounds.right, bounds.bottom, boundProps.radii, alpha, onFlatRimReady)) return;
             edge = rimRenderer.configuredRim();
             if (edge == null) return;
             if (rim != null) edge = rim;

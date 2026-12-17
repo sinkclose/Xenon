@@ -1,0 +1,29 @@
+uniform float2 center;
+uniform float2 extent;
+uniform float4 radii;
+uniform float lightAngle;
+uniform float lightFalloff;
+uniform float pixelScale;
+uniform float rim27;
+uniform float solidRim;
+// RIM_MASK
+
+half4 main(float2 coord) {
+    float2 p = coord - center;
+    float radius = p.y < 0.0 ? (p.x < 0.0 ? radii.x : radii.y) : (p.x < 0.0 ? radii.w : radii.z);
+    float2 q = abs(p) - extent + radius;
+    float2 corner = max(q, 0.0);
+    float len = length(corner);
+    float2 n = len > 0.0001 ? corner / len : (q.x > q.y ? float2(1,0) : float2(0,1));
+    float3 field = float3(len + min(max(q.x, q.y), 0.0) - radius, sign(p) * n);
+    if (rim27 > 0.5) {
+        float aa = max(abs(field.y) + abs(field.z), 0.0001);
+        float coverage = clamp(0.5 - field.x / aa, 0.0, 1.0);
+        float mask = opticalRimMask(-field.x, field.yz, aa, coverage, lightAngle, lightFalloff, solidRim);
+        return half4(1.0) * half(0.5884 * mask);
+    }
+    float2 normal=float2(cos(lightAngle),sin(lightAngle));
+    float intensity=solidRim > 0.5 ? 1.0 : pow(abs(dot(field.yz,normal)),lightFalloff);
+    float stroke = clamp(.35 * pixelScale - abs(field.x) + .5, 0.0, 1.0) * clamp(.5 - field.x, 0.0, 1.0);
+    return half4(1.0) * half(intensity * stroke);
+}

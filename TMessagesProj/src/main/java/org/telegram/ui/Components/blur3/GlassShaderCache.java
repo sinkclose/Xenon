@@ -30,7 +30,8 @@ public final class GlassShaderCache {
                     "return liquidFieldGradient(coord);"), 2);
     private static final Pool<RuntimeShader> ios26Menu = shaderPool(() -> menuSource(AndroidUtilities.readRes(R.raw.glasmio_menu_26)), 2);
     private static final Pool<RuntimeShader> menuPortal = shaderPool(R.raw.glasmio_menu_portal, 4);
-    private static final Pool<RuntimeShader> menuHighlight26 = shaderPool(R.raw.glasmio_menu_highlight26, 2);
+    private static final Pool<RuntimeShader> menuHighlight26 = shaderPool(() -> withRimMask(R.raw.glasmio_menu_highlight26), 2);
+    private static final Pool<RuntimeShader> flatRim = shaderPool(() -> withRimMask(R.raw.liquid_flat_rim), 12);
     private static final Pool<RuntimeShader> highlight = shaderPool(R.raw.liquid_glass_highlight, 16);
     private static final Pool<GlasmioPressEffect> ios27PressOverlay = new Pool<>(
             () -> AndroidUtilities.readRes(R.raw.glasmio_press_mask), GlasmioPressEffect::new, 3);
@@ -45,6 +46,7 @@ public final class GlassShaderCache {
             }, "GlassShaderWarmup"));
 
     static void prewarm(boolean refractionEnabled, boolean useAdvanced, boolean prism) {
+        if (!refractionEnabled) flatRim.refill();
         // Refraction is the more expensive program; prepare it before the highlights.
         if (refractionEnabled) {
             refractionPool(useAdvanced, prism).refill();
@@ -60,7 +62,7 @@ public final class GlassShaderCache {
         }
         if (zxc.iconic.xenon.NekoConfig.iosPopups) {
             menuPortal.refill();
-            if (refractionEnabled && !zxc.iconic.xenon.NekoConfig.ios27LiquidGlass) menuHighlight26.refill();
+            menuHighlight26.refill();
         }
         // Navigation capsules use fixed advanced refraction even in standard mode.
         if (refractionEnabled && !useAdvanced && !zxc.iconic.xenon.NekoConfig.ios27LiquidGlass) {
@@ -110,6 +112,16 @@ public final class GlassShaderCache {
     @RequiresApi(36)
     public static GlasmioPressEffect acquireIos27PressOverlay(Runnable onReady) {
         return ios27PressOverlay.acquire(onReady);
+    }
+
+    private static String withRimMask(int resource) {
+        String optics = AndroidUtilities.readRes(R.raw.liquid_glass_blur27);
+        String mask = optics.substring(optics.indexOf("float glassLightStrip"), optics.indexOf("float opticalShapeCoverage"));
+        return AndroidUtilities.readRes(resource).replace("// RIM_MASK", mask);
+    }
+
+    public static RuntimeShader acquireFlatRim(Runnable ready) {
+        return flatRim.acquire(ready);
     }
 
     public static String withIos27Optics(String source) {

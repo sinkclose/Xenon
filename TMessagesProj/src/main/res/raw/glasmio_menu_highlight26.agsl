@@ -104,10 +104,20 @@ float3 liquidFieldGradient(float2 point) {
 uniform float lightAngle;
 uniform float lightFalloff;
 uniform float pixelScale;
+uniform float rim27;
+uniform float solidRim;
+// RIM_MASK
+
 half4 main(float2 coord) {
     float3 field=liquidFieldGradient(coord);
+    if (rim27 > 0.5) {
+        float aa = max(abs(field.y) + abs(field.z), 0.0001);
+        float coverage = clamp(0.5 - field.x / aa, 0.0, 1.0);
+        float mask = opticalRimMask(-field.x, field.yz, aa, coverage, lightAngle, lightFalloff, solidRim);
+        return half4(1.0) * half(0.5884 * mask);
+    }
     float2 normal=float2(cos(lightAngle),sin(lightAngle));
-    float intensity=pow(abs(dot(field.yz,normal)),lightFalloff);
+    float intensity=solidRim > 0.5 ? 1.0 : pow(abs(dot(field.yz,normal)),lightFalloff);
     // LiquidGlassEffect's 2 * .35dp stroke, clipped to the glass interior.
     float stroke=clamp(.35*pixelScale-abs(field.x)+.5,0.0,1.0)*clamp(.5-field.x,0.0,1.0);
     return half4(1.0)*half(intensity*stroke);

@@ -227,6 +227,7 @@ public final class LiquidGlassInputGroup {
         updateScalar("angle", (float) Math.toRadians(NekoConfig.getGlassGlareAngle()));
         updateScalar("glare", NekoConfig.getGlassRimMode() == NekoConfig.GLASS_GLARE_SOLID
                 ? 0f : Math.max(.1f, NekoConfig.getGlassGlare()));
+        updateScalar("rim27", NekoConfig.ios27LiquidGlass ? 1f : 0f);
         updateScalar("rimStrength", NekoConfig.getGlassRimStrength());
         // Backdrop blur opacity is resolved before the union refracts the image.
         updateScalar("glassAlpha", 1f);

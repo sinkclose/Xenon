@@ -43,6 +43,22 @@ float glassLightStrip(float depth, float height, float curvature, float aa) {
         clamp((height - depth) / aa + 0.5, 0.0, 1.0);
 }
 
+float opticalRimMask(float depth, float2 normal, float aa, float coverage,
+                     float angle, float spread, float solid) {
+    float mask;
+    if (solid > 0.5) {
+        mask = (1.0 - smoothstep(0.0, 1.5 * pixelScale * spread, abs(depth))) * coverage;
+    } else {
+        float alignment = abs(dot(normal, float2(sin(angle), -cos(angle))));
+        float key = glassLightStrip(depth, pixelScale, 0.75 * spread, aa) *
+            clamp((alignment - 0.173648) / 0.826352, 0.0, 1.0);
+        float diffuse = glassLightStrip(depth, 8.0 * pixelScale, 1.0, aa) *
+            clamp((alignment - 0.615661) / 0.384339, 0.0, 1.0);
+        mask = key + diffuse / (1.0 + 11.333333 * (1.0 - diffuse));
+    }
+    return mask;
+}
+
 float opticalShapeCoverage(float3 field) {
     float aa = max(abs(field.y) + abs(field.z), 0.0001);
     return clamp(0.5 - field.x / aa, 0.0, 1.0);
@@ -110,17 +126,7 @@ half3 applyOpticalRim(half3 rgb, float3 field, float angle, float intensity, flo
     rgb *= half(1.0 - 0.06 * contour * coverage);
 
     if (intensity <= 0.0 || depth > 8.0 * pixelScale + 1.0) return rgb;
-    float mask;
-    if (solid > 0.5) {
-        mask = (1.0 - smoothstep(0.0, 1.5 * pixelScale * spread, abs(depth))) * coverage;
-    } else {
-        float alignment = abs(dot(normal, float2(sin(angle), -cos(angle))));
-        float key = glassLightStrip(depth, pixelScale, 0.75 * spread, aa) *
-            clamp((alignment - 0.173648) / 0.826352, 0.0, 1.0);
-        float diffuse = glassLightStrip(depth, 8.0 * pixelScale, 1.0, aa) *
-            clamp((alignment - 0.615661) / 0.384339, 0.0, 1.0);
-        mask = key + diffuse / (1.0 + 11.333333 * (1.0 - diffuse));
-    }
+    float mask = opticalRimMask(depth, normal, aa, coverage, angle, spread, solid);
     half3 light = half3(
         dot(float3(rgb), float3(1.1202, -0.1894, -0.019)),
         dot(float3(rgb), float3(-0.0563, 0.9871, -0.0191)),

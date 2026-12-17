@@ -245,7 +245,9 @@ class GlasmioPopupRenderer {
         if (rimAlpha > 0 && highlight26 != null) {
             bind(highlight26,f,left,top);
             highlight26.setFloatUniform("lightAngle",(float)Math.toRadians(NekoConfig.getGlassGlareAngle()));
-            highlight26.setFloatUniform("lightFalloff",NekoConfig.getGlassRimMode() == NekoConfig.GLASS_GLARE_SOLID ? .1f : Math.max(.1f, NekoConfig.getGlassGlare()));
+            highlight26.setFloatUniform("rim27", NekoConfig.ios27LiquidGlass ? 1f : 0f);
+            highlight26.setFloatUniform("solidRim", NekoConfig.getGlassRimMode() == NekoConfig.GLASS_GLARE_SOLID ? 1f : 0f);
+            highlight26.setFloatUniform("lightFalloff", Math.max(.1f, NekoConfig.getGlassGlare()));
             highlight26.setFloatUniform("pixelScale",AndroidUtilities.density);
             paint.setShader(highlight26); paint.setBlendMode(android.graphics.BlendMode.PLUS); paint.setAlpha(Math.round(255f * rimAlpha));
             int light=canvas.save(); canvas.translate(left,top); canvas.drawRect(0,0,w,h,paint); canvas.restoreToCount(light);
