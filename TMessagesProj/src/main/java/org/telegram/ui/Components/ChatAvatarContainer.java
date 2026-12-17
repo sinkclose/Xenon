@@ -103,6 +103,8 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     private int rightAvatarPadding = 0;
     private int avatarPlacement = zxc.iconic.xenon.NekoConfig.AVATAR_PLACEMENT_LEFT;
     private int rightTextInset = 0;
+    // Extra space per side, shared by live width, animation target and truncation.
+    private static final int CENTERED_PILL_EXTRA_DP = 5;
     private boolean textOnlyPill = false;
     // True (uncapped) subtitle width from the last measure, before the pill
     // fade constraint below narrows the view. The width animator's target must
@@ -899,7 +901,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         final int maxTextWidth;
         if (textOnlyPill) {
             int pillMaxWidth = actionBar != null ? actionBar.getCenteredPillMaxWidth() : Integer.MAX_VALUE;
-            maxTextWidth = Math.max(0, Math.min(availableWidth, pillMaxWidth - dp(34)));
+            maxTextWidth = Math.max(0, Math.min(availableWidth, pillMaxWidth - dp(34 + 2 * CENTERED_PILL_EXTRA_DP)));
         } else {
             maxTextWidth = availableWidth;
         }
@@ -916,7 +918,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                 // text doesn't fit, so it truncates and fades at the pill edge.
                 final int targetPillWidth = (int) (getVisualWidth() * 1.05f) + dp(8) + dp(12);
                 final int pillWidth = getLivePillWidth(targetPillWidth);
-                final int subPillSpec = pillWidth - dp(32);
+                final int subPillSpec = pillWidth - dp(32 + 2 * CENTERED_PILL_EXTRA_DP);
                 if (subPillSpec > 0 && lastFullSubtitleWidth + subtitleTextView.getLeftOutsideWidth() + subtitleTextView.getRightOutsideWidth() + dp(10) > subPillSpec) {
                     subtitleTextView.measure(MeasureSpec.makeMeasureSpec(subPillSpec, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(20), MeasureSpec.AT_MOST));
                 }
@@ -1156,7 +1158,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             } else {
                 trueSubWidth = 0;
             }
-            final int trueVisual = (int) Math.max(titleTextView.getDrawnWidth(), trueSubWidth) + dp(22);
+            final int trueVisual = (int) Math.max(titleTextView.getDrawnWidth(), trueSubWidth) + dp(22 + 2 * CENTERED_PILL_EXTRA_DP);
             final int trueWidth = Math.min(actionBar.getCenteredPillMaxWidth() - dp(12), (int) (trueVisual * 1.05f) + dp(8));
             if ((int) actionBar.getChatAvatarContainerWidthTarget() != trueWidth) {
                 actionBar.checkAvatarContainerWidth(true);
@@ -2345,7 +2347,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             width = Math.max(width, animatedSubtitleTextView.getDrawable().getCurrentWidth());
         }
         if (textOnlyPill) {
-            width += dp(22);
+            width += dp(22 + 2 * CENTERED_PILL_EXTRA_DP);
         } else if (hasVisibleAvatar()) {
             width += dp(52 + 18);
         } else {
