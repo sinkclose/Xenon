@@ -337,10 +337,11 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 MainTabsUiHelper.setNavigationIndicatorBounds(tmpRectF, viewWidth, getHeight(),
                         horizontalNavigation, showTitle, textView.getMeasuredWidth());
             } else {
-                int selectorColor = liquidMainTabStyle
+                boolean liquidSelector = liquidMainTabStyle && zxc.iconic.xenon.NekoConfig.liquidChatElements;
+                int selectorColor = liquidSelector
                         ? (Theme.isCurrentThemeDark() ? Color.WHITE : Color.BLACK) : colorSelected;
                 paintCounterBackground.setColor(Theme.multAlpha(selectorColor,
-                        (liquidMainTabStyle ? 0.1f : 0.09f) * alpha));
+                        (liquidSelector ? 0.1f : 0.09f) * alpha));
                 tmpRectF.set(0, 0, viewWidth, getHeight());
             }
             final float r = Math.min(tmpRectF.width(), tmpRectF.height()) / 2f;
@@ -479,7 +480,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             setNavigationSelected(selected, animated);
             updateColors();
         } else {
-            isSelectedAnimator.setValue(selected, animated && !liquidMainTabStyle);
+            isSelectedAnimator.setValue(selected, animated && !(liquidMainTabStyle && zxc.iconic.xenon.NekoConfig.liquidChatElements));
         }
         checkPlayAnimation(animated);
         updateFontSelection(selected, animated);

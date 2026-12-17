@@ -305,7 +305,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     public void setTabSelected(View tab, boolean animated) {
         View previous = findSelectedTab();
         if (!animated && drawCustomSelector && !isInLongPress) resetLiquidGesture();
-        if (swipeSelectionEnabled && !MainTabsUiHelper.isMaterial3NavigationBar()
+        if (swipeSelectionEnabled && useControlLens()
                 && !isInLongPress && animated && isAttachedToWindow()
                 && previous != null && tab != null && previous != tab && isViewVisible(tab)) {
             if (!drawCustomSelector) animatedLongSelectedViewCenterX = getCenterX(previous);
@@ -343,7 +343,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     // The iOS capsule lifts for at least 220 ms and releases within 8 dp of its target.
     private final Runnable restoreDrawSelector = new Runnable() {
         @Override public void run() {
-            if (isInLongPress || liquidTouchDown) return;
+            if (!drawCustomSelector || isInLongPress || liquidTouchDown) return;
             if (!liquidReleasing) {
                 if (android.os.SystemClock.uptimeMillis() < liftUntil) {
                     AndroidUtilities.runOnUIThread(this, 16);
@@ -416,7 +416,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private float puff, pressX, touchAnchor;
     // Both floating tab layouts use the same lens. Material navigation keeps its own indicator.
     private boolean useControlLens() {
-        return !MainTabsUiHelper.isMaterial3NavigationBar();
+        return zxc.iconic.xenon.NekoConfig.liquidChatElements && !MainTabsUiHelper.isMaterial3NavigationBar();
     }
 
     private boolean panelDragging;
@@ -659,6 +659,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     @Override
     public void draw(@NonNull Canvas canvas) {
         boolean ios = useControlLens();
+        if (!ios && drawCustomSelector) resetLiquidGesture();
         // The lens draws the panel directly, bypassing View.draw's bounds update.
         if (ios && getBackground() instanceof BlurredBackgroundDrawable panel) {
             panel.setBounds(0, 0, getWidth(), getHeight());
@@ -956,7 +957,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         final float x = clampXToChildrenCenters(x_ - offset, this);
         if (start && gestureInitialTab == null) gestureInitialTab = findSelectedTab();
 
-        if (!end) {
+        if (!end && useControlLens()) {
             moveCapsule(x, true);
             selectedTabPositionOffsetX.animateToFinalPosition(
                     LiquidNavigationMath.panelOffset(x_ - gestureStartX, getWidth(), dp(4)));
@@ -966,7 +967,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             lastLongSelectedView = found;
             setTabSelected(found, true);
 
-            if (end) {
+            if (end && useControlLens()) {
                 liquidVelocitySpring.animateToFinalPosition(0f);
                 moveCapsule(getCenterX(found), false);
             }
@@ -988,7 +989,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         }
 
         @Override public void onClickTouchDown(View view, float x, float y) {
-            beginLiquidPress(x, y);
+            if (useControlLens()) beginLiquidPress(x, y);
         }
 
         @Override
@@ -1013,6 +1014,11 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
         @Override
         public boolean onLongPressRequestedAt(View view, float x, float y) {
+            if (!useControlLens()) {
+                isInLongPress = true;
+                checkLongMove(x, y, true, false);
+                return true;
+            }
             checkPivot(view, x, y);
             if (!drawCustomSelector) {
                 View selected = findSelectedTab();
@@ -1075,8 +1081,10 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             checkPivot(view, x, y);
             if (gestureInitialTab != null && gestureInitialTab.getParent() == MainTabsLayout.this) {
                 setTabSelected(gestureInitialTab, true);
-                liquidVelocitySpring.animateToFinalPosition(0f);
-                moveCapsule(getCenterX(gestureInitialTab), false);
+                if (useControlLens()) {
+                    liquidVelocitySpring.animateToFinalPosition(0f);
+                    moveCapsule(getCenterX(gestureInitialTab), false);
+                }
             }
             isInLongPress = false;
             selectedTabPositionOffsetX.animateToFinalPosition(0f);
@@ -1193,6 +1201,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (!useControlLens() && drawCustomSelector) resetLiquidGesture();
         if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) childTouchCancelled = false;
         boolean wasDragging = isInLongPress;
         cancellingLiquidTouch = ev.getActionMasked() == MotionEvent.ACTION_CANCEL;
