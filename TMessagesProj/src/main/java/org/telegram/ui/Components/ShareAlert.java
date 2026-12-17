@@ -1191,7 +1191,10 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         gridView.setClipToPadding(false);
         gridView.setLayoutManager(layoutManager = new GridLayoutManager(getContext(), 4));
 
-        iBlur3Capture = (canvas, position) -> Blur3Utils.captureRelativeParent(gridView, canvas, position, gridView, containerView);
+        iBlur3Capture = (canvas, position) -> {
+            Blur3Utils.captureRelativeParent(gridView, canvas, position, gridView, containerView);
+            if (fadeDrawable != null) ProgressiveFadeBlurController.drawGlassFades(canvas, containerView, null, bottomFadeView);
+        };
 
         layoutManager.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
             @Override
