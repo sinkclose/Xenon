@@ -138,13 +138,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     public BlurredBackgroundDrawable setRadius(float topLeft, float topRight, float bottomRight, float bottomLeft) {
-        boundProps.radii[0] = boundProps.radii[1] = topLeft;
-        boundProps.radii[2] = boundProps.radii[3] = topRight;
-        boundProps.radii[4] = boundProps.radii[5] = bottomRight;
-        boundProps.radii[6] = boundProps.radii[7] = bottomLeft;
-        boundProps.build();
-
-        onBoundPropsChanged();
+        // Keep the outline and RuntimeShader geometry in sync, including after reuse.
+        setRadius(topLeft, topRight, bottomRight, bottomLeft, false);
         return this;
     }
 
