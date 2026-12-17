@@ -167,7 +167,7 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
     }
 
     protected boolean isMd3Enabled() {
-        return false;
+        return Md3FilterTabsHelper.isEnabled();
     }
 
     private int getMd3SelectedTabId() {
@@ -850,7 +850,7 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
             TextView tab = (TextView) tabsContainer.getChildAt(a);
             tab.setTextColor(processColor(Theme.getColor(currentPosition == a ? activeTextColorKey : unactiveTextColorKey, resourcesProvider)));
 //            tab.setBackground(Theme.createSelectorDrawable(Theme.multAlpha(processColor(Theme.getColor(activeTextColorKey, resourcesProvider)), .15f), 3));
-            tab.setBackground(isMd3Enabled() ? ((TabView) tab).md3Background :
+            tab.setBackground(zxc.iconic.xenon.NekoConfig.iosSegments ? null : isMd3Enabled() ? ((TabView) tab).md3Background :
                 new InsetDrawable(
                     Theme.createSelectorDrawable(Theme.multAlpha(processColor(Theme.getColor(activeTextColorKey, resourcesProvider)), .15f), Theme.RIPPLE_MASK_ROUNDRECT_6DP, dp(14)),
                     dp(4), dp(4), dp(4), dp(4)
@@ -898,8 +898,39 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
     }
 
 
+    private final SegmentLens segmentLens = new SegmentLens(this);
+
     @Override
-    protected void dispatchDraw(@NonNull Canvas canvas) {
+    public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+        if (!zxc.iconic.xenon.NekoConfig.iosSegments) return super.dispatchTouchEvent(event);
+        return segmentLens.dispatch(event, tabsContainer, !reordering && !canScrollHorizontally(-1) && !canScrollHorizontally(1),
+                x -> SegmentLens.clickNearest(tabsContainer, x - tabsContainer.getX()), super::dispatchTouchEvent);
+    }
+
+    @Override
+    protected void dispatchDraw(Canvas canvas) {
+        if (zxc.iconic.xenon.NekoConfig.iosSegments && backgroundDrawable != null && !nonIsland) {
+            segmentLens.colors(processColor(Theme.getColor(activeTextColorKey, resourcesProvider)),
+                    processColor(Theme.getColor(unactiveTextColorKey, resourcesProvider)));
+            if (rectT.set(1f) < 1) checkBoundsAndClipping();
+            canvas.save();
+            canvas.translate(getScrollX(), 0);
+            backgroundDrawable.setShadowAlpha(this.open.set(isOpen));
+            backgroundDrawable.draw(canvas);
+            canvas.restore();
+        }
+        int save = canvas.save();
+        if (!nonIsland && backgroundDrawable != null && !segmentLens.isLifted()
+                && zxc.iconic.xenon.NekoConfig.iosSegments) {
+            canvas.translate(getScrollX(), 0);
+            canvas.clipPath(clipPath);
+            canvas.translate(-getScrollX(), 0);
+        }
+        segmentLens.draw(canvas, this::drawSegments);
+        canvas.restoreToCount(save);
+    }
+
+    private void drawSegments(@NonNull Canvas canvas) {
         if (isMd3Enabled()) {
             super.dispatchDraw(canvas);
             return;
@@ -919,7 +950,7 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
             }
             canvas.translate(getScrollX(), 0);
             backgroundDrawable.setShadowAlpha(this.open.set(isOpen));
-            backgroundDrawable.draw(canvas);
+            if (!zxc.iconic.xenon.NekoConfig.iosSegments) backgroundDrawable.draw(canvas);
             canvas.clipPath(clipPath);
             canvas.translate(-getScrollX(), 0);
             canvas.translate(left.set(0), 0);
@@ -957,8 +988,9 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
             if (isMd3Enabled()) return result;
 
             final int height = getMeasuredHeight();
-            float l = indicatorX + indicatorXAnimationDx;
-            float r = l + indicatorWidth + indicatorWidthAnimationDx;
+            boolean ios = zxc.iconic.xenon.NekoConfig.iosSegments;
+            float l = indicatorX + (ios ? 0 : indicatorXAnimationDx);
+            float r = l + indicatorWidth + (ios ? 0 : indicatorWidthAnimationDx);
 
             final View current = tabsContainer.getChildAt(currentPosition);
             if (reordering && current != null) {
@@ -979,7 +1011,17 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
                 getPaddingLeft() + (int) r - dp(4),
                 height - getPaddingBottom() - dp(4)
             );
-            selectorDrawable.draw(canvas);
+            if (zxc.iconic.xenon.NekoConfig.iosSegments) {
+                android.graphics.Rect b = selectorDrawable.getBounds();
+                float dx = nonIsland ? 0 : left.set(0);
+                if (nonIsland) segmentLens.select(b.left, b.top, b.right, b.bottom);
+                else {
+                    float inset = dp(2);
+                    segmentLens.select(b.left + dx - dp(4) + inset,
+                            rect.top + inset, b.right + dx + dp(4) - inset,
+                            rect.bottom - inset);
+                }
+            } else selectorDrawable.draw(canvas);
             selectorDrawable.setAlpha(wasAlpha);
 
             return result;
