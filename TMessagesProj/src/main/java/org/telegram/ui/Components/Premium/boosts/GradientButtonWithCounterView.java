@@ -44,7 +44,11 @@ public class GradientButtonWithCounterView extends ButtonWithCounterView {
 
         rect.set(0, 0, getMeasuredWidth(), getMeasuredHeight());
         PremiumGradient.getInstance().updateMainGradientMatrix(0, 0, getMeasuredWidth(), getMeasuredHeight(), -getMeasuredWidth() * 0.1f * progress, 0);
-        canvas.drawRoundRect(rect, dp(8), dp(8), PremiumGradient.getInstance().getMainGradientPaint());
+        android.graphics.Paint gradient = PremiumGradient.getInstance().getMainGradientPaint();
+        int originalAlpha = gradient.getAlpha();
+        if (sheetGlass != null && canvas.isHardwareAccelerated()) gradient.setAlpha(138);
+        canvas.drawRoundRect(rect, dp(8), dp(8), gradient);
+        gradient.setAlpha(originalAlpha);
         flickerDrawable.setParentWidth(getMeasuredWidth());
         flickerDrawable.draw(canvas, rect, dp(8), null);
         super.onDraw(canvas);

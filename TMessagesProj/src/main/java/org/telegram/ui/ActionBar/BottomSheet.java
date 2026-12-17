@@ -853,6 +853,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                     smoothContainerViewLayoutUntil = -1;
                 }
                 containerView.layout(l, t, l + containerView.getMeasuredWidth(), t + containerView.getMeasuredHeight());
+                org.telegram.ui.Components.SheetButtonGlass.applyToActions(containerView);
             }
 
             final int count = getChildCount();
@@ -1355,8 +1356,9 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
             }
             int save = canvas.save();
             canvas.translate(child.getX(), child.getY());
-            sheetGlass.begin(canvas, getThemedColor(Theme.key_featuredStickers_addButton), AndroidUtilities.dp(6),
+            sheetGlass.begin(canvas, getThemedColor(Theme.key_featuredStickers_addButton),
                     child.getWidth(), child.getHeight());
+            if (textView.getCurrentTextColor() != sheetGlass.foreground()) textView.setTextColor(sheetGlass.foreground());
             canvas.translate(-child.getX(), -child.getY());
             boolean result = super.drawChild(canvas, child, drawingTime);
             canvas.restoreToCount(save);

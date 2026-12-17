@@ -43,7 +43,7 @@ public class ButtonWithCounterView extends FrameLayout implements Loadable, Them
     private Theme.ResourcesProvider resourcesProvider;
 
     private int radiusDp = 8;
-    private org.telegram.ui.Components.SheetButtonGlass sheetGlass;
+    protected org.telegram.ui.Components.SheetButtonGlass sheetGlass;
 
     @Override
     protected void onAttachedToWindow() {
@@ -60,17 +60,20 @@ public class ButtonWithCounterView extends FrameLayout implements Loadable, Them
 
     @Override
     public boolean dispatchTouchEvent(android.view.MotionEvent event) {
-        if (sheetGlass != null && filled) sheetGlass.touch(event);
+        if (sheetGlass != null) sheetGlass.touch(event);
         return super.dispatchTouchEvent(event);
     }
 
     @Override
     public void draw(Canvas canvas) {
-        if (sheetGlass == null || !filled || !canvas.isHardwareAccelerated() || getWidth() == 0 || getHeight() == 0) {
+        if (sheetGlass == null || !canvas.isHardwareAccelerated() || getWidth() == 0 || getHeight() == 0) {
             super.draw(canvas);
             return;
         }
-        int save = sheetGlass.begin(canvas, backgroundColor, dp(radiusDp));
+        int save = sheetGlass.begin(canvas, filled ? backgroundColor : Theme.getColor(Theme.key_buttonNeutral, resourcesProvider));
+        int foreground = sheetGlass.foreground();
+        if (text.getTextColor() != foreground) text.setTextColor(foreground);
+        if (subText.getTextColor() != foreground) subText.setTextColor(foreground);
         // This control paints all its content, including the counter and loading state, in onDraw.
         onDraw(canvas);
         if (save >= 0) canvas.restoreToCount(save);
@@ -561,7 +564,7 @@ public class ButtonWithCounterView extends FrameLayout implements Loadable, Them
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (sheetGlass == null || !canvas.isHardwareAccelerated() || !filled) rippleView.draw(canvas);
+        if (sheetGlass == null || !canvas.isHardwareAccelerated()) rippleView.draw(canvas);
 
         if (flickeringLoading) {
             if (loading) {

@@ -389,14 +389,44 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
         return zxc.iconic.xenon.NekoConfig.material3Dialogs && progressViewStyle == 0;
     }
 
-    private static class SheetPrimaryButton extends TextView {
+    private static class SheetPrimaryButton extends TextView implements org.telegram.ui.Components.SheetButtonGlass.CustomAction {
         private boolean filled;
+        private int fillColor;
+        private org.telegram.ui.Components.SheetButtonGlass glass;
+
+        @Override protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            glass = org.telegram.ui.Components.SheetButtonGlass.attach(this);
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            if (glass != null) glass.detach();
+            glass = null;
+            super.onDetachedFromWindow();
+        }
+
+        @Override public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+            if (glass != null) glass.touch(event);
+            return super.dispatchTouchEvent(event);
+        }
+
+        @Override public void draw(android.graphics.Canvas canvas) {
+            if (glass == null || !canvas.isHardwareAccelerated()) {
+                super.draw(canvas);
+                return;
+            }
+            int save = glass.begin(canvas, filled ? fillColor : Theme.getColor(Theme.key_buttonNeutral));
+            if (getCurrentTextColor() != glass.foreground()) super.setTextColor(glass.foreground());
+            onDraw(canvas);
+            if (save >= 0) canvas.restoreToCount(save);
+        }
 
         SheetPrimaryButton(Context context) {
             super(context);
         }
 
         void setFillColor(int color) {
+            fillColor = color;
             int opaqueColor = ColorUtils.setAlphaComponent(color, 255);
             int textColor = ColorUtils.calculateContrast(Color.WHITE, opaqueColor)
                     >= ColorUtils.calculateContrast(Color.BLACK, opaqueColor) ? Color.WHITE : Color.BLACK;
@@ -541,8 +571,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
             int redColor = getThemedColor(Theme.key_text_RedBold);
 
             if (hasNeg) {
-                TextView negBtn = !hasPos && !hasNeg2 && !hasNeu
-                        ? new SheetPrimaryButton(context) : new TextView(context);
+                TextView negBtn = new SheetPrimaryButton(context);
                 negBtn.setTag(Dialog.BUTTON_NEGATIVE);
                 negBtn.setText(negativeButtonText);
                 negBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
@@ -566,7 +595,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                 buttonsLayout.addView(negBtn, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 0, 4, 0, 0));
             }
             if (hasNeg2) {
-                TextView neg2Btn = new TextView(context);
+                TextView neg2Btn = new SheetPrimaryButton(context);
                 neg2Btn.setTag(AlertDialog.BUTTON_NEGATIVE_2);
                 neg2Btn.setText(negative2ButtonText);
                 neg2Btn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
@@ -583,7 +612,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                 buttonsLayout.addView(neg2Btn, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 0, 4, 0, 0));
             }
             if (hasNeu) {
-                TextView neuBtn = new TextView(context);
+                TextView neuBtn = new SheetPrimaryButton(context);
                 neuBtn.setTag(Dialog.BUTTON_NEUTRAL);
                 neuBtn.setText(neutralButtonText);
                 neuBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);

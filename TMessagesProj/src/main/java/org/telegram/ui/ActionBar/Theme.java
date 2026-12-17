@@ -9271,6 +9271,7 @@ public class Theme {
     }
 
     public static boolean setSelectorDrawableColor(Drawable drawable, int color, boolean selected) {
+        drawable = org.telegram.ui.Components.SheetButtonGlass.originalBackground(drawable);
         boolean changed = false;
         if (drawable instanceof StateListDrawable) {
             try {

@@ -740,7 +740,8 @@ public class FolderBottomSheet extends BottomSheetWithRecyclerListView {
                 super.draw(canvas);
                 return;
             }
-            int save = sheetGlass.begin(canvas, background.getPaint().getColor(), dp(8));
+            int save = sheetGlass.begin(canvas, background.getPaint().getColor());
+            if (text.getTextColor() != sheetGlass.foreground()) text.setTextColor(sheetGlass.foreground());
             // This control paints all its content, including the counter and loading state, in onDraw.
             onDraw(canvas);
             if (save >= 0) canvas.restoreToCount(save);

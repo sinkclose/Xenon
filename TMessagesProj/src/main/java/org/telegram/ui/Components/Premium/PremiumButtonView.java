@@ -258,8 +258,32 @@ public class PremiumButtonView extends FrameLayout implements Loadable {
         return loading;
     }
 
+    private org.telegram.ui.Components.SheetButtonGlass sheetGlass;
+
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        sheetGlass = org.telegram.ui.Components.SheetButtonGlass.attach(this);
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        if (sheetGlass != null) sheetGlass.detach();
+        sheetGlass = null;
+        super.onDetachedFromWindow();
+    }
+
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+        if (sheetGlass != null) sheetGlass.touch(event);
+        return super.dispatchTouchEvent(event);
+    }
+
     @Override
     protected void dispatchDraw(Canvas canvas) {
+        int save = -1;
+        if (sheetGlass != null && canvas.isHardwareAccelerated()) {
+            int color = themedOverlayPaint ? Theme.getColor(Theme.key_featuredStickers_addButton, overlayResourcesProvider)
+                    : paintOverlayPaint.getColor() | 0xff000000;
+            save = sheetGlass.begin(canvas, drawGradient && overlayProgress < 1f ? 0xff7048c8 : color);
+        }
         if (counterView != null) {
             counterOffset.set((counterView.counterDrawable.getWidth() * 0.85f + AndroidUtilities.dp(3)) / 2f);
             counterOffset2.set(getMeasuredWidth() / 2f + (overlayTextView.getDrawable().getWidth()) / 2f + AndroidUtilities.dp(3));
@@ -285,13 +309,19 @@ public class PremiumButtonView extends FrameLayout implements Loadable {
             }
             if (drawGradient) {
                 PremiumGradient.getInstance().updateMainGradientMatrix(0, 0, getMeasuredWidth(), getMeasuredHeight(), -getMeasuredWidth() * 0.1f * progress, 0);
-                canvas.drawRoundRect(AndroidUtilities.rectTmp, radius, radius, PremiumGradient.getInstance().getMainGradientPaint());
+                Paint gradient = PremiumGradient.getInstance().getMainGradientPaint();
+                int originalAlpha = gradient.getAlpha();
+                if (save >= 0) gradient.setAlpha(138);
+                canvas.drawRoundRect(AndroidUtilities.rectTmp, radius, radius, gradient);
+                gradient.setAlpha(originalAlpha);
             } else {
                 if (themedOverlayPaint) {
                     paintOverlayPaint.setColor(Theme.getColor(Theme.key_featuredStickers_addButton, overlayResourcesProvider));
                 }
-                paintOverlayPaint.setAlpha(255);
-                canvas.drawRoundRect(AndroidUtilities.rectTmp, radius, radius, paintOverlayPaint);
+                if (save < 0) {
+                    paintOverlayPaint.setAlpha(255);
+                    canvas.drawRoundRect(AndroidUtilities.rectTmp, radius, radius, paintOverlayPaint);
+                }
             }
             invalidate();
         }
@@ -305,7 +335,7 @@ public class PremiumButtonView extends FrameLayout implements Loadable {
             if (themedOverlayPaint) {
                 paintOverlayPaint.setColor(Theme.getColor(Theme.key_featuredStickers_addButton, overlayResourcesProvider));
             }
-            paintOverlayPaint.setAlpha((int) (255 * overlayProgress));
+            paintOverlayPaint.setAlpha((int) ((save >= 0 ? 100 : 255) * overlayProgress));
             if (overlayProgress != 1f) {
                 path.rewind();
                 path.addCircle(getMeasuredWidth() / 2f, getMeasuredHeight() / 2f, Math.max(getMeasuredWidth(), getMeasuredHeight()) * 1.4f * overlayProgress, Path.Direction.CW);
@@ -320,6 +350,7 @@ public class PremiumButtonView extends FrameLayout implements Loadable {
         }
 
         super.dispatchDraw(canvas);
+        if (save >= 0) canvas.restoreToCount(save);
     }
 
     public void setOverlayText(CharSequence text, boolean drawOverlayColor, boolean animated) {
