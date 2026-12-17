@@ -1308,7 +1308,7 @@ public abstract class AttachSheetDialog extends Dialog {
             if (containerView == null) {
                 return;
             }
-            if ((predictiveBackTransformActive && containerView.getScaleX() < 1f && expandedForBack)) {
+            if (isSheetMorphing() || (predictiveBackTransformActive && containerView.getScaleX() < 1f && expandedForBack)) {
                 drawDim(canvas, 0, 0, getWidth(), getHeight());
                 return;
             }
@@ -1339,7 +1339,11 @@ public abstract class AttachSheetDialog extends Dialog {
         protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
             int save = canvas.getSaveCount();
             try {
-                if (child == containerView && predictiveBackTransformActive && expandedForBack && child.getScaleX() < 1f) {
+                if (child == containerView && isSheetMorphing()) {
+                    canvas.save();
+                    applySheetMorph(canvas, child);
+                }
+                if (child == containerView && !isSheetMorphing() && predictiveBackTransformActive && expandedForBack && child.getScaleX() < 1f) {
                     predictiveBounds.set(backgroundPaddingLeft, 0, child.getWidth() - backgroundPaddingLeft, child.getHeight());
                     child.getMatrix().mapRect(predictiveBounds);
                     predictiveBounds.offset(child.getLeft(), child.getTop());
@@ -1622,6 +1626,16 @@ public abstract class AttachSheetDialog extends Dialog {
      * Runs the open animation (the sheet is visible, translated below the screen; the dim is transparent), calling the
      * delegate's onOpenAnimationEnd at its end. Without one (false) the sheet is shown in place at once.
      */
+    protected boolean isSheetMorphing() {
+        return false;
+    }
+
+    protected void applySheetMorph(Canvas canvas, View sheet) {}
+
+    protected Animator createSheetCloseMorph() {
+        return null;
+    }
+
     protected boolean onCustomOpenAnimation() {
         return false;
     }
@@ -1650,13 +1664,19 @@ public abstract class AttachSheetDialog extends Dialog {
             currentSheetAnimationType = 2;
             currentSheetAnimation = new AnimatorSet();
             final ArrayList<Animator> animators = new ArrayList<>();
-            if (containerView != null) {
-                animators.add(ObjectAnimator.ofFloat(containerView, View.TRANSLATION_Y, getContainerViewHeight() + dp(10)));
+            Animator morph = allowCustomAnimation && predictiveBackDismissProgress < 0f ? createSheetCloseMorph() : null;
+            if (morph != null) {
+                duration = morph.getDuration();
+                currentSheetAnimation.playTogether(morph);
+            } else {
+                if (containerView != null) {
+                    animators.add(ObjectAnimator.ofFloat(containerView, View.TRANSLATION_Y, getContainerViewHeight() + dp(10)));
+                }
+                animators.add(ObjectAnimator.ofInt(backDrawable, AnimationProperties.COLOR_DRAWABLE_ALPHA, 0));
+                currentSheetAnimation.playTogether(animators);
+                currentSheetAnimation.setDuration(duration = predictiveBackDismissProgress >= 0f ? getPredictiveBackDismissDuration() : 250);
+                currentSheetAnimation.setInterpolator(CubicBezierInterpolator.EASE_OUT);
             }
-            animators.add(ObjectAnimator.ofInt(backDrawable, AnimationProperties.COLOR_DRAWABLE_ALPHA, 0));
-            currentSheetAnimation.playTogether(animators);
-            currentSheetAnimation.setDuration(duration = predictiveBackDismissProgress >= 0f ? getPredictiveBackDismissDuration() : 250);
-            currentSheetAnimation.setInterpolator(CubicBezierInterpolator.EASE_OUT);
             currentSheetAnimation.addListener(new AnimatorListenerAdapter() {
                 @Override
                 public void onAnimationEnd(Animator animation) {

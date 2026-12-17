@@ -2102,7 +2102,9 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                 if (currentAttachLayout != null) {
                     // the dim of the sheet's column above its edge (the root dims the sides), riding the sheet's moves
                     final AttachSheetMetrics m = sheetMetrics;
-                    if (m.backgroundOpaque) {
+                    if (isSheetMorphing()) {
+                        // The root dims the entire window while the sheet changes shape.
+                    } else if (m.backgroundOpaque) {
                         // down to the edge (a pixel under it, where the background may start), and under the rounded
                         // corners as far as they reach: the opaque sheet covers the rest of those squares
                         final float edge = m.sheetTop + dp(1);
@@ -4436,7 +4438,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
     }
 
     private void drawPredictiveBottomFill(Canvas canvas) {
-        if (!isPredictiveBackTransformActive() || !getPredictiveBottomBarBounds(predictiveBottomBarBounds)) return;
+        if (iosPickerCard || !isPredictiveBackTransformActive() || !getPredictiveBottomBarBounds(predictiveBottomBarBounds)) return;
         predictiveBottomFillPaint.setColor(getSheetBackgroundColor());
         canvas.drawRect(backgroundPaddingLeft, predictiveBottomBarBounds.bottom,
                 containerView.getWidth() - backgroundPaddingLeft, containerView.getHeight(), predictiveBottomFillPaint);
@@ -6409,6 +6411,10 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
 
     @Override
     protected void cancelSheetAnimation() {
+        // Keep the frame on screen when reversing an unfinished expansion.
+        if (pickerOpening != null && pickerMorph && currentSheetAnimationType == 1) {
+            pickerOpening.removeAllUpdateListeners();
+        }
         // a close during the open: the open ends first (its end runs once, the overshoot settles, see finishOpenAnimationNow)
         finishOpenAnimationNow();
         if (currentSheetAnimation != null) {
@@ -6517,11 +6523,175 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         settle.start();
     }
 
+    private final Path pickerClip = new Path();
+    private final int[] pickerLocation = new int[2];
+    private float pickerX, pickerY, pickerDiameter;
+    private float pickerContent = 1f;
+    private final RectF pickerSource = new RectF(), pickerTarget = new RectF();
+    private GlasmioMenuMotion pickerMotion;
+    private float pickerElapsed, pickerApplied;
+    private boolean pickerExpanding;
+    private boolean pickerMorph;
+    private boolean iosPickerCard;
+    private final float[] pickerRadii = new float[8];
+
+    private boolean showPickerCard() {
+        return iosPickerCard && currentAttachLayout != null
+                && (sheetMetrics.sheetTop > 0 || isPredictiveBackTransformActive());
+    }
+    private ValueAnimator pickerOpening;
+    private android.graphics.drawable.Drawable pickerIcon;
+    private final Paint pickerShell = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    private boolean locatePickerSource() {
+        if (!(photoLayout instanceof ChatAttachAlertPhotoLayoutV2) || (!iosPickerCard && currentAttachLayout != photoLayout)
+                || !(baseFragment instanceof ChatActivity chat)) return false;
+        ChatActivityEnterView input = chat.getChatActivityEnterView();
+        if (input == null || !input.isIosLikeInputField()) return false;
+        android.widget.ImageView button = input.getAttachButton();
+        if (button == null || !button.isShown() || button.getWidth() == 0 || button.getHeight() == 0) return false;
+        pickerIcon = button.getDrawable();
+        button.getLocationOnScreen(pickerLocation);
+        pickerX = pickerLocation[0] + button.getWidth() / 2f;
+        pickerY = pickerLocation[1] + button.getHeight() / 2f;
+        container.getLocationOnScreen(pickerLocation);
+        pickerX -= pickerLocation[0];
+        pickerY -= pickerLocation[1];
+        pickerDiameter = Math.min(button.getWidth(), button.getHeight());
+        return true;
+    }
+
+    @Override
+    protected boolean isSheetMorphing() {
+        return pickerMorph || showPickerCard();
+    }
+
+    @Override
+    protected void applySheetMorph(Canvas canvas, View sheet) {
+        // The root clips in parent coordinates, including the live predictive-back matrix.
+        pickerTarget.set(backgroundPaddingLeft, sheetMetrics.sheetTop,
+                sheet.getWidth() - backgroundPaddingLeft, sheet.getHeight());
+        sheet.getMatrix().mapRect(pickerTarget);
+        pickerTarget.offset(sheet.getLeft(), sheet.getTop());
+        float left = pickerTarget.left, top = pickerTarget.top;
+        float width = pickerTarget.width(), height = pickerTarget.height();
+        if (width <= 0 || height <= 0) return;
+        float compact = Math.max(0f, Math.min(1f, sheetMetrics.sheetTop / dp(96)));
+        if (isPredictiveBackTransformActive()) compact = Math.max(compact, Math.min(1f, (1f - sheet.getScaleX()) * 12f));
+        float gap = dp(6) * compact;
+        float topRadius = dp(22) * compact;
+        pickerTarget.set(left + gap, top, left + width - gap, top + height - gap);
+        RectF frame = pickerTarget;
+        if (pickerMorph) {
+            float half = pickerDiameter * .5f;
+            pickerSource.set(pickerX - half, pickerY - half, pickerX + half, pickerY + half);
+            if (pickerMotion == null) {
+                pickerMotion = new GlasmioMenuMotion();
+                pickerMotion.initialize(pickerSource, pickerTarget, topRadius, AndroidUtilities.density);
+                pickerMotion.retarget(true);
+                if (!pickerExpanding) {
+                    // Run the delayed corner and zoom corrections before closing a settled card.
+                    pickerMotion.advanceBy(1f);
+                    pickerMotion.finish();
+                    pickerMotion.retarget(false);
+                }
+            } else {
+                pickerMotion.updateTarget(pickerTarget, topRadius);
+            }
+            pickerMotion.advanceBy(Math.max(0f, pickerElapsed - pickerApplied));
+            pickerApplied = pickerElapsed;
+            frame = pickerMotion.bounds;
+            pickerContent = pickerMotion.contentProgress;
+        }
+        float cx = frame.centerX(), cy = frame.centerY(), w = frame.width(), h = frame.height();
+        float bottom = dp(26);
+        if (android.os.Build.VERSION.SDK_INT >= 31 && sheet.getRootWindowInsets() != null) {
+            android.view.RoundedCorner corner = sheet.getRootWindowInsets().getRoundedCorner(android.view.RoundedCorner.POSITION_BOTTOM_LEFT);
+            if (corner != null) bottom = Math.max(dp(22), corner.getRadius() - gap);
+        }
+        float circle = Math.min(w, h) / 2;
+        for (int j = 0; j < pickerRadii.length; j++) {
+            float target = j < 4 ? topRadius : bottom * compact;
+            float radius = pickerMorph ? ((j & 1) == 0 ? pickerMotion.radiusX : pickerMotion.radiusY)
+                    + (target - topRadius) * pickerContent : target;
+            if (pickerMorph) {
+                float round = pickerExpanding ? Math.max(0f, 1f - pickerElapsed / .16f)
+                        : Math.min(1f, pickerElapsed / .20f);
+                radius = target + (circle - target) * round * round;
+            }
+            pickerRadii[j] = Math.max(0f, Math.min(circle, radius));
+        }
+        pickerClip.rewind();
+        pickerClip.addRoundRect(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2,
+                pickerRadii, Path.Direction.CW);
+        canvas.clipPath(pickerClip);
+        if (pickerContent < 1f) {
+            pickerShell.setColor(Theme.multAlpha(sheetBackgroundColor, 0.85f * (1f - pickerContent)));
+            canvas.drawPath(pickerClip, pickerShell);
+            if (pickerIcon != null && !pickerIcon.getBounds().isEmpty() && pickerContent < .75f) {
+                android.graphics.Rect bounds = pickerIcon.getBounds();
+                int save = canvas.saveLayerAlpha(cx - pickerDiameter, cy - pickerDiameter,
+                        cx + pickerDiameter, cy + pickerDiameter, Math.round(255 * (1f - pickerContent / .75f)));
+                canvas.translate(cx - bounds.exactCenterX(), cy - bounds.exactCenterY());
+                pickerIcon.draw(canvas);
+                canvas.restoreToCount(save);
+            }
+            canvas.saveLayerAlpha(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2,
+                    Math.round(255 * pickerContent));
+        }
+        // Keep thumbnails square as the initial circle expands into a tall sheet.
+        float scale = Math.max(w / width, h / height) * (pickerMorph ? pickerMotion.contentZoom : 1f);
+        canvas.translate(cx, cy);
+        canvas.scale(scale, scale);
+        canvas.translate(-left - width / 2, -top - height / 2);
+    }
+
+    private ValueAnimator pickerAnimation(boolean opening) {
+        pickerExpanding = opening;
+        pickerElapsed = pickerApplied = 0f;
+        if (opening || !pickerMorph) pickerMotion = null;
+        if (pickerMotion != null) pickerMotion.retarget(false);
+        pickerMorph = true;
+        int startDim = opening ? 0 : backDrawable.getAlpha();
+        int endDim = opening && dimBehind ? dimBehindAlpha : 0;
+        int duration = opening ? 560 : 400;
+        ValueAnimator animator = ValueAnimator.ofFloat(0f, duration);
+        animator.setDuration(duration);
+        // The animator only provides elapsed time. The same springs as IosPopupMorph
+        // drive position, width, height, zoom, corner radii and content opacity.
+        animator.setInterpolator(new android.view.animation.LinearInterpolator());
+        animator.addUpdateListener(value -> {
+            float ms = (float) value.getAnimatedValue();
+            pickerElapsed = ms / 1000f;
+            backDrawable.setAlpha(Math.round(startDim + (endDim - startDim) * Math.min(1f, ms / 300f)));
+            if (opening && ms >= duration) {
+                pickerMorph = false;
+                pickerContent = 1f;
+                pickerMotion = null;
+            }
+            container.invalidate();
+            containerView.invalidate();
+        });
+        return animator;
+    }
+
+    @Override
+    protected Animator createSheetCloseMorph() {
+        if (locatePickerSource()) return pickerAnimation(false);
+        pickerMorph = false;
+        return null;
+    }
+
     @Override
     protected boolean onCustomOpenAnimation() {
         photoLayout.setTranslationX(0);
 
-        int fromTranslationY = super.containerView.getMeasuredHeight();
+        pickerMorph = false;
+        iosPickerCard = false;
+        pickerContent = 1f;
+        boolean morph = locatePickerSource();
+        iosPickerCard = morph;
+        int fromTranslationY = morph ? 0 : super.containerView.getMeasuredHeight();
         super.containerView.setTranslationY(fromTranslationY);
 
         buttonsAnimation = new AnimatorSet();
@@ -6534,23 +6704,32 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         if (appearSpringAnimation != null) {
             appearSpringAnimation.cancel();
         }
-        appearSpringAnimation = new SpringAnimation(super.containerView, DynamicAnimation.TRANSLATION_Y, 0);
-        // a sheet opened over another one (the poll's attach) rises with a smaller overshoot, in about the same time
-        appearSpringAnimation.getSpring().setDampingRatio(isPollAttach ? NESTED_OPEN_DAMPING : 0.75f);
-        appearSpringAnimation.getSpring().setStiffness(350.0f);
-        appearSpringAnimation.start();
+        if (morph) {
+            appearSpringAnimation = null;
+            currentSheetAnimationType = 1;
+            currentSheetAnimation = new AnimatorSet();
+            pickerOpening = pickerAnimation(true);
+            currentSheetAnimation.playTogether(pickerOpening);
+        } else {
+            appearSpringAnimation = new SpringAnimation(super.containerView, DynamicAnimation.TRANSLATION_Y, 0);
+            // a sheet opened over another one (the poll's attach) rises with a smaller overshoot, in about the same time
+            appearSpringAnimation.getSpring().setDampingRatio(isPollAttach ? NESTED_OPEN_DAMPING : 0.75f);
+            appearSpringAnimation.getSpring().setStiffness(350.0f);
+            appearSpringAnimation.start();
 
-        currentSheetAnimationType = 1;
-        currentSheetAnimation = new AnimatorSet();
-        currentSheetAnimation.playTogether(
-                ObjectAnimator.ofInt(backDrawable, AnimationProperties.COLOR_DRAWABLE_ALPHA, dimBehind ? dimBehindAlpha : 0)
-        );
-        currentSheetAnimation.setDuration(400);
-        currentSheetAnimation.setStartDelay(20);
-        currentSheetAnimation.setInterpolator(openInterpolator);
+            currentSheetAnimationType = 1;
+            currentSheetAnimation = new AnimatorSet();
+            currentSheetAnimation.playTogether(
+                    ObjectAnimator.ofInt(backDrawable, AnimationProperties.COLOR_DRAWABLE_ALPHA, dimBehind ? dimBehindAlpha : 0)
+            );
+            currentSheetAnimation.setDuration(400);
+            currentSheetAnimation.setStartDelay(20);
+            currentSheetAnimation.setInterpolator(openInterpolator);
+        }
         AnimationNotificationsLocker locker = new AnimationNotificationsLocker();
         BottomSheet.BottomSheetDelegateInterface delegate = super.delegate;
         openAnimationEnd = () -> {
+            pickerOpening = null;
             currentSheetAnimation = null;
             appearSpringAnimation = null;
             locker.unlock();
@@ -6560,7 +6739,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
             }
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.startAllHeavyOperations, 512);
         };
-        appearSpringAnimation.addEndListener((animation, cancelled, value, velocity) -> {
+        if (!morph) appearSpringAnimation.addEndListener((animation, cancelled, value, velocity) -> {
             if (appearSpringAnimation == animation && currentSheetAnimation != null && !currentSheetAnimation.isRunning()) {
                 runOpenAnimationEnd();
             }
@@ -6569,7 +6748,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
             @Override
             public void onAnimationEnd(Animator animation) {
                 if (currentSheetAnimation != null && currentSheetAnimation.equals(animation)) {
-                    if (appearSpringAnimation != null && !appearSpringAnimation.isRunning()) {
+                    if (appearSpringAnimation == null || !appearSpringAnimation.isRunning()) {
                         runOpenAnimationEnd();
                     }
                 }
@@ -7087,6 +7266,8 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
             }
         }
         containerView.invalidate();
+        // The parent records the outer card clip. Update it as the sheet is scrolled.
+        if (iosPickerCard) container.invalidate();
     }
 
     private static void setLayoutTranslationY(AttachAlertLayout layout, float translationY) {
@@ -8843,6 +9024,9 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
 
     @Override
     public void dismissInternal() {
+        pickerIcon = null;
+        pickerMotion = null;
+        iosPickerCard = pickerMorph = false;
         // Detach the modal window as soon as the close animation finishes. Waiting
         // for notification idle leaves an invisible window intercepting chat taps.
         pendingRemoveFromRoot = null;
