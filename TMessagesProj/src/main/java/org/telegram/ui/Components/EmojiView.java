@@ -204,6 +204,7 @@ public class EmojiView extends FrameLayout implements
     private ArrayList<Tab> currentTabs = new ArrayList<>();
     private boolean ignorePagerScroll;
     private ViewPager pager;
+    private View outgoingPage;
     private FrameLayout bottomTabContainer;
     private FrameLayout bulletinContainer;
     private FrameLayout bulletinContainer2;
@@ -2598,50 +2599,40 @@ public class EmojiView extends FrameLayout implements
 
         pager = new ViewPager(context) {
             private final AnimatedFloat pageAlpha = new AnimatedFloat(this, 250, CubicBezierInterpolator.EASE_OUT_QUINT);
-            private android.graphics.RenderNode outgoing;
-            private boolean fading;
-
             private void finishFade() {
-                fading = false;
-                if (Build.VERSION.SDK_INT >= 29 && outgoing != null) {
-                    outgoing.discardDisplayList();
-                    outgoing = null;
-                }
+                if (outgoingPage == null) return;
+                outgoingPage = null;
+                checkGridVisibility(getCurrentItem(), 0);
+                invalidate();
             }
 
             private void startFade() {
-                // A direct Emoji -> Stickers jump can detach the old page immediately.
                 View old = currentTabs.get(getCurrentItem()).view;
                 if (old.getParent() != this || !old.isLaidOut()) return;
-                if (Build.VERSION.SDK_INT >= 29 && isHardwareAccelerated()) {
-                    outgoing = new android.graphics.RenderNode("EmojiView outgoing page");
-                    outgoing.setPosition(0, 0, old.getWidth(), old.getHeight());
-                    Canvas recording = outgoing.beginRecording();
-                    try {
-                        old.draw(recording);
-                    } finally {
-                        outgoing.endRecording();
-                    }
-                }
+                // Keep both grids attached even for a direct Emoji -> Stickers jump.
+                setOffscreenPageLimit(2);
+                outgoingPage = old;
                 pageAlpha.set(0f, true);
-                fading = true;
             }
 
             @Override
             protected void dispatchDraw(Canvas canvas) {
-                float alpha = fading ? pageAlpha.set(1f) : 1f;
-                if (alpha >= 1f) {
-                    if (fading) finishFade();
+                if (outgoingPage == null) {
                     super.dispatchDraw(canvas);
                     return;
                 }
-                if (Build.VERSION.SDK_INT >= 29 && outgoing != null && canvas.isHardwareAccelerated()) {
-                    int save = canvas.save();
-                    canvas.translate(getScrollX() + getPaddingLeft(), getPaddingTop());
-                    outgoing.setAlpha(1f - alpha);
-                    canvas.drawRenderNode(outgoing);
-                    canvas.restoreToCount(save);
+                float alpha = pageAlpha.set(1f);
+                if (alpha >= 1f || outgoingPage.getParent() != this) {
+                    finishFade();
+                    super.dispatchDraw(canvas);
+                    return;
                 }
+                // Place the previous page under the new one in the same viewport.
+                int save = canvas.save();
+                canvas.translate(getScrollX() + getPaddingLeft() - outgoingPage.getLeft(), 0);
+                canvas.saveLayerAlpha(null, Math.round(255 * (1f - alpha * alpha)));
+                super.drawChild(canvas, outgoingPage, getDrawingTime());
+                canvas.restoreToCount(save);
                 int layer = canvas.saveLayerAlpha(null, Math.round(255 * alpha));
                 super.dispatchDraw(canvas);
                 canvas.restoreToCount(layer);
@@ -2655,7 +2646,6 @@ public class EmojiView extends FrameLayout implements
 
             @Override
             public boolean onInterceptTouchEvent(MotionEvent ev) {
-                if (fading && ev.getActionMasked() == MotionEvent.ACTION_MOVE) finishFade();
                 if (ignorePagerScroll) {
                     return false;
                 }
@@ -2663,7 +2653,9 @@ public class EmojiView extends FrameLayout implements
                     getParent().requestDisallowInterceptTouchEvent(canScrollHorizontally(-1));
                 }
                 try {
-                    return super.onInterceptTouchEvent(ev);
+                    boolean intercept = super.onInterceptTouchEvent(ev);
+                    if (intercept && outgoingPage != null) finishFade();
+                    return intercept;
                 } catch (IllegalArgumentException ignore) {
                 }
                 return false;
@@ -3920,35 +3912,17 @@ public class EmojiView extends FrameLayout implements
         if (stickersContainer == null || gifContainer == null) {
             return;
         }
-        if (position == 0) {
-            emojiGridView.setVisibility(View.VISIBLE);
-            gifGridView.setVisibility(positionOffset == 0 ? View.GONE : View.VISIBLE);
-            gifTabs.setVisibility(positionOffset == 0 ? View.GONE : View.VISIBLE);
-            stickersGridView.setVisibility(View.GONE);
-            if (stickersTabContainer != null) {
-                stickersTabContainer.setVisibility(View.GONE);
-            }
-        } else if (position == 1) {
-            emojiGridView.setVisibility(View.GONE);
-            gifGridView.setVisibility(View.VISIBLE);
-            gifTabs.setVisibility(View.VISIBLE);
-            stickersGridView.setVisibility(positionOffset == 0 ? View.GONE : View.VISIBLE);
-            if (stickersTabContainer != null) {
-                stickersTabContainer.setVisibility(positionOffset == 0 ? View.GONE : View.VISIBLE);
-            }
-        } else if (position == 2) {
-            emojiGridView.setVisibility(View.GONE);
-            gifGridView.setVisibility(View.GONE);
-            gifTabs.setVisibility(View.GONE);
-            stickersGridView.setVisibility(View.VISIBLE);
-            if (stickersTabContainer != null) {
-                stickersTabContainer.setVisibility(View.VISIBLE);
-            }
-        }
-        if (gifSendingBlocked) {
-            gifGridView.setVisibility(INVISIBLE);
-            gifTabs.setVisibility(INVISIBLE);
-        }
+        View page = position >= 0 && position < currentTabs.size() ? currentTabs.get(position).view : null;
+        View next = positionOffset > 0 && position + 1 < currentTabs.size() ? currentTabs.get(position + 1).view : null;
+        boolean emoji = page == emojiContainer || next == emojiContainer || outgoingPage == emojiContainer;
+        boolean gifs = page == gifContainer || next == gifContainer || outgoingPage == gifContainer;
+        boolean stickers = page == stickersContainer || next == stickersContainer || outgoingPage == stickersContainer;
+        emojiGridView.setVisibility(emoji ? VISIBLE : GONE);
+        int gifVisibility = gifSendingBlocked ? INVISIBLE : gifs ? VISIBLE : GONE;
+        gifGridView.setVisibility(gifVisibility);
+        gifTabs.setVisibility(gifVisibility);
+        stickersGridView.setVisibility(stickers ? VISIBLE : GONE);
+        if (stickersTabContainer != null) stickersTabContainer.setVisibility(stickers ? VISIBLE : GONE);
     }
 
     private void openPremiumAnimatedEmojiFeature() {
