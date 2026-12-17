@@ -175,7 +175,7 @@ public class PagerSlidingTabStrip extends HorizontalScrollView implements Theme.
         tab.setFocusable(true);
         RippleDrawable rippleDrawable = (RippleDrawable) Theme.createSelectorDrawable(getGlassIconColor(0.05f), Theme.RIPPLE_MASK_CIRCLE_20DP, AndroidUtilities.dp(18));
         Theme.setRippleDrawableForceSoftware(rippleDrawable);
-        tab.setBackground(rippleDrawable);
+        if (!zxc.iconic.xenon.NekoConfig.iosSegments) tab.setBackground(rippleDrawable);
         tab.setImageDrawable(drawable);
         tab.setScaleType(ImageView.ScaleType.CENTER);
         tab.setOnClickListener(v -> {
@@ -198,7 +198,7 @@ public class PagerSlidingTabStrip extends HorizontalScrollView implements Theme.
         // plain face lets per-layout font rewrites change text widths, and the strip's
         // onSizeChanged then rebuilds the tabs again in an endless blink loop.
         tab.setTypeface(zxc.iconic.xenon.helpers.RoundedUiFonts.forTextView(AndroidUtilities.bold()));
-        tab.setTextColor(getGlassIconColor(0.6f));
+        tab.setTextColor(getGlassIconColor(zxc.iconic.xenon.NekoConfig.iosSegments ? 1f : 0.6f));
         tab.setFocusable(true);
         tab.setGravity(Gravity.CENTER);
 //        if (Build.VERSION.SDK_INT >= 21) {
@@ -207,7 +207,7 @@ public class PagerSlidingTabStrip extends HorizontalScrollView implements Theme.
 //            tab.setBackground(rippleDrawable);
 //        }
         tab.setText(text);
-        ScaleStateListAnimator.apply(tab, .025f, 1.2f);
+        if (!zxc.iconic.xenon.NekoConfig.iosSegments) ScaleStateListAnimator.apply(tab, .025f, 1.2f);
         tab.setOnClickListener(v -> {
             if (pager.getAdapter() instanceof IconTabProvider) {
                 if (!((IconTabProvider) pager.getAdapter()).canScrollToTab(position)) {
@@ -269,6 +269,20 @@ public class PagerSlidingTabStrip extends HorizontalScrollView implements Theme.
     private AnimatedFloat lineLeftAnimated = new AnimatedFloat(this, 350, CubicBezierInterpolator.EASE_OUT_QUINT);
     private AnimatedFloat lineRightAnimated = new AnimatedFloat(this, 350, CubicBezierInterpolator.EASE_OUT_QUINT);
 
+    private final SegmentLens segmentLens = new SegmentLens(this);
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+        if (!zxc.iconic.xenon.NekoConfig.iosSegments) return super.dispatchTouchEvent(event);
+        return segmentLens.dispatch(event, tabsContainer, !canScrollHorizontally(-1) && !canScrollHorizontally(1),
+                x -> SegmentLens.clickNearest(tabsContainer, x - tabsContainer.getX()), super::dispatchTouchEvent);
+    }
+
+    @Override
+    protected void dispatchDraw(Canvas canvas) {
+        segmentLens.draw(canvas, super::dispatchDraw);
+    }
+
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
 
@@ -307,7 +321,7 @@ public class PagerSlidingTabStrip extends HorizontalScrollView implements Theme.
                 if (nextTab instanceof TextTab) {
                     ((TextTab) nextTab).setSelectedProgress(currentPositionOffset);
                 }
-            } else {
+            } else if (!zxc.iconic.xenon.NekoConfig.iosSegments) {
                 lineLeft = lineLeftAnimated.set(lineLeft);
                 lineRight = lineRightAnimated.set(lineRight);
             }
@@ -316,7 +330,29 @@ public class PagerSlidingTabStrip extends HorizontalScrollView implements Theme.
                 rectPaint.setColor(indicatorColor);
                 AndroidUtilities.rectTmp.set(lineLeft - AndroidUtilities.dp(11), getPaddingTop(), lineRight  + AndroidUtilities.dp(11), height - getPaddingBottom());
                 AndroidUtilities.rectTmp.offset(getPaddingLeft(), 0);
-                canvas.drawRoundRect(AndroidUtilities.rectTmp, AndroidUtilities.rectTmp.height() / 2f, AndroidUtilities.rectTmp.height() / 2f, rectPaint);
+                if (zxc.iconic.xenon.NekoConfig.iosSegments) {
+                    float left = currentTab.getX(), width = currentTab.getWidth();
+                    if (currentPositionOffset > 0 && currentPosition + 1 < tabCount) {
+                        View next = tabsContainer.getChildAt(currentPosition + 1);
+                        left += (next.getX() - left) * currentPositionOffset;
+                        width += (next.getWidth() - width) * currentPositionOffset;
+                    }
+                    left += tabsContainer.getX();
+                    float inset = Math.max(0, getPaddingTop() - getPaddingLeft());
+                    segmentLens.colors(getGlassIconColor(1f), getGlassIconColor(.60f));
+                    segmentLens.select(left + inset, getPaddingTop(), left + width - inset, height - getPaddingBottom());
+                } else if (zxc.iconic.xenon.NekoConfig.md3Folders) {
+                    for (int j = 0; j < tabsContainer.getChildCount(); j++) {
+                        View v = tabsContainer.getChildAt(j);
+                        boolean selected = j == Math.round(currentPosition + currentPositionOffset);
+                        int save = canvas.save();
+                        canvas.translate(getPaddingLeft() + v.getLeft(), getPaddingTop());
+                        zxc.iconic.xenon.helpers.Md3FilterTabsHelper.drawTabBackground(canvas, v.getWidth(),
+                                height - getPaddingTop() - getPaddingBottom(), j, tabCount,
+                                AndroidUtilities.dp(selected ? 18 : 6), SegmentLens.materialColor(selected), null);
+                        canvas.restoreToCount(save);
+                    }
+                } else canvas.drawRoundRect(AndroidUtilities.rectTmp, AndroidUtilities.rectTmp.height() / 2f, AndroidUtilities.rectTmp.height() / 2f, rectPaint);
             }
         }
 
@@ -483,11 +519,11 @@ public class PagerSlidingTabStrip extends HorizontalScrollView implements Theme.
                 Theme.setSelectorDrawableColor(background, getGlassIconColor(selected ? 0.1f : 0.05f), true);
             }
 
-            setTextColor(getGlassIconColor(selected ? 0.8f : 0.6f));
+            setTextColor(getGlassIconColor(zxc.iconic.xenon.NekoConfig.iosSegments ? 1f : selected ? 0.8f : 0.6f));
         }
 
         public void setSelectedProgress(float progress) {
-            setTextColor(getGlassIconColor(AndroidUtilities.lerp(0.6f, 0.8f, progress)));
+            setTextColor(getGlassIconColor(zxc.iconic.xenon.NekoConfig.iosSegments ? 1f : AndroidUtilities.lerp(0.6f, 0.8f, progress)));
         }
     }
 }
