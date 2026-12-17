@@ -643,7 +643,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         final boolean glassEnabled = Build.VERSION.SDK_INT >= 33 && canvas.isHardwareAccelerated()
                 && liquidLens != null && org.telegram.messenger.SharedConfig.chatBlurEnabled()
                 && org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS);
-        View resting = ios && glassEnabled && !drawCustomSelector ? findSelectedTab() : null;
+        View resting = ios && !drawCustomSelector ? findSelectedTab() : null;
         if ((!drawCustomSelector && resting == null) || MainTabsUiHelper.isMaterial3NavigationBar()) {
             boolean joined = drawJoinedSurface(canvas);
             int save = canvas.save();
@@ -674,7 +674,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         canvas.clipPath(liquidClip, android.graphics.Region.Op.DIFFERENCE);
         float panelScale = barScale();
         canvas.scale(panelScale, panelScale, getWidth() / 2f, cy);
-        renderingIos = ios && glassEnabled;
+        renderingIos = ios;
         try {
             super.dispatchDraw(canvas);
             canvas.restore();
@@ -734,6 +734,16 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                 int layer = canvas.saveLayerAlpha(liquidBounds, sharpAlpha);
                 drawLiquidForegroundFrame(canvas);
                 canvas.restoreToCount(layer);
+            }
+        } else if (ios) {
+            // Use the same selected foreground and slot transforms as the
+            // captured lens, without recording a backdrop or creating a shader.
+            renderingIos = drawingLensIcons = true;
+            try {
+                canvas.scale(panelScale, panelScale, getWidth() / 2f, cy);
+                drawLiquidForeground(canvas, LiquidNavigationMath.contentScale(progress));
+            } finally {
+                renderingIos = drawingLensIcons = false;
             }
         } else {
             drawLiquidForeground(canvas, LiquidNavigationMath.contentScale(progress));

@@ -196,11 +196,12 @@ final class SegmentLens {
         shift = down ? finger - start : 0f;
         boolean tracking = sliding || down && !scrollable;
         if (!tracking) shift = 0;
-        boolean liquid = Build.VERSION.SDK_INT >= 33 && canvas.isHardwareAccelerated()
+        boolean captureContent = Build.VERSION.SDK_INT >= 29 && canvas.isHardwareAccelerated();
+        boolean liquid = captureContent && Build.VERSION.SDK_INT >= 33
                 && SharedConfig.chatBlurEnabled() && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);
         // PagerSlidingTabStrip sets its target in onDraw, before dispatchDraw.
         if (!(host instanceof PagerSlidingTabStrip)) target.setEmpty();
-        if (liquid) {
+        if (captureContent) {
             if (capture == null) capture = new Capture();
             capture.record(content);
         } else content.draw(canvas);
@@ -257,8 +258,8 @@ final class SegmentLens {
                 if (bounds.right > maxX) bounds.offset(maxX - bounds.right, 0);
             }
             float r = Math.min(bounds.width(), bounds.height()) / 2f;
-            if (liquid) {
-                capture.drawLens(canvas, r);
+            if (captureContent) {
+                capture.drawLens(canvas, r, liquid);
             } else {
                 fill.setColor(Theme.isCurrentThemeDark() ? Color.WHITE : Color.BLACK);
                 fill.setAlpha(30);
@@ -267,13 +268,13 @@ final class SegmentLens {
             return;
         }
         initialized = false;
-        if (liquid) capture.foreground(canvas, false);
+        if (captureContent) capture.foreground(canvas, false);
     }
 
-    @androidx.annotation.RequiresApi(33)
+    @androidx.annotation.RequiresApi(29)
     private final class Capture {
         final RenderNode node = new RenderNode("Segment contents");
-        final NativeTabLens lens = new NativeTabLens();
+        NativeTabLens lens;
 
         void background(Canvas canvas) {
             BlurredBackgroundDrawable bg = host instanceof ScrollSlidingTextTabStrip strip
@@ -316,15 +317,18 @@ final class SegmentLens {
             recording.translate(-host.getScrollX(), 0);
             try { content.draw(recording); } finally { node.endRecording(); }
         }
-        void drawLens(Canvas canvas, float radius) {
+        void drawLens(Canvas canvas, float radius, boolean liquid) {
             clip.rewind();
             clip.addRoundRect(bounds, radius, radius, Path.Direction.CW);
             int save = canvas.save();
             canvas.clipOutPath(clip);
             foreground(canvas, false);
             canvas.restoreToCount(save);
-            if (lens.draw(canvas, bounds, clip, lift, this::background,
-                    c -> foreground(c, true))) return;
+            if (liquid && Build.VERSION.SDK_INT >= 33) {
+                if (lens == null) lens = new NativeTabLens();
+                if (lens.draw(canvas, bounds, clip, lift, this::background,
+                        c -> foreground(c, true))) return;
+            }
             fill.setColor(Theme.isCurrentThemeDark() ? 0x1affffff : 0x1a000000);
             canvas.drawRoundRect(bounds, radius, radius, fill);
             save = canvas.save();
