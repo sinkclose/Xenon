@@ -21,8 +21,24 @@ foreach(shim
     string(REPLACE "|" ";" shim_parts ${shim})
     list(GET shim_parts 0 shim_link)
     list(GET shim_parts 1 shim_target)
-    if (NOT EXISTS ${WEBRTC_SHIMS}/${shim_link})
-        file(CREATE_LINK ${CMAKE_HOME_DIRECTORY}/${shim_target} ${WEBRTC_SHIMS}/${shim_link} SYMBOLIC)
+    if (CMAKE_HOST_WIN32 AND shim_target STREQUAL "third_party/sframe")
+        # WebRTC uses both include paths for SFrame. Forward to one physical
+        # header so #pragma once also works when both paths are used.
+        set(sframe_shim_source "${CMAKE_HOME_DIRECTORY}/${shim_target}")
+        file(GLOB_RECURSE sframe_headers CONFIGURE_DEPENDS
+                RELATIVE "${sframe_shim_source}" "${sframe_shim_source}/include/*")
+        foreach(header IN LISTS sframe_headers)
+            file(CONFIGURE OUTPUT "${WEBRTC_SHIMS}/${shim_link}/${header}"
+                    CONTENT "#include \"@sframe_shim_source@/@header@\"\n" @ONLY)
+        endforeach()
+    elseif (CMAKE_HOST_WIN32)
+        # Windows symlinks can require elevated privileges. Use independent copies
+        # so clearing the generated build directory cannot affect the source tree.
+        file(COPY "${CMAKE_HOME_DIRECTORY}/${shim_target}/"
+                DESTINATION "${WEBRTC_SHIMS}/${shim_link}"
+                PATTERN ".git" EXCLUDE)
+    elseif (NOT EXISTS "${WEBRTC_SHIMS}/${shim_link}")
+        file(CREATE_LINK "${CMAKE_HOME_DIRECTORY}/${shim_target}" "${WEBRTC_SHIMS}/${shim_link}" SYMBOLIC)
     endif()
 endforeach()
 
