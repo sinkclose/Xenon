@@ -1138,6 +1138,23 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
 
     private boolean iBlur3Invalidated;
     private IBlur3Capture iBlur3Capture;
+    // The fade controller itself must keep sampling the list alone.
+    private final IBlur3Capture headerGlassCapture = new IBlur3Capture() {
+        @Override public void capture(Canvas canvas, RectF position) {
+            iBlur3Capture.capture(canvas, position);
+            ProgressiveFadeBlurController.drawGlassFades(canvas, contentView, progressiveFadeController, plainTopFadeView);
+        }
+
+        @Override public void captureCalculateHash(IBlur3Hash hash, RectF position) {
+            iBlur3Capture.captureCalculateHash(hash, position);
+            hash.add(plainTopFadeView != null);
+            hash.add(progressiveFadeController != null && progressiveFadeController.isEnabled());
+            hash.add(NekoConfig.blurredFadeDimStrength);
+            hash.add(NekoConfig.blurredFadeDimming);
+            hash.add(settingsFadeZoneTop(Math.max(listView.getPaddingTop(), actionBarContainer.getHeight())));
+            if (ProgressiveFadeBlurController.glassFadeDirty(progressiveFadeController, plainTopFadeView)) hash.unsupported();
+        }
+    };
     private ProgressiveFadeBlurController progressiveFadeController;
     // Plain (non-blurred) top fade: same zone as the progressive path, solid
     // theme color instead of a live capture. Shown when the toggle is on but
@@ -1163,7 +1180,7 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
         iBlur3PositionActionBar.set(0, -additionalList, fragmentView.getMeasuredWidth(), actionBarContainer.getMeasuredHeight() + additionalList);
 
         scrollableViewNoiseSuppressor.setupRenderNodes(iBlur3Positions, 1);
-        scrollableViewNoiseSuppressor.invalidateResultRenderNodes(iBlur3Capture, fragmentView.getMeasuredWidth(), fragmentView.getMeasuredHeight());
+        scrollableViewNoiseSuppressor.invalidateResultRenderNodes(headerGlassCapture, fragmentView.getMeasuredWidth(), fragmentView.getMeasuredHeight());
     }
 
     protected static class TextSettingsCellFactory extends UItem.UItemFactory<TextSettingsCell> {
