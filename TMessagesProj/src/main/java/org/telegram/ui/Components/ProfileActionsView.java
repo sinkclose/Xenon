@@ -273,8 +273,22 @@ public class ProfileActionsView extends View {
         return height * (refTextLineBox / own);
     }
 
+    private ProfileCardPress cardPress;
+
+    public ProfileCardPress profileCardPress() {
+        if (cardPress == null) cardPress = new ProfileCardPress(this);
+        return cardPress;
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        if (cardPress != null) cardPress.reset();
+        super.onDetachedFromWindow();
+    }
+
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
+        if (cardPress != null) cardPress.beginFrame();
         glassUsed = 0;
         if (clipHeight >= 0f) {
             final float bottom = clipHeight - getY();
@@ -523,6 +537,7 @@ public class ProfileActionsView extends View {
     );
 
     private void drawRipple(Canvas canvas, Action action, float alpha, boolean light) {
+        if (cardPress != null && cardPress.contains(action.rect.centerX(), action.rect.centerY())) return;
         action.rect.round(AndroidUtilities.rectTmp2);
         action.rippleDrawable.setColor(light ? rippleColorDark : rippleColorLight);
         action.rippleDrawable.setBounds(AndroidUtilities.rectTmp2);
@@ -540,6 +555,7 @@ public class ProfileActionsView extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        if (cardPress != null) cardPress.touch(event);
         if (currentHeight < dp(8)) {
             return false;
         }
@@ -559,8 +575,10 @@ public class ProfileActionsView extends View {
                     downY = y;
                     downTime = System.currentTimeMillis();
                     hit.bounce.setPressed(true);
-                    hit.rippleDrawable.setHotspot(x, y);
-                    hit.rippleDrawable.setState(new int[]{android.R.attr.state_enabled, android.R.attr.state_pressed});
+                    if (cardPress == null || !cardPress.contains(x, y)) {
+                        hit.rippleDrawable.setHotspot(x, y);
+                        hit.rippleDrawable.setState(new int[]{android.R.attr.state_enabled, android.R.attr.state_pressed});
+                    }
 //                    try {
 //                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
 //                    } catch (Exception ignore) {}

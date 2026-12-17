@@ -467,7 +467,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private final int[] cardRootLocation = new int[2], cardHostLocation = new int[2];
     private final BlurredBackgroundColorProvider cardColors = new BlurredBackgroundColorProvider() {
         public int getShadowColor() { return 0; }
-        public int getBackgroundColor() { return Theme.multAlpha(getThemedColor(Theme.key_windowBackgroundWhite), .5f); }
+        public int getBackgroundColor() {
+            return org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.resolveGlassTint(
+                    Theme.multAlpha(getThemedColor(Theme.key_windowBackgroundWhite), .5f), resourcesProvider, Theme.isCurrentThemeDark());
+        }
         public int getStrokeColorTop() { return 0; }
         public int getStrokeColorBottom() { return 0; }
     };
@@ -514,7 +517,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         card.setRadius(topRadius, topRadius, bottomRadius, bottomRadius);
         card.setBounds(Math.round(bounds.left), Math.round(bounds.top), Math.round(bounds.right), Math.round(bounds.bottom));
         card.setAlpha(Math.round(255 * alpha));
-        card.draw(canvas);
+        (host instanceof ProfileActionsView actions ? actions.profileCardPress() : ((RecyclerListView) host).profileCardPress())
+                .draw(canvas, card, slot, bounds, Math.min(topRadius, bottomRadius));
         return true;
     }
 

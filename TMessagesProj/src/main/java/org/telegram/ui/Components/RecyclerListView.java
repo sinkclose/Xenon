@@ -2255,6 +2255,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (cardPress != null) cardPress.touch(ev);
         final int action = ev.getAction();
         if (action == MotionEvent.ACTION_DOWN) {
             if (activeTouches == 0 && adaptiveOverScroll) {
@@ -2720,6 +2721,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     private void drawSelectors2(Canvas canvas) {
+        if (cardPress != null && cardPress.contains(selectorRect.centerX(), selectorRect.centerY())) return;
         if (selectorRect.isEmpty() || selectorDrawable == null) {
             return;
         }
@@ -2853,6 +2855,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
     @Override
     protected void onDetachedFromWindow() {
+        if (cardPress != null) cardPress.reset();
         super.onDetachedFromWindow();
         selectorPosition = NO_POSITION;
         selectorView = null;
@@ -3436,6 +3439,10 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     public static final int TAG_NOT_SECTION = -33024;
 
     public void disableSections() {
+        if (cardPress != null) {
+            cardPress.reset();
+            cardPress = null;
+        }
         ThemeBind.listSelectorColor(this, Theme.key_listSelector, resourcesProvider);
         bitmapSectionsDrawBackground = false;
         this.isSectionView = null;
@@ -3784,7 +3791,15 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         }
         return false;
     }
+    private ProfileCardPress cardPress;
+
+    public ProfileCardPress profileCardPress() {
+        if (cardPress == null) cardPress = new ProfileCardPress(this);
+        return cardPress;
+    }
+
     public void drawSectionsBackgrounds(Canvas canvas) {
+        if (cardPress != null) cardPress.beginFrame();
         updateSectionRadius();
         if (M3SectionsHelper.isEnabled()) {
             M3SectionsHelper.drawSectionsBackgrounds(canvas, this);
