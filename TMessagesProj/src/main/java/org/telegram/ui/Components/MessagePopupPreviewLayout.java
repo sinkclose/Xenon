@@ -387,7 +387,10 @@ public class MessagePopupPreviewLayout extends FrameLayout implements IosPopupMo
         }
         animator = ValueAnimator.ofFloat(progress, target);
         boolean ios = zxc.iconic.xenon.NekoConfig.iosPopups;
-        if (ios && target == 0) IosPopupMorph.closeEmbedded(menu);
+        if (ios && target == 0) {
+            IosPopupMorph.fadeReactionStrip(menu);
+            IosPopupMorph.closeEmbedded(menu);
+        }
         animator.setDuration(500);
         animator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
         animator.addUpdateListener(animation -> {

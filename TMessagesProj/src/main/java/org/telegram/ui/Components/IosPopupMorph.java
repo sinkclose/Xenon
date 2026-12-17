@@ -280,6 +280,7 @@ public final class IosPopupMorph extends FrameLayout {
             through.offset(-windowLocation[0], -windowLocation[1]);
             motion.updateSource(live, through);
         }
+        if (menuSurface != content) fadeReactionStrip(content);
         startMotion(false, onEnd);
     }
 
@@ -487,6 +488,18 @@ public final class IosPopupMorph extends FrameLayout {
     private static RectF messageSourceCircle(RectF bounds) {
         float r = AndroidUtilities.dp(20);
         return new RectF(bounds.centerX() - r, bounds.bottom - 2 * r, bounds.centerX() + r, bounds.bottom);
+    }
+
+    static void fadeReactionStrip(View menu) {
+        if (!(menu instanceof ViewGroup)) return;
+        ViewGroup group = (ViewGroup) menu;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (child instanceof ReactionsContainerLayout) {
+                child.animate().alpha(0f).setStartDelay(0).setDuration(160)
+                        .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT).start();
+            }
+        }
     }
 
     public static void closeEmbedded(View view) {
