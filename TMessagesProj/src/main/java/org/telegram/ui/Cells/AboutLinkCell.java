@@ -97,6 +97,10 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
     private FrameLayout container;
     private Drawable rippleBackground;
 
+    protected boolean useDescriptionRipple() {
+        return true;
+    }
+
     private StaticLayout firstThreeLinesLayout;
     private StaticLayout[] nextLinesLayouts = null;
     private int lastInlineLine = -1;
@@ -682,7 +686,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
                 rawCollapseT = AndroidUtilities.lerp(fromValue, toValue, (float) a.getAnimatedValue());
                 expandT = AndroidUtilities.lerp(fromValue, toValue, spring.getValue(deltaTime));
                 if (expandT > 0.8f && container.getBackground() == null) {
-                    container.setBackground(rippleBackground);
+                    container.setBackground(useDescriptionRipple() ? rippleBackground : null);
                 }
                 showMoreTextBackgroundView.setAlpha(1f - expandT);
                 bottomShadow.setAlpha((float) Math.pow(1f - expandT, 2f));
@@ -695,7 +699,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
                 public void onAnimationEnd(Animator animation) {
                     didResizeEnd();
                     if (container.getBackground() == null) {
-                        container.setBackground(rippleBackground);
+                        container.setBackground(useDescriptionRipple() ? rippleBackground : null);
                     }
                     expanded = true;
                 }
@@ -825,7 +829,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
         }
         showMoreTextView.setVisibility(shouldExpand ? View.VISIBLE : View.GONE);
         if (!shouldExpand && container.getBackground() == null) {
-            container.setBackground(rippleBackground);
+            container.setBackground(useDescriptionRipple() ? rippleBackground : null);
         }
         if (shouldExpand && expandT < 1 && container.getBackground() != null) {
             container.setBackground(null);

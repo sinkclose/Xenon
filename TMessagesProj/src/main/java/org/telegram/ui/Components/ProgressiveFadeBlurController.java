@@ -255,6 +255,10 @@ public class ProgressiveFadeBlurController {
         fadeView.setFadeZoneBottom(fadeZoneBottom);
     }
 
+    public void setTopDimOpacity(float opacity) {
+        fadeView.setTopDimOpacity(opacity);
+    }
+
     public void setDimEnabled(boolean dimEnabled) {
         if (this.dimEnabled != dimEnabled) {
             this.dimEnabled = dimEnabled;

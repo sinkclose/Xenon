@@ -324,9 +324,20 @@ public class ChatActivityFadeView extends View implements Theme.Colorable {
         }
     }
 
+    private float topDimOpacity = 1f;
+    private int topDimAlpha;
+
+    public void setTopDimOpacity(float opacity) {
+        if (topDimOpacity == opacity) return;
+        topDimOpacity = opacity;
+        setDimTop(topDimAlpha);
+        invalidate();
+    }
+
     public void setDimTop(int alpha) {
+        topDimAlpha = alpha;
         if (fadeDrawableTop instanceof BlurredBackgroundWithFadeDrawable) {
-            ((BlurredBackgroundWithFadeDrawable) fadeDrawableTop).setDimAlpha(alpha);
+            ((BlurredBackgroundWithFadeDrawable) fadeDrawableTop).setDimAlpha(Math.round(alpha * topDimOpacity));
         }
         invalidate();
     }
@@ -355,7 +366,7 @@ public class ChatActivityFadeView extends View implements Theme.Colorable {
         } else {
             fadeDrawableTop.draw(canvas);
             if (ios27Dimming && ios27Bottom > topOffset) {
-                ios27Paint.setColor((ios27Color & 0x00ffffff) | 0xbf000000);
+                ios27Paint.setColor(ColorUtils.setAlphaComponent(ios27Color, Math.round(191 * topDimOpacity)));
                 canvas.drawRect(0, topOffset, getWidth(), ios27Bottom, ios27Paint);
                 if (dividerAlpha > 0f) {
                     ios27Paint.setColor(org.telegram.ui.Components.HeaderSurfaceDivider.color(ios27Color, Theme.getColor(Theme.key_divider)));

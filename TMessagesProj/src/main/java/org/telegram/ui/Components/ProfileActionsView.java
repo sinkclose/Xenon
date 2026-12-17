@@ -163,6 +163,7 @@ public class ProfileActionsView extends View {
             glass.add(glassFactory.create(this, ProfileButtonsGlass.NO_COLORS).setRadius(radius));
         }
         final BlurredBackgroundDrawable drawable = glass.get(glassUsed++);
+        drawable.setRadius(radius);
         drawable.setBounds((int) rect.left, (int) rect.top, (int) Math.ceil(rect.right), (int) Math.ceil(rect.bottom));
         drawable.setAlpha((int) (0xFF * alpha));
         drawable.draw(canvas);
@@ -282,7 +283,7 @@ public class ProfileActionsView extends View {
 
     @Override
     protected void onDetachedFromWindow() {
-        if (cardPress != null) cardPress.reset();
+        if (cardPress != null) cardPress.detach();
         super.onDetachedFromWindow();
     }
 
@@ -370,12 +371,15 @@ public class ProfileActionsView extends View {
             }
             paint.setAlpha(wasAlpha);
         }
+        if (cardPress != null) cardPress.drawActions(canvas);
         hideUnusedGlass();
 
         float alphaFraction2 = Utilities.clamp01((fraction - 0.4f) / 0.6f);
         if (alphaFraction2 > 0f) {
             for (int i = 0; i < c; i++) {
+                int transform = cardPress == null ? -1 : cardPress.beginContent(canvas, i);
                 drawAction(canvas, actions.get(i), fraction, alphaFraction2);
+                if (transform >= 0) canvas.restoreToCount(transform);
             }
         }
     }
@@ -574,7 +578,9 @@ public class ProfileActionsView extends View {
                     downX = x;
                     downY = y;
                     downTime = System.currentTimeMillis();
-                    hit.bounce.setPressed(true);
+                    if (cardPress == null || !cardPress.contains(x, y) || !zxc.iconic.xenon.NekoConfig.liquidChatElements) {
+                        hit.bounce.setPressed(true);
+                    }
                     if (cardPress == null || !cardPress.contains(x, y)) {
                         hit.rippleDrawable.setHotspot(x, y);
                         hit.rippleDrawable.setState(new int[]{android.R.attr.state_enabled, android.R.attr.state_pressed});

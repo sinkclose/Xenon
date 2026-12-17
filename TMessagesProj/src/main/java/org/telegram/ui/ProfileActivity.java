@@ -502,12 +502,16 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     private boolean drawProfileCard(Canvas canvas, View host, int slot, RectF bounds,
                                     float topRadius, float bottomRadius, float alpha) {
-        if (cardSource == null || !canvas.isHardwareAccelerated() || !SharedConfig.chatBlurEnabled()
-                || !isRedesignedProfileEnabled() || bounds.isEmpty() || contentView == null) return false;
+        if (!canvas.isHardwareAccelerated() || !isRedesignedProfileEnabled() || bounds.isEmpty() || contentView == null) return false;
+        boolean flatAction = host instanceof ProfileActionsView && NekoConfig.liquidChatElements
+                && !SharedConfig.chatBlurEnabled() && Build.VERSION.SDK_INT >= 33;
+        if (!flatAction && (cardSource == null || !SharedConfig.chatBlurEnabled())) return false;
+        org.telegram.utils.glass.source.GlassSource source = flatAction
+                ? org.telegram.utils.glass.source.GlassSourceEmpty.INSTANCE : cardSource;
         BlurredBackgroundDrawable card = profileCards.get(slot);
-        if (card == null) {
-            card = new BlurredBackgroundDrawable(cardSource).setColorProvider(cardColors);
-            card.setLiquidGlassEffectAllowed();
+        if (card == null || card.getSource() != source) {
+            card = new BlurredBackgroundDrawable(source).setColorProvider(cardColors);
+            if (!flatAction) card.setLiquidGlassEffectAllowed();
             card.setEffectReadyListener(host::postInvalidateOnAnimation);
             profileCards.put(slot, card);
         }
@@ -4253,7 +4257,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
             actionsView = new ProfileActionsView(context, dp(74)) {
                 @Override
+                public float getRoundRadius() {
+                    return isRedesignedProfileEnabled() ? getHeight() * .5f : super.getRoundRadius();
+                }
+
+                @Override
                 protected boolean drawActionSurface(Canvas canvas, int index, RectF bounds, float radius, float alpha) {
+                    if (isRedesignedProfileEnabled()) radius = Math.min(bounds.width(), bounds.height()) * .5f;
                     return drawProfileCard(canvas, this, index, bounds, radius, radius, alpha);
                 }
             };
@@ -6412,7 +6422,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 // going over to the media: the rows above them fade into the background of the pages
                 final float mediaTop = mediaProgress < 1f ? listView.getY() + sharedMediaLayout.getY() : Float.MAX_VALUE;
                 captureFillPaint.setColor(getThemedColor(Theme.key_windowBackgroundGray));
-                captureFillPaint.setAlpha((int) (255 * mediaProgress));
+                captureFillPaint.setAlpha(Math.round((isRedesignedProfileEnabled() ? 128 : 255) * mediaProgress));
                 c.drawRect(p.left, p.top, p.right, Math.min(p.bottom, mediaTop), captureFillPaint);
             }
             sharedMediaLayout.capturePages(c, p, root);
@@ -6637,11 +6647,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             final boolean show = nekoFade && fadeAlpha > 0;
             final boolean blur = show && nekoHeaderBlur != null && nekoHeaderBlur.isEnabled();
             nekoHeaderFade.setVisibility(show && !blur ? View.VISIBLE : View.GONE);
-            nekoHeaderFade.setAlpha(fadeAlpha);
+            // Attenuate only the color overlay. The blur must still obscure scrolling text.
+            float dimOpacity = isRedesignedProfileEnabled() ? .5f : 1f;
+            nekoHeaderFade.setTopDimOpacity(dimOpacity);
+            nekoHeaderFade.setAlpha(fadeAlpha * (NekoConfig.ios27DimmingEnabled() ? 1f : dimOpacity));
             nekoHeaderFade.setFadeZoneTop(edge);
             nekoHeaderFade.setFadeTopAlpha(NekoConfig.blurredFadeDimming ? NekoConfig.blurredFadeDimStrength * 255 / 100 : 0);
             nekoHeaderFade.setIos27Dimming(NekoConfig.ios27DimmingEnabled(), edge, color);
             if (nekoHeaderBlur != null) {
+                nekoHeaderBlur.setTopDimOpacity(dimOpacity);
                 nekoHeaderBlur.setAlpha(fadeAlpha);
                 nekoHeaderBlur.setFadeZoneTop(edge);
                 nekoHeaderBlur.setProgressiveBlurZoneTop(edge + dp(31));
@@ -8908,16 +8922,22 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void openAddMember() {
+        if (currentChat == null || getParentActivity() == null || isFinishing()) return;
         Bundle args = new Bundle();
         args.putBoolean("addToGroup", true);
         args.putLong("chatId", currentChat.id);
         GroupCreateActivity fragment = new GroupCreateActivity(args);
         fragment.setInfo(chatInfo);
-        if (chatInfo != null && chatInfo.participants != null) {
-            LongSparseArray<TLObject> users = new LongSparseArray<>();
-            for (int a = 0; a < chatInfo.participants.participants.size(); a++) {
-                users.put(chatInfo.participants.participants.get(a).user_id, null);
+        if (chatInfo != null && chatInfo.participants != null && chatInfo.participants.participants != null) {
+            // Random inserts shift the tail of LongSparseArray on every participant.
+            long[] ids = new long[chatInfo.participants.participants.size()];
+            int count = 0;
+            for (TLRPC.ChatParticipant participant : chatInfo.participants.participants) {
+                if (participant != null) ids[count++] = participant.user_id;
             }
+            Arrays.sort(ids, 0, count);
+            LongSparseArray<TLObject> users = new LongSparseArray<>(count);
+            for (int i = 0; i < count; i++) users.append(ids[i], null);
             fragment.setIgnoreUsers(users);
         }
         fragment.setDelegate2((users, fwdCount) -> {
@@ -10563,7 +10583,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
-        if (cardSource != null) invalidateProfileCards();
+        if (cardSource != null || profileCards.size() > 0) invalidateProfileCards();
         if (sharedMediaLayout != null) {
             sharedMediaLayout.onResume();
         }
@@ -14334,6 +14354,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     break;
                 case VIEW_TYPE_ABOUT_LINK: {
                     view = aboutLinkCell = new AboutLinkCell(mContext, ProfileActivity.this, resourcesProvider) {
+                        @Override
+                        protected boolean useDescriptionRipple() {
+                            return !isRedesignedProfileEnabled() || !SharedConfig.chatBlurEnabled() || Build.VERSION.SDK_INT < 31;
+                        }
+
                         @Override
                         protected void didPressUrl(String url, Browser.Progress progress) {
                             openUrl(url, progress);

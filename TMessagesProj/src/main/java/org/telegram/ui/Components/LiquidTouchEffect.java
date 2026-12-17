@@ -40,6 +40,11 @@ public final class LiquidTouchEffect {
     private SpringAnimation glowAnimation, dissipationAnimation;
     private float glowProgress, dissipationProgress;
     private boolean glowReleased = true;
+    private float glowAttackStiffness = 3947.8418f;
+
+    public void setGlowAttackStiffness(float stiffness) {
+        glowAttackStiffness = Math.max(1f, stiffness);
+    }
     private org.telegram.ui.Components.blur3.GlasmioPressEffect nativeGlow;
     private Runnable onNativeGlowReady;
     private float dragStrength = 1f;
@@ -187,7 +192,7 @@ public final class LiquidTouchEffect {
         press.animateToFinalPosition(1f);
         if (zxc.iconic.xenon.NekoConfig.ios27LiquidGlass) {
             glowReleased = false;
-            glowAnimation.getSpring().setDampingRatio(1f).setStiffness(3947.8418f);
+            glowAnimation.getSpring().setDampingRatio(1f).setStiffness(glowAttackStiffness);
             glowAnimation.animateToFinalPosition(1f);
             dissipationAnimation.cancel();
             dissipationProgress = 0f;
