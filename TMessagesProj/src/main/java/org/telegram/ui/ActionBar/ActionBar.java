@@ -3456,8 +3456,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             if (centerChatHeader || textOnlyPill) {
                 final int screenLeft = (getWidth() - width) / 2;
                 final int leftBound = getChatTitleLeadingInset(leftDefault);
-                final int targetLeft = chatTitleOrigin(getWidth(), getPaddingLeft(), getPaddingRight(),
-                        width, leftBound, rightDefault);
+                final boolean rightAvatarLayout = textOnlyPill && chatAvatarContainer.getAvatarPlacement()
+                        == zxc.iconic.xenon.NekoConfig.AVATAR_PLACEMENT_RIGHT;
+                final int targetLeft = rightAvatarLayout
+                        ? leftBound + Math.max(0, rightDefault - leftBound - width) / 2
+                        : chatTitleOrigin(getWidth(), getPaddingLeft(), getPaddingRight(), width, leftBound, rightDefault);
                 left = screenLeft + Math.round(chatTitleOffset.set(targetLeft - screenLeft));
             } else {
                 left = (rightDefault + leftDefault + getChatBackExtraWidth() - width) / 2;
