@@ -31,17 +31,15 @@ public final class LiquidGlassInputGroup {
     private final float[] shapeScales = new float[16];
     private final float[] lensParams = new float[32];
     private int ios27MaterialRevision = -1;
-    private final float[] radii = new float[8];
     private final float[] cornerRadii = new float[32];
     private final float[] colors = new float[32];
     private final float[] opacity = new float[8];
     private final float[] glows = new float[32];
-    private final float[] links = new float[64];
     private final float[] merges = new float[64];
     private static final String[] ARRAY_UNIFORMS = {
-            "shapes", "shapeScales", "lensParams", "cornerRadii", "tints", "opacity", "merges", "links", "glows"
+            "shapes", "shapeScales", "lensParams", "cornerRadii", "tints", "opacity", "merges", "glows"
     };
-    private final float[][] arrayValues = {shapes, shapeScales, lensParams, cornerRadii, colors, opacity, merges, links, glows};
+    private final float[][] arrayValues = {shapes, shapeScales, lensParams, cornerRadii, colors, opacity, merges, glows};
     private final float[][] uploadedArrays = new float[ARRAY_UNIFORMS.length][];
     private final HashMap<String, ScalarUniform> uploadedScalars = new HashMap<>();
     private boolean effectDirty = true, shadowColorKnown;
@@ -182,8 +180,6 @@ public final class LiquidGlassInputGroup {
             // Preserve the affine shape: a stretched circle is an ellipse, not a capsule.
             shapeScales[i * 2] = b.width() / Math.max(1, members[i].getPaddedBounds().width()) / Math.max(.001f, scale);
             shapeScales[i * 2 + 1] = b.height() / Math.max(1, members[i].getPaddedBounds().height()) / Math.max(.001f, scale);
-            radii[i] = Math.min(members[i].getRadiiInternal()[0] * scale * shapeVisibility,
-                    Math.min(shapes[j + 2], shapes[j + 3]));
             for (int corner = 0; corner < 4; corner++) {
                 cornerRadii[j + corner] = Math.min(members[i].getRadiiInternal()[corner * 2] * scale * shapeVisibility,
                         Math.min(shapes[j + 2], shapes[j + 3]));
@@ -205,16 +201,6 @@ public final class LiquidGlassInputGroup {
                 else effects[i].writeGlow(glows, j, originX, originY);
                 touchActive |= refractive && opacity[i] > 0f && glows[j + (ios27 ? 2 : 3)] > 0f;
             }
-        }
-        Arrays.fill(links, 0f);
-        if (touchActive && !ios27) {
-            for (int i = 0; i < members.length; i++) {
-                links[i * 8 + i] = opacity[i] > 0 ? 1f : 0f;
-                for (int j = i + 1; j < members.length; j++) {
-                    links[i * 8 + j] = links[j * 8 + i] = connection(i, j, merges[i * 8 + j]);
-                }
-            }
-            propagateLight(links, members.length);
         }
         updateArrayUniforms();
         updateScalar("refractive", refractive ? 1f : 0f);
@@ -333,25 +319,4 @@ public final class LiquidGlassInputGroup {
         recordedBlurOpacity = blurOpacity;
     }
 
-    private static void propagateLight(float[] links, int count) {
-        for (int k = 0; k < count; k++) {
-            for (int i = 0; i < count; i++) {
-                for (int j = 0; j < count; j++) {
-                    links[i * 8 + j] = Math.max(links[i * 8 + j], links[i * 8 + k] * links[k * 8 + j]);
-                }
-            }
-        }
-    }
-
-    private float connection(int a, int b, float merge) {
-        if (opacity[a] <= 0f || opacity[b] <= 0f) return 0f;
-        int i = a * 4, j = b * 4;
-        float rx = Math.max(0f, Math.abs(shapes[i] - shapes[j])
-                - shapes[i + 2] - shapes[j + 2] + radii[a] + radii[b]);
-        float ry = Math.max(0f, Math.abs(shapes[i + 1] - shapes[j + 1])
-                - shapes[i + 3] - shapes[j + 3] + radii[a] + radii[b]);
-        float gap = (float) Math.hypot(rx, ry) - radii[a] - radii[b];
-        float t = Math.max(0f, Math.min(1f, (merge * .5f - gap) / (merge * .25f)));
-        return t * t * (3f - 2f * t);
-    }
 }

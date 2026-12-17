@@ -29,7 +29,6 @@ uniform float glassAlpha;
 layout(color) uniform half4 shadow;
 uniform float shadowRadius;
 uniform float4 glows[8];
-uniform float links[64];
 uniform float touchActive;
 uniform float backdropBlur;
 uniform float blurMix;
@@ -327,28 +326,17 @@ float4 surfaceTint(Surface s) {
     return result;
 }
 
-float connectedLight(float2 p, Surface s) {
-    float result = touchLight(p, glows[0]) * (s.a.x * links[0] + (SHAPE_COUNT > 1 ? s.a.y * links[1] : 0.0) + (SHAPE_COUNT > 2 ? s.a.z * links[2] : 0.0) + (SHAPE_COUNT > 3 ? s.a.w * links[3] : 0.0) + (SHAPE_COUNT > 4 ? s.b.x * links[4] : 0.0) + (SHAPE_COUNT > 5 ? s.b.y * links[5] : 0.0) + (SHAPE_COUNT > 6 ? s.b.z * links[6] : 0.0) + (SHAPE_COUNT > 7 ? s.b.w * links[7] : 0.0));
-    if (SHAPE_COUNT > 1) {
-        result += touchLight(p, glows[1]) * (s.a.x * links[8] + (SHAPE_COUNT > 1 ? s.a.y * links[9] : 0.0) + (SHAPE_COUNT > 2 ? s.a.z * links[10] : 0.0) + (SHAPE_COUNT > 3 ? s.a.w * links[11] : 0.0) + (SHAPE_COUNT > 4 ? s.b.x * links[12] : 0.0) + (SHAPE_COUNT > 5 ? s.b.y * links[13] : 0.0) + (SHAPE_COUNT > 6 ? s.b.z * links[14] : 0.0) + (SHAPE_COUNT > 7 ? s.b.w * links[15] : 0.0));
-    }
-    if (SHAPE_COUNT > 2) {
-        result += touchLight(p, glows[2]) * (s.a.x * links[16] + (SHAPE_COUNT > 1 ? s.a.y * links[17] : 0.0) + (SHAPE_COUNT > 2 ? s.a.z * links[18] : 0.0) + (SHAPE_COUNT > 3 ? s.a.w * links[19] : 0.0) + (SHAPE_COUNT > 4 ? s.b.x * links[20] : 0.0) + (SHAPE_COUNT > 5 ? s.b.y * links[21] : 0.0) + (SHAPE_COUNT > 6 ? s.b.z * links[22] : 0.0) + (SHAPE_COUNT > 7 ? s.b.w * links[23] : 0.0));
-    }
-    if (SHAPE_COUNT > 3) {
-        result += touchLight(p, glows[3]) * (s.a.x * links[24] + (SHAPE_COUNT > 1 ? s.a.y * links[25] : 0.0) + (SHAPE_COUNT > 2 ? s.a.z * links[26] : 0.0) + (SHAPE_COUNT > 3 ? s.a.w * links[27] : 0.0) + (SHAPE_COUNT > 4 ? s.b.x * links[28] : 0.0) + (SHAPE_COUNT > 5 ? s.b.y * links[29] : 0.0) + (SHAPE_COUNT > 6 ? s.b.z * links[30] : 0.0) + (SHAPE_COUNT > 7 ? s.b.w * links[31] : 0.0));
-    }
-    if (SHAPE_COUNT > 4) {
-        result += touchLight(p, glows[4]) * (s.a.x * links[32] + (SHAPE_COUNT > 1 ? s.a.y * links[33] : 0.0) + (SHAPE_COUNT > 2 ? s.a.z * links[34] : 0.0) + (SHAPE_COUNT > 3 ? s.a.w * links[35] : 0.0) + (SHAPE_COUNT > 4 ? s.b.x * links[36] : 0.0) + (SHAPE_COUNT > 5 ? s.b.y * links[37] : 0.0) + (SHAPE_COUNT > 6 ? s.b.z * links[38] : 0.0) + (SHAPE_COUNT > 7 ? s.b.w * links[39] : 0.0));
-    }
-    if (SHAPE_COUNT > 5) {
-        result += touchLight(p, glows[5]) * (s.a.x * links[40] + (SHAPE_COUNT > 1 ? s.a.y * links[41] : 0.0) + (SHAPE_COUNT > 2 ? s.a.z * links[42] : 0.0) + (SHAPE_COUNT > 3 ? s.a.w * links[43] : 0.0) + (SHAPE_COUNT > 4 ? s.b.x * links[44] : 0.0) + (SHAPE_COUNT > 5 ? s.b.y * links[45] : 0.0) + (SHAPE_COUNT > 6 ? s.b.z * links[46] : 0.0) + (SHAPE_COUNT > 7 ? s.b.w * links[47] : 0.0));
-    }
-    if (SHAPE_COUNT > 6) {
-        result += touchLight(p, glows[6]) * (s.a.x * links[48] + (SHAPE_COUNT > 1 ? s.a.y * links[49] : 0.0) + (SHAPE_COUNT > 2 ? s.a.z * links[50] : 0.0) + (SHAPE_COUNT > 3 ? s.a.w * links[51] : 0.0) + (SHAPE_COUNT > 4 ? s.b.x * links[52] : 0.0) + (SHAPE_COUNT > 5 ? s.b.y * links[53] : 0.0) + (SHAPE_COUNT > 6 ? s.b.z * links[54] : 0.0) + (SHAPE_COUNT > 7 ? s.b.w * links[55] : 0.0));
-    }
-    if (SHAPE_COUNT > 7) {
-        result += touchLight(p, glows[7]) * (s.a.x * links[56] + (SHAPE_COUNT > 1 ? s.a.y * links[57] : 0.0) + (SHAPE_COUNT > 2 ? s.a.z * links[58] : 0.0) + (SHAPE_COUNT > 3 ? s.a.w * links[59] : 0.0) + (SHAPE_COUNT > 4 ? s.b.x * links[60] : 0.0) + (SHAPE_COUNT > 5 ? s.b.y * links[61] : 0.0) + (SHAPE_COUNT > 6 ? s.b.z * links[62] : 0.0) + (SHAPE_COUNT > 7 ? s.b.w * links[63] : 0.0));
+float pressCoverage(float2 p, float4 shape, float4 corners, float alpha, float2 scale) {
+    float distance = transformedShapeDistance(p, shape, corners, alpha, scale).x;
+    return 1.0 - smoothstep(-0.5, 0.5, distance);
+}
+
+float localLight(float2 p) {
+    float result = 0.0;
+    for (int i = 0; i < SHAPE_COUNT; i++) {
+        if (glows[i].w <= 0.0 || opacity[i] <= 0.0) continue;
+        float mask = pressCoverage(p, shapes[i], cornerRadii[i], opacity[i], shapeScales[i]);
+        result += mask * touchLight(p, glows[i]);
     }
     return result;
 }
@@ -393,7 +381,8 @@ half4 applyUnionPress(half4 color, float2 coordinate, float coverage) {
         half4 glowing = nativeApplyPressGlow(target, glow.z * (1.0 - sizeProgress) * bigMask,
             glow.z * little * halo, 1.0 / (1.0 - mix(0.4, 0.75, darkMode)));
         float4 working = glassNativeGammaToWorkingPremul(float4(glowing));
-        encoded += coverage * (working - encoded);
+        float mask = pressCoverage(coordinate, shapes[i], cornerRadii[i], opacity[i], shapeScales[i]);
+        encoded += coverage * mask * (working - encoded);
     }
     return half4(encoded);
 }
@@ -473,7 +462,7 @@ half4 main(float2 p) {
     }
     float touch = 0.0;
     if (ios27 < 0.5 && touchActive > 0.5) {
-        touch = connectedLight(p, s);
+        touch = localLight(p);
     }
     color.rgb = min(half3(color.a), color.rgb + half3(min(touch, 0.35) * color.a));
     // Light follows the outer union normal, so no internal seam remains at the neck.
