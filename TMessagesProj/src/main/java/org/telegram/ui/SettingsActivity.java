@@ -352,7 +352,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
             @Override
             public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
-                if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                // Let short swipes settle where the user left them instead of scrolling the list back.
+                if (newState == RecyclerView.SCROLL_STATE_IDLE && !zxc.iconic.xenon.helpers.IosListItemsHelper.isEnabled()) {
                     snapAvatarHide();
                 }
             }
