@@ -31,6 +31,7 @@ public class RadialProgress {
     private long lastUpdateTime = 0;
     private float radOffset = 0;
     private float currentProgress = 0;
+    private boolean hasProgress;
     private float animationProgressStart = 0;
     private long currentProgressTime = 0;
     private float animatedProgressValue = 0;
@@ -99,6 +100,7 @@ public class RadialProgress {
 
     public void copyParams(RadialProgress radialProgressUpload) {
         currentProgress = radialProgressUpload.currentProgress;
+        hasProgress = radialProgressUpload.hasProgress;
         animatedProgressValue = radialProgressUpload.animatedProgressValue;
         radOffset = radialProgressUpload.radOffset;
         lastUpdateTime = System.currentTimeMillis();
@@ -393,6 +395,8 @@ public class RadialProgress {
     }
 
     public void setProgress(float value, boolean animated) {
+        hasProgress = value >= 0;
+        if (!hasProgress) value = 0;
         if (drawMiniProgress) {
             if (value != 1 && animatedAlphaValue != 0 && previousMiniDrawable != null) {
                 animatedAlphaValue = 0.0f;
@@ -596,9 +600,8 @@ public class RadialProgress {
                 } else {
                     miniProgressPaint.setAlpha((int) (255 * overrideAlpha));
                 }
-                float miniSweep = currentProgress < 0.02f ? Math.max(4, indetSweep) : Math.max(4, 360 * animatedProgressValue);
                 cicleRect.set(cx - AndroidUtilities.dp(halfSize - 2) * alpha, cy - AndroidUtilities.dp(halfSize - 2) * alpha, cx + AndroidUtilities.dp(halfSize - 2) * alpha, cy + AndroidUtilities.dp(halfSize - 2) * alpha);
-                ring.draw(canvas, cicleRect, miniProgressPaint, currentProgress <= 0 ? -1 : animatedProgressValue);
+                ring.draw(canvas, cicleRect, miniProgressPaint, hasProgress ? animatedProgressValue : -1);
                 updateAnimation(true);
             } else {
                 updateAnimation(false);
@@ -637,9 +640,8 @@ public class RadialProgress {
                     }
                     finalPaint = progressPaint;
                 }
-                float mainSweep = currentProgress < 0.02f ? Math.max(4, indetSweep) : Math.max(4, 360 * animatedProgressValue);
                 cicleRect.set(progressRect.left + diff, progressRect.top + diff, progressRect.right - diff, progressRect.bottom - diff);
-                ring.draw(canvas, cicleRect, finalPaint, currentProgress <= 0 ? -1 : animatedProgressValue);
+                ring.draw(canvas, cicleRect, finalPaint, hasProgress ? animatedProgressValue : -1);
                 updateAnimation(true);
             } else {
                 updateAnimation(false);

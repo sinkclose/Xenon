@@ -90,7 +90,7 @@ public class CacheChart extends View implements Theme.Colorable {
 
     private Sector[] sectors;
 
-    private float[] segmentsTmp = new float[2];
+    private final CircularProgressDrawable loadingSpinner = new CircularProgressDrawable();
     private RectF roundingRect = new RectF();
     private Paint loadingBackgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -753,7 +753,6 @@ public class CacheChart extends View implements Theme.Colorable {
         setCircleBounds(rect, (float) centerX, (float) centerY, radius);
     }
 
-    private static Long start, loadedStart;
 
     @Override
     protected void dispatchDraw(Canvas canvas) {
@@ -770,20 +769,13 @@ public class CacheChart extends View implements Theme.Colorable {
 
         final float rounding = lerp(0, dp(60), loading);
 
-        if (start == null) {
-            start = System.currentTimeMillis();
-        }
-        if (!this.loading && loadedStart == null) {
-            loadedStart = System.currentTimeMillis();
-        } else if (this.loading && loadedStart != null) {
-            loadedStart = null;
-        }
-        float loadingTime = ((loadedStart == null ? System.currentTimeMillis() : loadedStart) - start) * 0.6f;
-
-        CircularProgressDrawable.getSegments(loadingTime % 5400, segmentsTmp);
-        float minAngle = segmentsTmp[0], maxAngle = segmentsTmp[1];
-
         if (loading > 0) {
+            loadingSpinner.size = chartBounds.width() - thickness;
+            loadingSpinner.thickness = thickness;
+            loadingSpinner.setColor(Theme.multAlpha(Theme.getColor(Theme.key_featuredStickers_addButton), loading));
+            loadingSpinner.setBounds(Math.round(chartBounds.left), Math.round(chartBounds.top),
+                    Math.round(chartBounds.right), Math.round(chartBounds.bottom));
+            loadingSpinner.draw(canvas);
             loadingBackgroundPaint.setStrokeWidth(thickness);
             int wasAlpha = loadingBackgroundPaint.getAlpha();
             loadingBackgroundPaint.setAlpha((int) (wasAlpha * loading));
@@ -796,23 +788,9 @@ public class CacheChart extends View implements Theme.Colorable {
         for (int i = 0; i < sectors.length; ++i) {
             Sector sector = sectors[i];
 
-            CircularProgressDrawable.getSegments((loadingTime + i * 80) % 5400, segmentsTmp);
-            float angleFrom = Math.min(Math.max(segmentsTmp[0], minAngle), maxAngle);
-            float angleTo =   Math.min(Math.max(segmentsTmp[1], minAngle), maxAngle);
-            if (loading >= 1 && angleFrom >= angleTo) {
-                continue;
-            }
-
-            float angleCenter = (angleFrom + angleTo) / 2;
-            float angleSize = Math.abs(angleTo - angleFrom) / 2;
-            if (loading <= 0) {
-                angleCenter = sector.angleCenterAnimated.set(sector.angleCenter);
-                angleSize = sector.angleSizeAnimated.set(sector.angleSize);
-            } else if (loading < 1) {
-                float angleCenterSector = sector.angleCenterAnimated.set(sector.angleCenter);
-                angleCenter = lerp(angleCenterSector + (float) Math.floor(maxAngle / 360) * 360, angleCenter, loading);
-                angleSize = lerp(sector.angleSizeAnimated.set(sector.angleSize), angleSize, loading);
-            }
+            if (loading >= 1) continue;
+            float angleCenter = sector.angleCenterAnimated.set(sector.angleCenter);
+            float angleSize = sector.angleSizeAnimated.set(sector.angleSize) * (1f - loading);
             wouldUpdate = sector.angleCenterAnimated.isInProgress() || sector.angleSizeAnimated.isInProgress() || wouldUpdate;
 
             sector.draw(canvas, chartBounds, chartInnerBounds, angleCenter, angleSize, rounding, 1f - complete, 1f - loading);

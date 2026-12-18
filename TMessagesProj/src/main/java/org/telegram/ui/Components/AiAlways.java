@@ -1,7 +1,7 @@
 // [AI-ALWAYS] "Always use in this chat" for the AI Editor (iOS demo 11-03): a per-chat rewrite setting stored in the app's
 // own prefs, the server rewrite call (the same TL_messages_composeMessageWithAI the sheet's Apply uses, built by
 // AIEditorAlert.buildRequest) and the send-button effects: slow-twinkling sparkles while the setting is on, and a
-// clipped comet wave inside the circle while the rewrite request runs.
+// loading ring inside the circle while the rewrite request runs.
 package org.telegram.ui.Components;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
@@ -17,7 +17,6 @@ import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
-import android.graphics.SweepGradient;
 import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.Base64;
@@ -239,15 +238,14 @@ public class AiAlways {
         private final Paint starPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path star = new Path();
         private final Paint wavePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint cometPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint headPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint busyPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final CircularProgressDrawable busySpinner = new CircularProgressDrawable();
         private final Paint streakPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path clip = new Path();
         private final RectF arcRect = new RectF();
         private final Matrix m = new Matrix();
         private LinearGradient waveShader;
-        private SweepGradient cometShader;
         private RadialGradient glowShader;
         private float builtR = -1;
         private int builtFill;
@@ -323,8 +321,8 @@ public class AiAlways {
             star.quadTo(-0.2f, 0.2f, -1, 0);
             star.quadTo(-0.2f, -0.2f, 0, -1);
             star.close();
-            cometPaint.setStyle(Paint.Style.STROKE);
-            cometPaint.setStrokeCap(Paint.Cap.ROUND);
+            busyPaint.setStyle(Paint.Style.STROKE);
+            busyPaint.setStrokeCap(Paint.Cap.ROUND);
             streakPaint.setStyle(Paint.Style.STROKE);
             streakPaint.setStrokeCap(Paint.Cap.ROUND);
         }
@@ -363,11 +361,7 @@ public class AiAlways {
                 new int[]{0x00FFFFFF, 0x00FFFFFF, 0x38FFFFFF, 0x00FFFFFF, 0x00FFFFFF},
                 new float[]{0f, .3f, .5f, .7f, 1f}, Shader.TileMode.REPEAT);
             wavePaint.setShader(waveShader);
-            // comet tail: transparent → cyan → white head, ~150° long (sweep runs clockwise from 0°)
-            cometShader = new SweepGradient(0, 0,
-                new int[]{0x0090ECFF, 0x0090ECFF, 0x8C9CF0FF, 0xE6D8F8FF, 0xFFFFFFFF},
-                new float[]{0f, .55f, .8f, .95f, 1f});
-            cometPaint.setShader(cometShader);
+
             // the outer halo (outside the clip): the circle's own blue, lightened
             final int halo = androidx.core.graphics.ColorUtils.blendARGB(fill, 0xFF9FE8FF, .55f);
             glowShader = new RadialGradient(0, 0, r + dp(4),
@@ -449,7 +443,7 @@ public class AiAlways {
         /** [AI-STARS-SOFT] user 11-09: the stars flying through the send button read too bright white → ~half */
         private static final float FLY_STAR_K = 0.5f;
 
-        /** Over the icon: sparkles (idle) and the comet on the rim (rewriting). */
+        /** Over the icon: sparkles (idle) and the spinner on the rim (rewriting). */
         public void drawOver(Canvas c, RectF circle, int iconColor, int fill) {
             final float b = busyT.set(busy);
             final float s = sparkleT.set(sparkles && !busy && !hold);
@@ -485,29 +479,11 @@ public class AiAlways {
                 nextSpawn = 0;
             }
             if (b > 0.003f) {
-                build(r, fill);
-                final float t = t();
-                c.save();
-                c.translate(cx, cy);
-                // clockwise lap every 1.1 s, starting at the bottom (90°) like the demo; slight ease per lap
-                final float lap = t / 1.1f;
-                final float frac = lap % 1f;
-                final float ang = 90f + 360f * ((float) Math.floor(lap) + (frac - .06f * (float) Math.sin(frac * 2 * Math.PI)));
-                m.reset();
-                m.setRotate(ang - 360f); // the sweep's bright end (1.0 = 360°) sits at the head angle
-                cometShader.setLocalMatrix(m);
                 final float ar = r - dp(2.2f);
-                arcRect.set(-ar, -ar, ar, ar);
-                cometPaint.setStrokeWidth(dp(2.6f));
-                cometPaint.setAlpha((int) (255 * b));
-                c.drawArc(arcRect, ang - 160f, 160f, false, cometPaint);
-                final double hr = Math.toRadians(ang);
-                final float hx = (float) Math.cos(hr) * ar, hy = (float) Math.sin(hr) * ar;
-                headPaint.setColor(Color.argb((int) (110 * b), 200, 245, 255));
-                c.drawCircle(hx, hy, dp(3.6f), headPaint);
-                headPaint.setColor(Color.argb((int) (255 * b), 255, 255, 255));
-                c.drawCircle(hx, hy, dp(1.7f), headPaint);
-                c.restore();
+                arcRect.set(cx - ar, cy - ar, cx + ar, cy + ar);
+                busyPaint.setStrokeWidth(dp(2.6f));
+                busyPaint.setColor(Color.argb((int) (255 * b), 200, 245, 255));
+                busySpinner.drawOutline(c, arcRect, busyPaint);
             }
             if (s > 0.003f || b > 0.003f || sparkleT.isInProgress() || busyT.isInProgress()) invalidateAll();
         }

@@ -614,7 +614,7 @@ public class PassportActivity extends BaseFragment implements NotificationCenter
                     buttonState = 1;
                     Float progress = ImageLoader.getInstance().getFileProgress(currentSecureDocument.path);
                     radialProgress.setBackground(getResources().getDrawable(R.drawable.circle), true, animated);
-                    radialProgress.setProgress(progress != null ? progress : 0, false);
+                    radialProgress.setProgress(progress != null ? progress : -1, false);
                     invalidate();
                 }
             } else {
@@ -628,7 +628,7 @@ public class PassportActivity extends BaseFragment implements NotificationCenter
                     buttonState = 1;
                     Float progress = ImageLoader.getInstance().getFileProgress(fileName);
                     radialProgress.setBackground(getResources().getDrawable(R.drawable.circle), true, animated);
-                    radialProgress.setProgress(progress != null ? progress : 0, animated);
+                    radialProgress.setProgress(progress != null ? progress : -1, animated);
                     invalidate();
                 }
             }

@@ -17,6 +17,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
 
+import org.telegram.ui.Components.LoadingRing;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.LocaleController;
@@ -492,8 +493,7 @@ public class SpeechSettingsActivity extends UniversalFragment {
         private final Paint checkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private long successAt;
         private final org.telegram.ui.Components.ButtonBounce pillBounce = new org.telegram.ui.Components.ButtonBounce(this);
-        private float spinAngle;
-        private long spinLast;
+        private final LoadingRing downloadRing = new LoadingRing();
         private boolean downloaded, modelDownloaded, downloading, updatable, updating, on, hadSpinner;
         private float progress;
 
@@ -863,11 +863,6 @@ public class SpeechSettingsActivity extends UniversalFragment {
                     canvas.restore();
                 }
                 if (busy > 0f) {
-                    // a spinning arc (one turn a second) as long as the download's progress — clamped to 10…90 % so it
-                    // always reads as a spinner
-                    final long now = android.os.SystemClock.uptimeMillis();
-                    if (spinLast != 0) spinAngle = (spinAngle + (now - spinLast) * .36f) % 360f;
-                    spinLast = now;
                     final float r = dp(8);
                     final float scy = pill.centerY() + (1f - busy) * shift;
                     arc.set(pill.centerX() - r, scy - r, pill.centerX() + r, scy + r);
@@ -876,7 +871,7 @@ public class SpeechSettingsActivity extends UniversalFragment {
                         final float ss = 1f - .5f * ok;
                         canvas.scale(ss, ss, arc.centerX(), arc.centerY());
                         ringPaint.setColor(Theme.multAlpha(onAccent, a * busy * (1f - ok)));
-                        canvas.drawArc(arc, spinAngle - 90, 360f * Math.max(.1f, Math.min(.9f, p)), false, ringPaint);
+                        downloadRing.draw(canvas, arc, ringPaint, p);
                         canvas.restore();
                     }
                     if (ok > 0f) { // [DOWNLOAD-PILL] the checkmark draws itself in as the spinner shrinks away
@@ -899,8 +894,6 @@ public class SpeechSettingsActivity extends UniversalFragment {
                 canvas.restore();
                 canvas.restore();
                 if (busy > 0f || done > 0f || ok > 0f) invalidate();
-            } else {
-                spinLast = 0;
             }
             if (divider) {
                 canvas.drawLine(rtl ? 0 : dp(21), getHeight() - 1, rtl ? getWidth() - dp(21) : getWidth(), getHeight() - 1, Theme.dividerPaint);

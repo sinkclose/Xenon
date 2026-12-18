@@ -15,7 +15,6 @@ import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
-import android.view.animation.DecelerateInterpolator;
 
 import androidx.core.graphics.ColorUtils;
 
@@ -24,10 +23,8 @@ import org.telegram.messenger.AndroidUtilities;
 public class CloseProgressDrawable2 extends Drawable {
 
     private Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private long lastFrameTime;
-    private DecelerateInterpolator interpolator = new DecelerateInterpolator();
-    private RectF rect = new RectF();
-    private float angle;
+    private final LoadingRing loadingRing = new LoadingRing();
+    private final RectF rect = new RectF();
     private boolean animating;
     private int side;
     private int globalColorAlpha = 255;
@@ -48,12 +45,12 @@ public class CloseProgressDrawable2 extends Drawable {
 
     public void startAnimation() {
         animating = true;
-        lastFrameTime = System.currentTimeMillis();
         invalidateSelf();
     }
 
     public void stopAnimation() {
         animating = false;
+        invalidateSelf();
     }
 
     public boolean isAnimating() {
@@ -74,77 +71,21 @@ public class CloseProgressDrawable2 extends Drawable {
 
     @Override
     public void draw(Canvas canvas) {
-        long newTime = System.currentTimeMillis();
         setColor(getCurrentColor());
-        if (lastFrameTime != 0) {
-            long dt = (newTime - lastFrameTime);
-            if (animating || angle != 0) {
-                angle += 360 * dt / 500.0f;
-                if (!animating && angle >= 720) {
-                    angle = 0;
-                } else {
-                    angle -= (int) (angle / 720) * 720;
-                }
-                invalidateSelf();
-            }
-        }
-
-        if (globalColorAlpha == 255 || getBounds() == null || getBounds().isEmpty()) {
-            canvas.save();
+        int cx = getBounds().centerX(), cy = getBounds().centerY();
+        paint.setAlpha(globalColorAlpha);
+        if (animating) {
+            rect.set(cx - side, cy - side, cx + side, cy + side);
+            loadingRing.draw(canvas, rect, paint, -1);
+            invalidateSelf();
         } else {
-            canvas.saveLayerAlpha(getBounds().left, getBounds().top, getBounds().right, getBounds().bottom, globalColorAlpha, Canvas.ALL_SAVE_FLAG);
+            canvas.save();
+            canvas.translate(cx, cy);
+            canvas.rotate(-45);
+            canvas.drawLine(0, -side, 0, side, paint);
+            canvas.drawLine(-side, 0, side, 0, paint);
+            canvas.restore();
         }
-        canvas.translate(getIntrinsicWidth() / 2, getIntrinsicHeight() / 2);
-        canvas.rotate(-45);
-        float progress1 = 1.0f;
-        float progress2 = 1.0f;
-        float progress3 = 1.0f;
-        float progress4 = 0.0f;
-        if (angle >= 0 && angle < 90) {
-            progress1 = (1.0f - angle / 90.0f);
-        } else if (angle >= 90 && angle < 180) {
-            progress1 = 0.0f;
-            progress2 = 1.0f - (angle - 90) / 90.0f;
-        } else if (angle >= 180 && angle < 270) {
-            progress1 = progress2 = 0;
-            progress3 = 1.0f - (angle - 180) / 90.0f;
-        } else if (angle >= 270 && angle < 360) {
-            progress1 = progress2 = progress3 = 0;
-            progress4 = (angle - 270) / 90.0f;
-        } else if (angle >= 360 && angle < 450) {
-            progress1 = progress2 = progress3 = 0;
-            progress4 = 1.0f - (angle - 360) / 90.0f;
-        } else if (angle >= 450 && angle < 540) {
-            progress2 = progress3 = 0;
-            progress1 = (angle - 450) / 90.0f;
-        } else if (angle >= 540 && angle < 630) {
-            progress3 = 0;
-            progress2 = (angle - 540) / 90.0f;
-        } else if (angle >= 630 && angle < 720) {
-            progress3 = (angle - 630) / 90.0f;
-        }
-
-        if (progress1 != 0) {
-            canvas.drawLine(0, 0, 0, side * progress1, paint);
-        }
-        if (progress2 != 0) {
-            canvas.drawLine(-side * progress2, 0, 0, 0, paint);
-        }
-        if (progress3 != 0) {
-            canvas.drawLine(0, -side * progress3, 0, 0, paint);
-        }
-        if (progress4 != 1) {
-            canvas.drawLine(side * progress4, 0, side, 0, paint);
-        }
-
-        canvas.restore();
-
-        int cx = getBounds().centerX();
-        int cy = getBounds().centerY();
-        rect.set(cx - side, cy - side, cx + side, cy + side);
-        canvas.drawArc(rect, (angle < 360 ? 0 : angle - 360) - 45, (angle < 360 ? angle : 720 - angle), false, paint);
-
-        lastFrameTime = newTime;
     }
 
     @Override

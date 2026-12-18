@@ -40,14 +40,10 @@ public class SearchStateDrawable extends Drawable {
 
     private RectF progressRect = new RectF();
     private final float progressRadius = .25f;
-    private long progressStart = -1;
-    private boolean progressStartedWithOverTo;
-    private float progressAngleFrom = 0, progressAngleTo = 0;
-    private float[] progressSegments = new float[2];
+    private final LoadingRing searchRing = new LoadingRing();
 
     private @State int fromState;
     private @State int toState = State.STATE_SEARCH;
-    private boolean waitingForProgressToEnd = false, wereNotWaitingForProgressToEnd;
 
     private AnimatedFloat progress = new AnimatedFloat(1, this::invalidateSelf, 0, 350, CubicBezierInterpolator.EASE_OUT_QUINT);
     private Runnable delaySetProgress;
@@ -97,25 +93,12 @@ public class SearchStateDrawable extends Drawable {
             setIconState(toState, false);
         }
 
-        if (state == State.STATE_PROGRESS) {
-            progressAngleFrom = 180;
-            progressStart = -1;
-        } else if (toState == State.STATE_PROGRESS) {
-            if (state == State.STATE_SEARCH) {
-                progressAngleTo = -45;
-            } else {
-                progressAngleTo = 0;
-            }
-        }
-
         if (animated) {
             fromState = toState;
             toState = state;
-            waitingForProgressToEnd = fromState == State.STATE_PROGRESS && state != State.STATE_PROGRESS;
             progress.set(0, true);
         } else {
             fromState = toState = state;
-            waitingForProgressToEnd = false;
             progress.set(1, true);
         }
         invalidateSelf();
@@ -142,7 +125,7 @@ public class SearchStateDrawable extends Drawable {
             canvas.saveLayerAlpha(bounds.left, bounds.top, bounds.right, bounds.bottom, alpha, Canvas.ALL_SAVE_FLAG);
         }
 
-        float value = progress.set(waitingForProgressToEnd ? 0 : 1);
+        float value = progress.set(1);
 
         float searchValue =   toState == State.STATE_SEARCH   ? fromState == State.STATE_SEARCH   ? 1 : value : fromState == State.STATE_SEARCH     ? 1f - value : 0;
         float backValue   =   toState == State.STATE_BACK     ? fromState == State.STATE_BACK     ? 1 : value : fromState == State.STATE_BACK       ? 1f - value : 0;
@@ -197,47 +180,12 @@ public class SearchStateDrawable extends Drawable {
         }
 
         if (progressValue > 0) {
-            if (progressStart < 0 && progressValue > .8f) {
-                progressStart = System.currentTimeMillis();
-                wereNotWaitingForProgressToEnd = waitingForProgressToEnd;
-            }
-            if (progressStart > 0) {
-
-                CircularProgressDrawable.getSegments(
-                    (System.currentTimeMillis() - progressStart) % 5400f,
-                    progressSegments
-                );
-                float fromAngle = progressSegments[0], toAngle = progressSegments[1];
-                if (getIconState() != State.STATE_PROGRESS && !waitingForProgressToEnd) {
-                    float m = Math.max(0, (float) Math.floor((fromAngle - 180) / 360f) * 360f + 180);
-                    toAngle = Math.min(toAngle, m + progressAngleTo);
-                    fromAngle = Math.min(fromAngle, m + progressAngleTo);
-                    fromAngle = lerp(toAngle, fromAngle, progressValue);
-                }
-
-                boolean progressOverTo = containsAngle(progressAngleTo, progressAngleFrom + fromAngle, progressAngleFrom + toAngle);
-                if (waitingForProgressToEnd && !wereNotWaitingForProgressToEnd) {
-                    wereNotWaitingForProgressToEnd = waitingForProgressToEnd;
-                    progressStartedWithOverTo = progressOverTo;
-                }
-                if (progressStartedWithOverTo && !progressOverTo) {
-                    progressStartedWithOverTo = false;
-                }
-                if (waitingForProgressToEnd && progressOverTo && !progressStartedWithOverTo) {
-                    waitingForProgressToEnd = false;
-                }
-
-                progressRect.set(x(.5f - progressRadius), y(.5f - progressRadius), x(.5f + progressRadius), y(.5f + progressRadius));
-                canvas.drawArc(
-                    progressRect,
-                    progressAngleFrom + fromAngle,
-                    toAngle - fromAngle,
-                    false,
-                    paint
-                );
-
-                invalidateSelf();
-            }
+            progressRect.set(x(.5f - progressRadius), y(.5f - progressRadius), x(.5f + progressRadius), y(.5f + progressRadius));
+            int oldAlpha = paint.getAlpha();
+            paint.setAlpha(Math.round(oldAlpha * progressValue));
+            searchRing.draw(canvas, progressRect, paint, -1);
+            paint.setAlpha(oldAlpha);
+            invalidateSelf();
         }
 
         if (alpha < 0xFF) {
@@ -247,20 +195,6 @@ public class SearchStateDrawable extends Drawable {
         if (value < 1) {
             invalidateSelf();
         }
-    }
-
-    private boolean containsAngle(float angle, float angleFrom, float angleTo) {
-        angleFrom = angleFrom % 360;
-        if (angleFrom < 0) {
-            angleFrom = 360 + angleFrom;
-        }
-        angleTo = angleTo % 360;
-        if (angleTo < 0) {
-            angleTo = 360 + angleTo;
-        }
-        if (angleFrom > angleTo)
-            return angle >= angleFrom || angle <= angleTo;
-        return angle >= angleFrom && angle <= angleTo;
     }
 
     private void drawCircle(Canvas canvas, float x, float y, float r) {

@@ -22,6 +22,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewParent;
 
+import org.telegram.ui.Components.LoadingRing;
 import org.telegram.messenger.R;
 import org.telegram.ui.Components.AnimatedFloat;
 import org.telegram.ui.Components.CubicBezierInterpolator;
@@ -236,7 +237,7 @@ public class DictationControlsView extends View {
 
     /** [DICTATION] Enhance / style in progress: our button covers the native send button exactly, takes the glow's
      *  flowing palette and shows a thin indeterminate spinner instead of the plane; taps are no-ops. */
-    private long spinStart;
+    private final LoadingRing busyRing = new LoadingRing();
     private final android.graphics.Matrix glintMatrix = new android.graphics.Matrix();
     // quantised colour → shader cache (bounded): no per-frame allocation once the palette has been seen
     private final android.util.SparseArray<android.graphics.SweepGradient> glintShaders = new android.util.SparseArray<>();
@@ -313,7 +314,6 @@ public class DictationControlsView extends View {
     }
 
     public void showBusy() {
-        spinStart = SystemClock.uptimeMillis();
         setVisibility(VISIBLE);
         shown = true;
         cancelShown = false;
@@ -813,15 +813,7 @@ public class DictationControlsView extends View {
                 spinPaint.setAlpha((int) (255 * busyV * alpha));
                 final float sr = dpf2(8.5f) * lerp(.7f, 1f, busyV);
                 spinRect.set(cx - sr, cy - sr, cx + sr, cy + sr);
-                // seamless: a steady rotation + a cumulative grow / shrink (head runs ahead, then the tail catches up),
-                // so head and tail never jump at a cycle boundary
-                final long el = now - spinStart;
-                final long cyc = el / 1400L;
-                final float ph = (el % 1400L) / 1400f;
-                final float headK = smooth01(Math.min(1f, ph * 2f)), tailK = smooth01(Math.max(0f, ph * 2f - 1f));
-                final float base = (el % 6000L) / 6000f * 360f * 5f;
-                final float tail = (cyc % 18) * 220f + tailK * 220f, head = (cyc % 18) * 220f + headK * 220f;
-                canvas.drawArc(spinRect, (base + tail) % 360f, 30f + head - tail, false, spinPaint);
+                busyRing.draw(canvas, spinRect, spinPaint, -1);
             }
             if (send > 0) {
                 // the native drawable at the native bounds (intrinsic size, integer position): when send = 1 this frame is

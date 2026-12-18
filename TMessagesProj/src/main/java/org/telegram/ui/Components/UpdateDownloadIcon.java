@@ -9,6 +9,7 @@ import org.telegram.ui.ActionBar.Theme;
 
 /** A download arrow inside MediaActionDrawable's animated progress arc. */
 public class UpdateDownloadIcon extends View {
+    private final CircularProgressDrawable spinner = new CircularProgressDrawable();
     private final MediaActionDrawable ring = new MediaActionDrawable();
     private final MediaActionDrawable arrow = new MediaActionDrawable();
     private final ApplicationLoader updater = ApplicationLoader.applicationLoaderInstance;
@@ -33,8 +34,17 @@ public class UpdateDownloadIcon extends View {
         arrow.setColor(color);
         int cx = getWidth() / 2, cy = getHeight() / 2;
         int r = AndroidUtilities.dp(17);
-        ring.setBounds(cx - r, cy - r, cx + r, cy + r);
-        ring.draw(canvas);
+        if (updater.getDownloadTotalSize() > 0) {
+            ring.setBounds(cx - r, cy - r, cx + r, cy + r);
+            ring.draw(canvas);
+        } else {
+            spinner.size = AndroidUtilities.dp(24);
+            spinner.setColor(color);
+            spinner.setBounds(cx - r, cy - r, cx + r, cy + r);
+            spinner.draw(canvas);
+            postInvalidateOnAnimation();
+            return;
+        }
         r = AndroidUtilities.dp(10);
         arrow.setBounds(cx - r, cy - r, cx + r, cy + r);
         arrow.draw(canvas);

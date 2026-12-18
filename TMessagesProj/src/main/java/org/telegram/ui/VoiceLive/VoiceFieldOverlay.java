@@ -36,6 +36,7 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
 
+import org.telegram.ui.Components.LoadingRing;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
@@ -1061,7 +1062,6 @@ public class VoiceFieldOverlay extends View {
             final float tt = (now - rbStart) / 1000f;
             sendBusyV = 1f - Math.max(0f, Math.min(1f, (tt - rbTextStart) / Math.max(.12f, rbTextEnd - rbTextStart)));
         } else {
-            if (busy && sendBusyV < .01f) spinStart = now;
             sendBusyV = approach(sendBusyV, busy ? 1f : 0f, dt, .09f);
         }
         // 4. paused: the send-as-text button in the field's top-right corner (gone when no text is left)
@@ -1601,7 +1601,7 @@ public class VoiceFieldOverlay extends View {
 
     // ---- [VOICE-FIELD-STYLE] the send button's busy look (DictationControlsView's gem + spinner)
     private float sendBusyV;
-    private long spinStart;
+    private final LoadingRing busyRing = new LoadingRing();
     private LinearGradient gem;
     private android.graphics.RadialGradient gemSheen;
     private LinearGradient gemRim;
@@ -1657,13 +1657,7 @@ public class VoiceFieldOverlay extends View {
         spinPaint.setAlpha((int) (255 * a));
         final float sr = dpf2(8.5f) * (.7f + .3f * v);
         spinRect.set(cx - sr, cy - sr, cx + sr, cy + sr);
-        final long el = now - spinStart;
-        final long cyc = el / 1400L;
-        final float ph = (el % 1400L) / 1400f;
-        final float headK = smooth01(Math.min(1f, ph * 2f)), tailK = smooth01(Math.max(0f, ph * 2f - 1f));
-        final float base = (el % 6000L) / 6000f * 360f * 5f;
-        final float tail = (cyc % 18) * 220f + tailK * 220f, head = (cyc % 18) * 220f + headK * 220f;
-        canvas.drawArc(spinRect, (base + tail) % 360f, 30f + head - tail, false, spinPaint);
+        busyRing.draw(canvas, spinRect, spinPaint, -1);
     }
 
     // ---- [VOICE-FIELD-STYLE]

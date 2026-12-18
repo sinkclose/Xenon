@@ -21,7 +21,7 @@ import android.os.SystemClock;
 import android.view.animation.DecelerateInterpolator;
 
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.ui.Components.MediaActionDrawable;
+import org.telegram.ui.Components.LoadingRing;
 
 public class MenuDrawable extends Drawable {
 
@@ -45,7 +45,7 @@ public class MenuDrawable extends Drawable {
     private int previousType;
     private float typeAnimationProgress;
 
-    private float downloadRadOffset;
+    private final LoadingRing downloadRing = new LoadingRing();
     private float downloadProgress;
     private float animatedDownloadProgress;
     private float downloadProgressAnimationStart;
@@ -245,12 +245,8 @@ public class MenuDrawable extends Drawable {
                 } else {
                     backPaint.setAlpha(alpha);
                 }
-                float arcRad = Math.max(4, 360 * animatedDownloadProgress);
                 rect.set(cx - dp(3), cy - dp(3), cx + dp(3), cy + dp(3));
-                canvas.drawArc(rect, downloadRadOffset, arcRad, false, backPaint);
-
-                downloadRadOffset += 360 * dt / 2500.0f;
-                downloadRadOffset = MediaActionDrawable.getCircleValue(downloadRadOffset);
+                downloadRing.draw(canvas, rect, backPaint, animatedDownloadProgress);
 
                 float progressDiff = downloadProgress - downloadProgressAnimationStart;
                 if (progressDiff > 0) {

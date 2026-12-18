@@ -40,6 +40,7 @@ import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.math.MathUtils;
 
+import org.telegram.ui.Components.LoadingRing;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.DownloadController;
 import org.telegram.messenger.FileLoader;
@@ -140,6 +141,7 @@ public class SharedPhotoVideoCell2 extends FrameLayout {
     private int style = STYLE_SHARED_MEDIA;
 
     private final Paint scrimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final LoadingRing uploadRing = new LoadingRing();
     private final Paint progressPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final AnimatedFloat animatedProgress = new AnimatedFloat(this, 0, 200, CubicBezierInterpolator.EASE_OUT_QUINT);
 
@@ -777,8 +779,8 @@ public class SharedPhotoVideoCell2 extends FrameLayout {
                     imageReceiver.getCenterX() - r, imageReceiver.getCenterY() - r,
                     imageReceiver.getCenterX() + r, imageReceiver.getCenterY() + r
             );
-            final float a = (System.currentTimeMillis() % 1500L) / 1500f * 360f;
-            canvas.drawArc(AndroidUtilities.rectTmp, a, animatedProgress.set(lerp(0.15f, 0.95f, currentMessageObject != null ? currentMessageObject.getProgress() : 0f)) * 360, false, progressPaint);
+            uploadRing.draw(canvas, AndroidUtilities.rectTmp, progressPaint,
+                    currentMessageObject == null ? -1 : animatedProgress.set(currentMessageObject.getProgress()));
             invalidate();
         }
 

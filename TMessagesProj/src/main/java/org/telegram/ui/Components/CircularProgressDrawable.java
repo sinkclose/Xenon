@@ -122,13 +122,18 @@ public class CircularProgressDrawable extends Drawable {
             // Останавливаем MD3-аниматор, когда выбран Telegram-стиль.
             loadingIndicatorDrawable.setVisible(false, false);
         }
+        offBounds.set(bounds);
+        offBounds.inset(AndroidUtilities.dp(1f), AndroidUtilities.dp(1f));
+        drawOutline(canvas, offBounds, paint);
+    }
+
+    /** For rings around visible content such as avatars and the record button. */
+    public void drawOutline(Canvas canvas, RectF oval, Paint stroke) {
         if (start < 0) {
             start = SystemClock.elapsedRealtime();
         }
         getSegments((SystemClock.elapsedRealtime() - start) % 5400, segment);
-        offBounds.set(bounds);
-        offBounds.inset(AndroidUtilities.dp(1f), AndroidUtilities.dp(1f));
-        canvas.drawArc(offBounds, angleOffset + segment[0], segment[1] - segment[0], false, paint);
+        canvas.drawArc(oval, angleOffset + segment[0], segment[1] - segment[0], false, stroke);
         invalidateSelf();
     }
 

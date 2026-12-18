@@ -9,6 +9,7 @@ import static org.telegram.ui.Stories.StoriesController.STATE_LIVE;
 
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import org.telegram.ui.Components.CircularProgressDrawable;
 import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Paint;
@@ -71,7 +72,6 @@ import java.util.Collections;
 
 public class StoriesUtilities {
 
-    private final static int ANIMATION_SEGMENT_COUNT = 16;
     public static final int STATE_EMPTY = 0;
     public static final int STATE_HAS_UNREAD = 1;
     public static final int STATE_READ = 2;
@@ -187,8 +187,6 @@ public class StoriesUtilities {
 
         float scale = params.buttonBounce != null ? params.buttonBounce.getScale(0.08f) : 1f;
         if (params.showProgress != showProgress && showProgress) {
-            params.sweepAngle = 1f;
-            params.inc = false;
         }
         params.showProgress = showProgress;
         if (params.currentState == STATE_EMPTY && params.progressToSate == 1f) {
@@ -594,22 +592,9 @@ public class StoriesUtilities {
     }
 
     private static void drawProgress(Canvas canvas, AvatarStoryParams params, View view, Paint paint) {
-        float len = 360 / (float) ANIMATION_SEGMENT_COUNT;
-        params.updateProgressParams();
+        if (params.spinner == null) params.spinner = new CircularProgressDrawable();
+        params.spinner.drawOutline(canvas, rectTmp, paint);
         view.invalidate();
-
-        if (params.inc) {
-            canvas.drawArc(rectTmp, params.globalAngle, 360 * params.sweepAngle, false, paint);
-        } else {
-            canvas.drawArc(rectTmp, params.globalAngle + 360, -360 * (params.sweepAngle), false, paint);
-        }
-
-        for (int i = 0; i < ANIMATION_SEGMENT_COUNT; i++) {
-            float startAngle = i * len + 10;
-            float endAngle = startAngle + len - 10;
-            float segmentLen = endAngle - startAngle;
-            canvas.drawArc(rectTmp, params.globalAngle + startAngle, segmentLen, false, paint);
-        }
     }
 
     private static void checkStoryCellGrayPaint(boolean isArchive, Theme.ResourcesProvider resourcesProvider) {
@@ -1256,28 +1241,9 @@ public class StoriesUtilities {
             this.resourcesProvider = resourcesProvider;
         }
 
-        float sweepAngle;
-        boolean inc;
-        float globalAngle;
+        private CircularProgressDrawable spinner;
         boolean pressed;
         UserStoriesLoadOperation operation;
-
-        private void updateProgressParams() {
-            if (inc) {
-                sweepAngle += 16 / 1000f;
-                if (sweepAngle >= 1f) {
-                    sweepAngle = 1f;
-                    inc = false;
-                }
-            } else {
-                sweepAngle -= 16 / 1000f;
-                if (sweepAngle < 0) {
-                    sweepAngle = 0;
-                    inc = true;
-                }
-            }
-            globalAngle += 16 / 5000f * 360;
-        }
 
         float startX, startY;
         Runnable longPressRunnable;

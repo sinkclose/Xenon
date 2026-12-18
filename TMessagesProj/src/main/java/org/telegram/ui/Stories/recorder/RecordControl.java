@@ -306,10 +306,9 @@ public class RecordControl extends View implements FlashViews.Invertable {
     private final AnimatedFloat recordingLongT = new AnimatedFloat(this, 0, 850, CubicBezierInterpolator.EASE_OUT_QUINT);
     private boolean recording;
 
-    private float loadingSegments[] = new float[2];
+    private final CircularProgressDrawable recordingSpinner = new CircularProgressDrawable();
     private final AnimatedFloat recordingLoadingT = new AnimatedFloat(this, 0, 350, CubicBezierInterpolator.EASE_OUT_QUINT);
     private boolean recordingLoading;
-    private long recordingLoadingStart;
 
     private boolean touch;
     private boolean discardParentTouch;
@@ -467,20 +466,15 @@ public class RecordControl extends View implements FlashViews.Invertable {
         if (recordingLoading <= 0) {
             canvas.drawArc(AndroidUtilities.rectTmp, -90, sweepAngle, false, outlineFilledPaint);
         } else {
-            final long now = SystemClock.elapsedRealtime();
-            CircularProgressDrawable.getSegments((now - recordingLoadingStart) % 5400, loadingSegments);
-            invalidate();
-            float fromAngle = loadingSegments[0], toAngle = loadingSegments[1];
-
-            float center = (fromAngle + toAngle) / 2f;
-            float amplitude = Math.abs(toAngle - fromAngle) / 2f;
-
-            if (this.recordingLoading) {
-                center = lerp(-90 + sweepAngle / 2f, center, recordingLoading);
-                amplitude = lerp(sweepAngle / 2f, amplitude, recordingLoading);
+            int alpha = outlineFilledPaint.getAlpha();
+            if (recordingLoading < 1f) {
+                outlineFilledPaint.setAlpha(Math.round(alpha * (1f - recordingLoading)));
+                canvas.drawArc(AndroidUtilities.rectTmp, -90, sweepAngle, false, outlineFilledPaint);
             }
-
-            canvas.drawArc(AndroidUtilities.rectTmp, center - amplitude, amplitude * 2, false, outlineFilledPaint);
+            outlineFilledPaint.setAlpha(Math.round(alpha * recordingLoading));
+            recordingSpinner.drawOutline(canvas, AndroidUtilities.rectTmp, outlineFilledPaint);
+            outlineFilledPaint.setAlpha(alpha);
+            invalidate();
         }
 
         if (recording) {
@@ -493,7 +487,6 @@ public class RecordControl extends View implements FlashViews.Invertable {
                 post(() -> {
                     recording = false;
                     longpressRecording = false;
-                    this.recordingLoadingStart = SystemClock.elapsedRealtime();
                     this.recordingLoading = true;
                     touch = false;
                     recordButton.setPressed(false);
@@ -784,7 +777,6 @@ public class RecordControl extends View implements FlashViews.Invertable {
                     delegate.onVideoRecordLocked();
                 } else {
                     recording = false;
-                    this.recordingLoadingStart = SystemClock.elapsedRealtime();
                     this.recordingLoading = true;
                     delegate.onVideoRecordEnd(false);
                 }
@@ -807,7 +799,6 @@ public class RecordControl extends View implements FlashViews.Invertable {
                     }
                 } else {
                     recording = false;
-                    this.recordingLoadingStart = SystemClock.elapsedRealtime();
                     this.recordingLoading = true;
                     delegate.onVideoRecordEnd(false);
                 }
@@ -841,7 +832,6 @@ public class RecordControl extends View implements FlashViews.Invertable {
             return;
         }
         recording = false;
-        this.recordingLoadingStart = SystemClock.elapsedRealtime();
         this.recordingLoading = true;
         delegate.onVideoRecordEnd(false);
         recordButton.setPressed(false);
@@ -1001,7 +991,6 @@ public class RecordControl extends View implements FlashViews.Invertable {
                     } else if (recording) {
                         recording = false;
                         longpressRecording = false;
-                        recordingLoadingStart = SystemClock.elapsedRealtime();
                         recordingLoading = true;
                         delegate.onVideoRecordEnd(false);
                         invalidate();

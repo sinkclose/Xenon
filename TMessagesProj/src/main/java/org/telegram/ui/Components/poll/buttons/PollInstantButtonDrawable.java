@@ -29,8 +29,7 @@ public class PollInstantButtonDrawable extends PollButtonDrawableBase {
 
         radialProgress = new RadialProgress(parent);
         radialProgress.setBackground(null, true, false);
-        radialProgress.setRotationTime(650);
-        radialProgress.setProgress(0.69f, false);
+        radialProgress.setProgress(-1, false);
         radialProgress.setStrokeWidth(dp(1.5f));
 
         animatorProgressVisible = new BoolAnimator(parent, CubicBezierInterpolator.EASE_OUT_QUINT, 260);
