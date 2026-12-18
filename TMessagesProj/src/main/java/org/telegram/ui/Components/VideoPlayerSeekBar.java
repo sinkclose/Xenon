@@ -357,6 +357,7 @@ public class VideoPlayerSeekBar {
         });
     }
 
+    private final Path capsuleClip = new Path();
     private final Paint capsulePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     public void drawCapsule(Canvas canvas) {
@@ -366,12 +367,17 @@ public class VideoPlayerSeekBar {
         float radius = AndroidUtilities.dpf2(4);
         capsulePaint.setColor(0x55ffffff);
         canvas.drawRoundRect(left, center - radius, right, center + radius, radius, radius, capsulePaint);
+        capsuleClip.rewind();
+        capsuleClip.addRoundRect(left, center - radius, right, center + radius, radius, radius, Path.Direction.CW);
+        int save = canvas.save();
+        canvas.clipPath(capsuleClip);
         capsulePaint.setColor(0x88ffffff);
         float buffered = Math.min(right, left + bufferedProgress * (right - left));
         if (buffered > left) canvas.drawRoundRect(left, center - radius, buffered, center + radius, radius, radius, capsulePaint);
         capsulePaint.setColor(0xffeeeeee);
         float played = Math.min(right, left + (pressed ? draggingThumbX : thumbX));
         if (played > left) canvas.drawRoundRect(left, center - radius, played, center + radius, radius, radius, capsulePaint);
+        canvas.restoreToCount(save);
     }
 
     public void draw(Canvas canvas, View view) {
