@@ -12,6 +12,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.Drawable;
 import android.view.animation.DecelerateInterpolator;
@@ -25,6 +26,7 @@ import zxc.iconic.xenon.NekoConfig;
 
 public class BackDrawable extends Drawable {
 
+    private final Path chevron = new Path();
     private Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private Paint prevPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private boolean reverseAngle;
@@ -41,13 +43,14 @@ public class BackDrawable extends Drawable {
     private boolean rotated = true;
     private int arrowRotation;
 
-    private static boolean useChevron() {
+    static boolean useChevron() {
         return NekoConfig.chatHeadersCustomizationEnabled() && NekoConfig.chatBackShowUnread;
     }
 
     // Keep the original icon and its tint when the preference is turned off.
     public static Drawable navigationIcon(Drawable original) {
         return new android.graphics.drawable.LayerDrawable(new Drawable[]{original}) {
+            private final Path chevron = new Path();
             private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
 
             @Override
@@ -63,18 +66,24 @@ public class BackDrawable extends Drawable {
                 stroke.setStrokeWidth(AndroidUtilities.dpf2(2.4f));
                 canvas.save();
                 canvas.translate(getBounds().exactCenterX(), getBounds().exactCenterY());
-                drawChevron(canvas, stroke);
+                drawChevron(canvas, stroke, chevron);
                 canvas.restore();
             }
         };
     }
 
-    private static void drawChevron(Canvas canvas, Paint stroke) {
-        // Match the optical center of the unbadged chat chevron.
-        canvas.translate(-AndroidUtilities.dpf2(.6f), 0);
+    static void drawChevron(Canvas canvas, Paint stroke, Path path) {
+        // Keep both arms on one continuous stroke with the same subpixel origin.
         float half = AndroidUtilities.dpf2(4);
-        canvas.drawLine(half, -2 * half, -half, 0, stroke);
-        canvas.drawLine(-half, 0, half, 2 * half, stroke);
+        path.rewind();
+        path.moveTo(half, -2 * half);
+        path.lineTo(-half, 0);
+        path.lineTo(half, 2 * half);
+        Paint.Style style = stroke.getStyle();
+        stroke.setStyle(Paint.Style.STROKE);
+        stroke.setStrokeJoin(Paint.Join.ROUND);
+        canvas.drawPath(path, stroke);
+        stroke.setStyle(style);
     }
 
     public float getRotation() {
@@ -166,7 +175,7 @@ public class BackDrawable extends Drawable {
         if (!alwaysClose && arrowRotation == 0 && currentRotation == 0 && useChevron()) {
             float width = paint.getStrokeWidth();
             paint.setStrokeWidth(AndroidUtilities.dpf2(2.4f));
-            drawChevron(canvas, paint);
+            drawChevron(canvas, paint, chevron);
             paint.setStrokeWidth(width);
             canvas.restore();
             return;

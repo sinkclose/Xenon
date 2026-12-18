@@ -739,12 +739,18 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 backBadgePaint.setStrokeCap(Paint.Cap.ROUND);
                 backBadgePaint.setStrokeJoin(Paint.Join.ROUND);
                 backChevron.rewind();
-                float tip = backUnreadLabel == null ? (getWidth() - dp(8)) / 2f - AndroidUtilities.dpf2(.6f) : dp(20);
+                if (backUnreadLabel == null) {
+                    canvas.save();
+                    canvas.translate(getWidth() / 2f, cy);
+                    BackDrawable.drawChevron(canvas, backBadgePaint, backChevron);
+                    canvas.restore();
+                    return;
+                }
+                float tip = dp(20);
                 backChevron.moveTo(tip + dp(8), cy - dp(8));
                 backChevron.lineTo(tip, cy);
                 backChevron.lineTo(tip + dp(8), cy + dp(8));
                 canvas.drawPath(backChevron, backBadgePaint);
-                if (backUnreadLabel == null) return;
                 backBadgePaint.setStyle(Paint.Style.FILL);
                 canvas.drawRoundRect(left, cy - radius, left + backBadgeWidth, cy + radius,
                         radius, radius, backBadgePaint);
@@ -755,7 +761,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         };
         backButtonImageView.setScaleType(ImageView.ScaleType.CENTER);
         backButtonImageView.setBackgroundDrawable(Theme.createSelectorDrawable(itemsBackgroundColor));
-        backButtonImageView.setPadding(dp(1), 0, 0, 0);
+        backButtonImageView.setPadding(BackDrawable.useChevron() ? 0 : dp(1), 0, 0, 0);
         addView(backButtonImageView, LayoutHelper.createFrame(54, 54, Gravity.LEFT | Gravity.TOP));
 
         backButtonImageView.setOnClickListener(v -> {
@@ -795,7 +801,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         backBadgeWidth = label == null ? 0 : label.length() == 1 ? dp(18)
                 : (int) Math.ceil(backBadgePaint.measureText(label)) + dp(11);
         if (backButtonImageView != null) {
-            backButtonImageView.setPadding(dp(1), 0, label == null ? 0 : getChatBackExtraWidth() + dp(6), 0);
+            backButtonImageView.setPadding(label == null && BackDrawable.useChevron() ? 0 : dp(1), 0, label == null ? 0 : getChatBackExtraWidth() + dp(6), 0);
             String back = LocaleController.getString(R.string.AccDescrGoBack);
             backButtonImageView.setContentDescription(label == null ? back : back + ", " + count);
             backButtonImageView.invalidate();
