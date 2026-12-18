@@ -306,7 +306,9 @@ public class EmojiView extends FrameLayout implements
             }
         }
         if (typeTabs != null) {
-            AndroidUtilities.updateViewVisibilityAnimated(typeTabs, currentTabs.size() > 1, 1, animated);
+            AndroidUtilities.updateViewVisibilityAnimated(typeTabs, currentTabs.size() > 1, 1, true, 1f,
+                    animated, animation -> invalidateTabFade());
+            invalidateTabFade();
         }
         if (pager != null) {
             pager.setAdapter(null);
@@ -4650,6 +4652,14 @@ public class EmojiView extends FrameLayout implements
 
     public boolean fixBottomTabContainerTranslation = true;
     private int visiblePanelBottom;
+    private float tabFadeVisibility;
+
+    private void invalidateTabFade() {
+        // The gradient is recorded in the parent and in the glass capture, outside the moving tabs.
+        invalidate();
+        glassEngine.invalidatePositions();
+    }
+
     private void updateBottomTabContainerPosition() {
         View parent = (View) getParent();
         if (parent != null) {
@@ -4672,14 +4682,23 @@ public class EmojiView extends FrameLayout implements
             }
             final float bottomTabMainTranslation = -y;
             // The pager can extend below the keyboard viewport. Include the navigation inset.
-            visiblePanelBottom = Math.min(getHeight(), Math.round(getHeight() + bottomTabMainTranslation));
+            final int panelBottom = Math.min(getHeight(), Math.round(getHeight() + bottomTabMainTranslation));
+            final float visibility = bottomTabVisibility.getFloatValue();
             final float bottomTabAdditionalTranslation = lerp(
                 AndroidUtilities.dp(50), -bottomInset,
-                bottomTabVisibility.getFloatValue());
+                visibility);
 
-            bottomTabContainer.setTranslationY(bottomTabMainTranslation + bottomTabAdditionalTranslation);
+            float translation = bottomTabMainTranslation + bottomTabAdditionalTranslation;
+            boolean fadeChanged = visiblePanelBottom != panelBottom || tabFadeVisibility != visibility
+                    || bottomTabContainer.getTranslationY() != translation;
+            visiblePanelBottom = panelBottom;
+            tabFadeVisibility = visibility;
+            bottomTabContainer.setTranslationY(translation);
+            if (fadeChanged && typeTabs != null) {
+                invalidateTabFade();
+            }
             if (needEmojiSearch) {
-                bulletinContainer.setTranslationY(bottomTabMainTranslation + bottomTabAdditionalTranslation);
+                bulletinContainer.setTranslationY(translation);
             }
         }
     }
@@ -4746,7 +4765,7 @@ public class EmojiView extends FrameLayout implements
 
     private void drawTabFade(Canvas canvas) {
         if (typeTabs == null || typeTabs.getVisibility() != VISIBLE || bottomTabContainer.getVisibility() != VISIBLE) return;
-        float alpha = bottomTabVisibility.getFloatValue() * bottomTabContainer.getAlpha() * typeTabs.getAlpha();
+        float alpha = tabFadeVisibility * bottomTabContainer.getAlpha() * typeTabs.getAlpha();
         if (alpha <= 0 || typeTabs.getHeight() <= dp(12)) return;
         int color = getThemedColor(Theme.key_chat_emojiPanelBackground);
         if (tabFadeColor != color) {
@@ -4756,7 +4775,7 @@ public class EmojiView extends FrameLayout implements
         int top = Math.round(bottomTabContainer.getY() + typeTabs.getY()) + dp(6);
         if (top >= visiblePanelBottom) return;
         tabFade.setBounds(0, top, getWidth(), visiblePanelBottom);
-        tabFade.setAlpha(Math.round(145 * alpha));
+        tabFade.setAlpha(Math.round(175 * alpha));
         tabFade.draw(canvas);
     }
 
