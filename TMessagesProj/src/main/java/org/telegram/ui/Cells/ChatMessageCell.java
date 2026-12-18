@@ -573,6 +573,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     public interface ChatMessageCellDelegate {
+        default MessageObject forDisplay(MessageObject source) {
+            return source;
+        }
+
         default boolean isReplyOrSelf() {
             return false;
         }
@@ -6348,7 +6352,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     public MultiLayoutTypingAnimator botDraftTypingAnimator;
 
-    private void setMessageContent(MessageObject messageObject, MessageObject.GroupedMessages groupedMessages, boolean bottomNear, boolean topNear, boolean firstInChat, boolean lastInChatList) {
+    private void setMessageContent(MessageObject source, MessageObject.GroupedMessages groupedMessages, boolean bottomNear, boolean topNear, boolean firstInChat, boolean lastInChatList) {
+        source = zxc.iconic.xenon.tlv.JsonMessageDisplay.original(source);
+        MessageObject messageObject = delegate == null || groupedMessages != null ? source : delegate.forDisplay(source);
         if (messageObject.checkLayout() || currentPosition != null && lastHeight != AndroidUtilities.displaySize.y) {
             currentMessageObject = null;
         }
@@ -17147,7 +17153,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                             replyTextWidth += dp(16);
                         }
                         replySpoilers.clear();
-                        if (hasReplyQuote || getMessageObject().replyMessageObject != null && !getMessageObject().replyMessageObject.isSpoilersRevealed) {
+                        if (hasReplyQuote || messageObject.replyMessageObject != null && !messageObject.replyMessageObject.isSpoilersRevealed) {
                             SpoilerEffect.addSpoilers(this, replyTextLayout, replyTextOffset, replyTextOffset + replyTextWidth, replySpoilersPool, replySpoilers);
                         }
                         animatedEmojiReplyStack = AnimatedEmojiSpan.update(AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES, this, false, animatedEmojiReplyStack, replyTextLayout);
@@ -23694,7 +23700,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     public MessageObject getMessageObject() {
-        return messageObjectToSet != null ? messageObjectToSet : currentMessageObject;
+        // Actions (edit, forward, reply, JSON viewer) must see the real message.
+        return zxc.iconic.xenon.tlv.JsonMessageDisplay.original(messageObjectToSet != null ? messageObjectToSet : currentMessageObject);
     }
 
     @Override

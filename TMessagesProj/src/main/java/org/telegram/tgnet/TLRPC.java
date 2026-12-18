@@ -60713,7 +60713,16 @@ public class TLRPC {
         }
     }
 
-    public static class TL_message extends Message {
+    public static class TL_message extends Message implements Cloneable {
+        // Only replace fields on this shallow copy. Nested TL objects remain shared.
+        public TL_message copyForDisplay() {
+            try {
+                return (TL_message) super.clone();
+            } catch (CloneNotSupportedException impossible) {
+                throw new AssertionError(impossible);
+            }
+        }
+
         public static final int constructor = 0x7600b9d3;
 
         public void readParams(InputSerializedData stream, boolean exception) {

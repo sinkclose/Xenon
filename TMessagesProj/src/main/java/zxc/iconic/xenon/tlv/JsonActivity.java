@@ -72,12 +72,19 @@ public class JsonActivity extends BaseNekoSettingsActivity {
     private final List<Node> allNodes = new ArrayList<>();
     private final List<Integer> visibleNodeIndexes = new ArrayList<>();
 
-    private static SharedPreferences preferences() {
+    private static long revision;
+
+    public static long overridesRevision() {
+        return revision;
+    }
+
+    static SharedPreferences preferences() {
         return ApplicationLoader.applicationContext.getSharedPreferences("json_overrides", Context.MODE_PRIVATE);
     }
 
     public static void resetAllOverrides() {
         preferences().edit().clear().apply();
+        revision++;
     }
 
     public JsonActivity(JsonElement element, String documentKey) {
@@ -262,6 +269,7 @@ public class JsonActivity extends BaseNekoSettingsActivity {
         overrides.put(node.path, node.original, value);
         saved = overrides.serialize();
         preferences().edit().putString(documentKey, saved).apply();
+        revision++;
         rebuildTree();
     }
 

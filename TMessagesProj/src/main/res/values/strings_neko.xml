@@ -441,7 +441,7 @@
     <string name="JsonCopyKey">Copy Key</string>
     <string name="ResetAllJsonOverrides">Reset all JSON overrides</string>
     <string name="ResetAllJsonOverridesConfirm">Remove all local JSON edits for every account on this device?</string>
-    <string name="JsonOverrideHint">Changes apply only to the local JSON view and its copies.</string>
+    <string name="JsonOverrideHint">Changes stay on this device. Supported message fields also appear in chat.</string>
     <string name="JsonInvalidValue">Enter a valid number within range.</string>
     <string name="JsonCopyValue">Copy Value</string>
     <string name="LocalCustomEmoji">Local custom emoji</string>

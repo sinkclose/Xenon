@@ -70,6 +70,22 @@ final class JsonOverrides {
         else values.add(path, replacement);
     }
 
+    boolean has(String path) {
+        return values.has(path);
+    }
+
+    String string(String path, String fallback) {
+        return get(path, new JsonPrimitive(fallback == null ? "" : fallback)).getAsString();
+    }
+
+    int number(String path, int fallback) {
+        return get(path, new JsonPrimitive(fallback)).getAsInt();
+    }
+
+    boolean bool(String path, boolean fallback) {
+        return get(path, new JsonPrimitive(fallback)).getAsBoolean();
+    }
+
     String serialize() {
         return values.size() == 0 ? null : values.toString();
     }

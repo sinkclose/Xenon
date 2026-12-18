@@ -382,6 +382,8 @@ import zxc.iconic.xenon.helpers.WebAppHelper;
 import zxc.iconic.xenon.streaming.MediaStreamingProvider;
 import zxc.iconic.xenon.translator.Translator;
 import zxc.iconic.xenon.translator.TranslatorSettingsPopupWrapper;
+import zxc.iconic.xenon.tlv.JsonActivity;
+import zxc.iconic.xenon.tlv.JsonMessageDisplay;
 import zxc.iconic.xenon.tlv.TlViewer;
 
 import java.io.BufferedReader;
@@ -560,6 +562,7 @@ public class ChatActivity extends BaseFragment implements
     private ChatListRecyclerView chatListView;
     private ChatListItemAnimator chatListItemAnimator;
     private GridLayoutManagerFixed chatLayoutManager;
+    private long jsonRevision = JsonActivity.overridesRevision();
     private ChatActivityAdapter chatAdapter;
     private UnreadCounterTextView bottomOverlayChatText;
     private SenderSelectView restrictedAccountSwitcher;
@@ -33726,6 +33729,10 @@ if (feedIntegration != null) {
     public void onResume() {
         updateChatBackUnread();
         super.onResume();
+        if (jsonRevision != JsonActivity.overridesRevision()) {
+            jsonRevision = JsonActivity.overridesRevision();
+            if (chatAdapter != null) chatAdapter.notifyDataSetChanged(false);
+        }
         // Wallpaper render nodes may need recording again after a long pause.
         requestChatFadePreparation();
         fadeWallpaperDirty = true;
@@ -44658,6 +44665,14 @@ if (feedIntegration != null) {
     }
 
     private class ChatMessageCellDelegate implements ChatMessageCell.ChatMessageCellDelegate {
+        @Override
+        public MessageObject forDisplay(MessageObject source) {
+            return JsonMessageDisplay.apply(source, id -> {
+                int index = source.getDialogId() == dialog_id ? 0 : 1;
+                return messagesDict[index].get(id);
+            });
+        }
+
         @Override
         public boolean isReplyOrSelf() {
             return UserObject.isReplyUser(currentUser) || UserObject.isUserSelf(currentUser);
