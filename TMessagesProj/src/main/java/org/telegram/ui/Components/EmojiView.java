@@ -4649,6 +4649,7 @@ public class EmojiView extends FrameLayout implements
     }
 
     public boolean fixBottomTabContainerTranslation = true;
+    private int visiblePanelBottom;
     private void updateBottomTabContainerPosition() {
         View parent = (View) getParent();
         if (parent != null) {
@@ -4670,6 +4671,8 @@ public class EmojiView extends FrameLayout implements
                 y = 0;
             }
             final float bottomTabMainTranslation = -y;
+            // The pager can extend below the keyboard viewport. Include the navigation inset.
+            visiblePanelBottom = Math.min(getHeight(), Math.round(getHeight() + bottomTabMainTranslation));
             final float bottomTabAdditionalTranslation = lerp(
                 AndroidUtilities.dp(50), -bottomInset,
                 bottomTabVisibility.getFloatValue());
@@ -4750,9 +4753,9 @@ public class EmojiView extends FrameLayout implements
             tabFadeColor = color;
             tabFade.setColors(new int[] { color, ColorUtils.setAlphaComponent(color, 0) });
         }
-        // Match the glass bounds, excluding the 6dp drawable padding on each side.
-        int top = Math.round(bottomTabContainer.getY() + typeTabs.getY());
-        tabFade.setBounds(0, top + dp(6), getWidth(), top + typeTabs.getHeight() - dp(6));
+        int top = Math.round(bottomTabContainer.getY() + typeTabs.getY()) + dp(6);
+        if (top >= visiblePanelBottom) return;
+        tabFade.setBounds(0, top, getWidth(), visiblePanelBottom);
         tabFade.setAlpha(Math.round(145 * alpha));
         tabFade.draw(canvas);
     }
