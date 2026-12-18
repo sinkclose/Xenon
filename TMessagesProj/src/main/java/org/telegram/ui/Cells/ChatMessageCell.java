@@ -186,7 +186,7 @@ import org.telegram.ui.Components.FloatSeekBarAccessibilityDelegate;
 import org.telegram.ui.Components.ForegroundColorSpanThemable;
 import org.telegram.ui.Components.FormattedDateSpan;
 import org.telegram.ui.Components.ForwardBackground;
-import org.telegram.ui.Components.InfiniteProgress;
+import org.telegram.ui.Components.CircularProgressDrawable;
 import org.telegram.ui.Components.LinkPath;
 import org.telegram.ui.Components.LinkSpanDrawable;
 import org.telegram.ui.Components.LoadingDrawable;
@@ -1538,7 +1538,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     CheckBoxBase[] pollCheckBox;
 
-    private InfiniteProgress commentProgress;
+    private CircularProgressDrawable commentProgress;
     private LoadingDrawable commentLoading;
     private float commentProgressAlpha;
     private long commentProgressLastUpadteTime;
@@ -6875,7 +6875,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     int avatarsOffset = 0;
                     String comment;
                     if (commentProgress == null) {
-                        commentProgress = new InfiniteProgress(dp(7));
+                        commentProgress = new CircularProgressDrawable(dp(14), dp(2), Color.WHITE);
                     }
                     if (isRepliesChat) {
                         comment = getString("ViewInChat", R.string.ViewInChat);
@@ -21376,8 +21376,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 }
                 if ((drawProgressDelayed || commentProgressAlpha > 0.0f) && commentProgress != null) {
                     commentProgress.setColor(getThemedColor(Theme.key_chat_inInstant));
-                    commentProgress.setAlpha(commentProgressAlpha);
-                    commentProgress.draw(canvas, commentX + dp(11), commentY + dp(12), commentProgressAlpha);
+                    commentProgress.setAlpha(Math.round(255 * commentProgressAlpha * alpha));
+                    int cx = Math.round(commentX + dp(11)), cy = Math.round(commentY + dp(12));
+                    int radius = dp(7);
+                    commentProgress.setBounds(cx - radius, cy - radius, cx + radius, cy + radius);
+                    canvas.save();
+                    canvas.scale(commentProgressAlpha, commentProgressAlpha, cx, cy);
+                    commentProgress.draw(canvas);
+                    canvas.restore();
                     invalidate();
                 }
                 if (!drawProgressDelayed || commentProgressAlpha < 1.0f) {

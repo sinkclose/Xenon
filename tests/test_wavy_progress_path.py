@@ -124,9 +124,14 @@ public class WavyPathHarness {
 '''.replace('HELPER', source)
         run_java(self, 'WavyPathHarness', harness)
 
-    def test_all_four_renderers_share_the_safe_path(self):
+    def test_comment_wait_uses_the_shared_spinner(self):
+        cell = (ROOT / 'org/telegram/ui/Cells/ChatMessageCell.java').read_text()
+        self.assertIn('commentProgress = new CircularProgressDrawable(', cell)
+        self.assertIn('commentProgress.draw(canvas)', cell)
+
+    def test_wavy_renderers_share_the_safe_path(self):
         wrappers = []
-        for name in ('MediaActionDrawable', 'RadialProgress', 'RadialProgressView', 'InfiniteProgress'):
+        for name in ('MediaActionDrawable', 'RadialProgress', 'RadialProgressView'):
             source = (ROOT / f'org/telegram/ui/Components/{name}.java').read_text()
             wrapper = method(source, 'private void drawWavyArc(')
             self.assertNotIn('getSegment(', wrapper)
@@ -160,7 +165,6 @@ public class WavyRenderersHarness {
         RadialProgress radial=new RadialProgress(); radial.drawWavyArc(c,oval,45,270,paint);
         if(radial.invalidations!=1) throw new AssertionError("keep animation invalidation");
         new RadialProgressView().drawWavyArc(c,oval,45,270,paint);
-        new InfiniteProgress().drawWavyArc(c,oval,45,270,paint);
     }
 }
 '''.replace('WRAPPERS', '\n'.join(wrappers))
