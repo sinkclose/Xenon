@@ -66,8 +66,12 @@ final class JsonOverrides {
     }
 
     void put(String path, JsonElement original, JsonElement replacement) {
-        if (replacement == null || original.equals(replacement)) values.remove(path);
+        if (replacement == null || original != null && original.equals(replacement)) values.remove(path);
         else values.add(path, replacement);
+    }
+
+    void removeChildren(String path) {
+        values.entrySet().removeIf(entry -> entry.getKey().startsWith(path + "/"));
     }
 
     boolean has(String path) {

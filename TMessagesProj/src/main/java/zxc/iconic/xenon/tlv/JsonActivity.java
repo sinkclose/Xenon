@@ -107,29 +107,34 @@ public class JsonActivity extends BaseNekoSettingsActivity {
     }
 
     private void rebuildTree() {
-        // Editing leaves never changes the node order. Keep collapsed subtrees closed.
-        var collapsed = new ArrayList<Integer>();
-        for (int i = 0; i < allNodes.size(); i++) {
-            if (!allNodes.get(i).expanded) collapsed.add(i);
+        var collapsed = new java.util.HashSet<String>();
+        for (Node node : allNodes) {
+            if (!node.expanded) collapsed.add(node.path);
         }
         allNodes.clear();
         // A profile may be displayed alone or as [peer, peerFull].
         String root = source.isJsonObject() && (documentKey.contains("/user/") || documentKey.contains("/chat/")) ? "/0" : "";
-        jsonElement = visit(source.deepCopy(), null, 0, false, root);
-        for (int index : collapsed) allNodes.get(index).expanded = false;
+        var tree = source.deepCopy();
+        if (isMessage()) JsonMessageFields.prepare(tree.getAsJsonObject(), overrides);
+        jsonElement = visit(tree, null, 0, false, root);
+        for (Node node : allNodes) {
+            if (collapsed.contains(node.path)) node.expanded = false;
+        }
         if (listView != null) listView.adapter.update(false);
     }
 
     private JsonElement visit(JsonElement element, String key, int depth, boolean trailingComma, String path) {
         if (element.isJsonNull() || element.isJsonPrimitive()) {
-            var value = overrides.get(path, element);
+            boolean mask = isMessage() && (path.equals("/flags") || path.equals("/flags2") ||
+                    path.equals("/reply_to/flags") && !source.getAsJsonObject().has("reply_to"));
+            var value = mask ? element : overrides.get(path, element);
             var p = value.isJsonNull() ? null : value.getAsJsonPrimitive();
             var type = p == null ? Node.Type.VALUE_NULL : p.isString() ? Node.Type.VALUE_STRING :
                     p.isBoolean() ? Node.Type.VALUE_BOOLEAN : Node.Type.VALUE_NUMBER;
             var node = new Node(depth, key, p == null ? "null" : p.getAsString(), type, trailingComma);
             node.path = path;
             node.original = element;
-            node.overridden = value != element;
+            node.overridden = mask ? overrides.has(path) : value != element;
             allNodes.add(node);
             return value;
         }
@@ -144,6 +149,7 @@ public class JsonActivity extends BaseNekoSettingsActivity {
                     Node.Type.OBJECT_START,
                     trailingComma
             );
+            start.path = path;
             start.element = element;
             start.childCount = obj.size();
 
@@ -180,6 +186,7 @@ public class JsonActivity extends BaseNekoSettingsActivity {
                     Node.Type.ARRAY_START,
                     trailingComma
             );
+            start.path = path;
             start.element = element;
             start.childCount = array.size();
 
@@ -230,6 +237,11 @@ public class JsonActivity extends BaseNekoSettingsActivity {
         var fragmentView = super.createView(context);
 
         var menu = actionBar.createMenu();
+        if (isMessage()) {
+            var more = menu.addItem(2, R.drawable.ic_ab_other);
+            more.setContentDescription(LocaleController.getString(R.string.JsonAddField));
+            more.setOnClickListener(v -> showFields());
+        }
         var copyItem = menu.addItem(1, R.drawable.msg_copy);
         copyItem.setContentDescription(LocaleController.getString(R.string.ExportAsJson));
         copyItem.setOnClickListener(v -> {
@@ -265,8 +277,38 @@ public class JsonActivity extends BaseNekoSettingsActivity {
         }
     }
 
+    private boolean isMessage() {
+        return documentKey.contains("/message/") && source.isJsonObject()
+                && new JsonPrimitive("message").equals(source.getAsJsonObject().get("_"));
+    }
+
+    private void showFields() {
+        var paths = JsonMessageFields.available(jsonElement.getAsJsonObject());
+        var labels = new String[paths.size()];
+        for (int i = 0; i < paths.size(); i++) labels[i] = paths.get(i).substring(1).replace("/", ".");
+        var builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider)
+                .setTitle(LocaleController.getString(R.string.JsonAddField))
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+        if (paths.isEmpty()) builder.setMessage(LocaleController.getString(R.string.JsonNoFields));
+        else builder.setItems(labels, (dialog, index) -> {
+            String path = paths.get(index);
+            var original = JsonMessageFields.template(path);
+            var type = original.isBoolean() ? Node.Type.VALUE_BOOLEAN :
+                    original.isString() ? Node.Type.VALUE_STRING : Node.Type.VALUE_NUMBER;
+            var node = new Node(0, labels[index], original.isBoolean() ? "false" : "", type, false);
+            node.original = original;
+            node.path = path;
+            edit(node);
+        });
+        showDialog(builder.create());
+    }
+
     private void save(Node node, JsonPrimitive value) {
-        overrides.put(node.path, node.original, value);
+        boolean added = isMessage() && !source.getAsJsonObject().has(node.path.substring(1).split("/", 2)[0]);
+        if (added && value == null && JsonMessageFields.REPLY.equals(node.path)) {
+            overrides.removeChildren("/reply_to");
+        }
+        overrides.put(node.path, added ? null : node.original, value);
         saved = overrides.serialize();
         preferences().edit().putString(documentKey, saved).apply();
         revision++;
@@ -318,6 +360,7 @@ public class JsonActivity extends BaseNekoSettingsActivity {
             JsonPrimitive replacement;
             try {
                 replacement = JsonOverrides.parse(node.original, text);
+                if (isMessage()) JsonMessageFields.validate(node.path, replacement, source.getAsJsonObject().get("id").getAsInt());
             } catch (NumberFormatException invalid) {
                 input.setError(LocaleController.getString(R.string.JsonInvalidValue));
                 return;
