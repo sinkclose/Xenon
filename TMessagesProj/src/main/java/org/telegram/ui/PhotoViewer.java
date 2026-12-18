@@ -429,17 +429,24 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     private static final int MEDIA_FADE_COLOR = 0xb8000000;
     private LinearGradient mediaBottomGradient;
 
-    private void drawMediaFades(Canvas canvas) {
-        if (!floatingMedia || actionBar.getVisibility() != View.VISIBLE || actionBar.getAlpha() <= 0f) return;
-        int w = containerView.getWidth(), h = containerView.getHeight();
+    private int lastMediaFadeDepth, lastMediaFadeAlpha;
+
+    private int mediaFadeDepth() {
+        if (!floatingMedia || actionBar.getVisibility() != View.VISIBLE || actionBar.getAlpha() <= 0f) return 0;
+        int h = containerView.getHeight();
         int depth = dp(floatingVideo ? 196 : 148);
         if (!needCaptionLayout && captionScrollView != null && captionScrollView.getVisibility() == View.VISIBLE) {
             float top = captionScrollView.getY() + captionContainer.getTop() - captionScrollView.getScrollY()
                     + captionTextViewSwitcher.getTranslationY();
             depth = Math.max(depth, h - Math.round(top) + dp(86));
         }
-        depth = Math.min(depth, h);
+        return Math.min(depth, h);
+    }
+
+    private void drawMediaFades(Canvas canvas) {
+        int depth = mediaFadeDepth();
         if (depth <= 0) return;
+        int w = containerView.getWidth(), h = containerView.getHeight();
         if (mediaGradient == null) {
             mediaGradient = new LinearGradient(0, 0, 0, 1, new int[] {0x99000000, 0x56000000, 0},
                     new float[] {0, .45f, 1}, Shader.TileMode.CLAMP);
@@ -3488,6 +3495,14 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
         @Override
         protected void dispatchDraw(Canvas canvas) {
+            // The media frame can stay still while captions scroll or controls fade.
+            int depth = mediaFadeDepth();
+            int alpha = depth == 0 ? 0 : Math.round(255 * actionBar.getAlpha());
+            if (depth != lastMediaFadeDepth || alpha != lastMediaFadeAlpha) {
+                lastMediaFadeDepth = depth;
+                lastMediaFadeAlpha = alpha;
+                invalidateAllGlassAttachedViews();
+            }
             drawMediaFades(canvas);
             super.dispatchDraw(canvas);
             View overlay = textSelectionHelper.getOverlayView(windowView.getContext());
@@ -5401,6 +5416,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 } else {
                     drawCaptionBlur(canvas, blur, 0xFF262626, 0x33000000, false, true, true, floatingMedia && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS));
                 }
+                // Both sharp refraction and blurred glass sample the same gradients
+                // as the viewer, in container coordinates after restoring scene scale.
+                if (floatingMedia && SharedConfig.chatBlurEnabled()) drawMediaFades(canvas);
                 canvas.drawColor(0x26000000);
                 canvas.restore();
             }
