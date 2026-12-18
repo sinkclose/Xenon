@@ -861,7 +861,6 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         playbackSpeedButton.setLongClickEnabled(false);
         playbackSpeedButton.setVisibility(GONE);
         playbackSpeedButton.setTag(null);
-        playbackSpeedButton.setShowSubmenuByMove(false);
         playbackSpeedButton.setContentDescription(getString(R.string.AccDescrPlayerSpeed));
         playbackSpeedButton.setDelegate(id -> {
             if (id < 0 || id >= speeds.length) {
@@ -913,7 +912,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
 
             checkSpeedHint();
         });
-        playbackSpeedButton.setOnLongClickListener(view -> {
+        playbackSpeedButton.setSubMenuLongClickListener(view -> {
             final float speed = MediaController.getInstance().getPlaybackSpeed(isMusic);
             speedSlider.setSpeed(speed, false);
             ThemeBind.backgroundColor(speedSlider, Theme.key_actionBarDefaultSubmenuBackground, resourcesProvider);

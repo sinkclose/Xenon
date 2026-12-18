@@ -3648,7 +3648,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         }
 
         closeButton.setOnClickListener(v -> sheet[0].dismiss());
-        moreButton.setOnClickListener(v -> {
+        moreButton.setOnClickListener(org.telegram.ui.Components.IosPopupOpener.listener(moreButton, v -> {
             final ItemOptions options = ItemOptions.makeOptions(
                 sheet[0].getContainer(),
                 resourceProvider,
@@ -3666,7 +3666,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             });
             options.translate(0, -dp(48));
             options.show();
-        });
+        }));
 
         return layout;
     }

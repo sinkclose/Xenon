@@ -776,7 +776,7 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
             .setRadius(dp(23))
             .setPadding(dp(ResaleGiftsFragment.BalancePill.GLASS_PADDING_DP)));
         ScaleStateListAnimator.apply(balanceView);
-        balanceView.setOnClickListener(v -> {
+        balanceView.setOnClickListener(org.telegram.ui.Components.IosPopupOpener.listener(balanceView, v -> {
             final BaseFragment lastFragment = LaunchActivity.getLastFragment();
             if (lastFragment == null) return;
             final org.telegram.ui.Components.ItemOptions options = org.telegram.ui.Components.ItemOptions.makeOptions(container, resourcesProvider, balanceView);
@@ -794,7 +794,7 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
                     options.show();
                 }
             });
-        });
+        }));
         balanceView.setOnWidthChanged(width -> simpleActionBar.setTitleMinSideInset(width + dp(6)));
         simpleActionBar.addView(balanceView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 46 + ResaleGiftsFragment.BalancePill.GLASS_PADDING_DP * 2, Gravity.RIGHT));
 

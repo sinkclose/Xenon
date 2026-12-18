@@ -706,7 +706,6 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
 
         playbackSpeedButton = new ActionBarMenuItem(context, null, 0, getThemedColor(Theme.key_player_time), false, resourcesProvider);
         playbackSpeedButton.setLongClickEnabled(false);
-        playbackSpeedButton.setShowSubmenuByMove(false);
         playbackSpeedButton.setAdditionalYOffset(-dp(224));
         playbackSpeedButton.setContentDescription(LocaleController.getString(R.string.AccDescrPlayerSpeed));
         playbackSpeedButton.setDelegate(id -> {
@@ -755,7 +754,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
 
             checkSpeedHint();
         });
-        playbackSpeedButton.setOnLongClickListener(view -> {
+        playbackSpeedButton.setSubMenuLongClickListener(view -> {
             final float speed = MediaController.getInstance().getPlaybackSpeed(true);
             speedSlider.setSpeed(speed, false);
             ThemeBind.backgroundColor(speedSlider, Theme.key_actionBarDefaultSubmenuBackground, resourcesProvider);
@@ -782,7 +781,6 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
 
         buttons[0] = repeatButton = new ActionBarMenuItem(context, null, 0, 0, false, resourcesProvider);
         repeatButton.setLongClickEnabled(false);
-        repeatButton.setShowSubmenuByMove(false);
         repeatButton.setAdditionalYOffset(-dp(166));
         ThemeBind.selectorBackground(repeatButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(18)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
         if (messageObject == null || !messageObject.isVoice()) {

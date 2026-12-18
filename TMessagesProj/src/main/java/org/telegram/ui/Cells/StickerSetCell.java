@@ -598,6 +598,7 @@ public class StickerSetCell extends FrameLayout implements Theme.Colorable {
             return;
         }
         optionsButton.setOnClickListener(listener);
+        org.telegram.ui.Components.IosPopupOpener.install(optionsButton);
     }
 
     public TLRPC.TL_messages_stickerSet getStickersSet() {

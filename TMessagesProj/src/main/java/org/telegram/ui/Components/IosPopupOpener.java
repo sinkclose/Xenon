@@ -33,7 +33,9 @@ public final class IosPopupOpener {
         }
         if (button != null && !button.isLongClickable()) {
             button.setOnLongClickListener(v -> {
-                if (!v.isEnabled() || !enabled.getAsBoolean()) return false;
+                if (!v.isEnabled() || !v.hasOnClickListeners() || !enabled.getAsBoolean()) return false;
+                if (ownsSubMenu(v)) return false;
+                if (v.getParent() != null) v.getParent().requestDisallowInterceptTouchEvent(true);
                 // Calling the actual registered action keeps permissions, disabled
                 // branches and dynamically populated menus identical to a tap.
                 v.performClick();
@@ -43,9 +45,16 @@ public final class IosPopupOpener {
         return click;
     }
 
+    // ActionBarMenuItem owns lazy submenu preparation, direction and gesture timing itself.
+    private static boolean ownsSubMenu(View button) {
+        return button instanceof org.telegram.ui.ActionBar.ActionBarMenuItem item && item.hasSubMenu();
+    }
+
     public static void install(View button) {
         // RecyclerListView owns row clicks; a child long-click listener steals later taps.
-        if (button != null && button.hasOnClickListeners()) listener(button, null);
+        if (button != null && button.hasOnClickListeners() && !button.isLongClickable() && !ownsSubMenu(button)) {
+            listener(button, null);
+        }
     }
 
     private static void registerDrag(View button, BooleanSupplier enabled) {
@@ -62,7 +71,8 @@ public final class IosPopupOpener {
             if (window.getDecorView() == source.getRootView()) return window;
         }
         Activity activity = AndroidUtilities.findActivity(source.getContext());
-        return activity == null ? null : activity.getWindow();
+        Window window = activity == null ? null : activity.getWindow();
+        return window != null && window.peekDecorView() == source.getRootView() ? window : null;
     }
 
     public static void registerWindow(Window window) {
@@ -97,7 +107,8 @@ public final class IosPopupOpener {
                     downX = event.getRawX();
                     downY = event.getRawY();
                     for (View button : buttons.keySet()) {
-                        if (!button.isShown() || !button.isEnabled() || !button.hasOnClickListeners()) continue;
+                        if (!button.isShown() || !button.isEnabled() || !button.hasOnClickListeners()
+                                || button.getAlpha() <= .01f || ownsSubMenu(button)) continue;
                         button.getLocationOnScreen(location);
                         if (downX >= location[0] && downX < location[0] + button.getWidth()
                                 && downY >= location[1] && downY < location[1] + button.getHeight()) {
@@ -116,7 +127,7 @@ public final class IosPopupOpener {
                         || event.getRawY() >= location[1] + button.getHeight())) {
                     candidate = null;
                     BooleanSupplier enabled = buttons.get(button);
-                    if (button.isEnabled()
+                    if (button.isShown() && button.isEnabled() && button.hasOnClickListeners() && !ownsSubMenu(button)
                             && enabled != null && enabled.getAsBoolean()) {
                         MotionEvent cancel = MotionEvent.obtain(event);
                         cancel.setAction(MotionEvent.ACTION_CANCEL);
@@ -125,7 +136,7 @@ public final class IosPopupOpener {
                         if (button.getParent() != null) button.getParent().requestDisallowInterceptTouchEvent(true);
                         button.performClick();
                         Window current = window.get();
-                        if (current != null && current.getCallback() != this) {
+                        if (current != null && current.getCallback() != null && current.getCallback() != this) {
                             current.getCallback().dispatchTouchEvent(event);
                         }
                         return true;

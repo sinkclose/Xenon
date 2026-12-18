@@ -222,7 +222,7 @@ public class LinkActionView extends LinearLayout {
             fragment.showDialog(builder.create());
         });
 
-        optionsView.setOnClickListener(view -> {
+        optionsView.setOnClickListener(org.telegram.ui.Components.IosPopupOpener.listener(optionsView, view -> {
             if (actionBarPopupWindow != null) {
                 return;
             }
@@ -342,10 +342,11 @@ public class LinkActionView extends LinearLayout {
                     y += container.getPaddingTop();
                     x -= container.getPaddingLeft();
                 }
+                actionBarPopupWindow.setAnimationSource(optionsView);
                 actionBarPopupWindow.showAtLocation(container, 0, (int) (container.getMeasuredWidth() - layout.getMeasuredWidth() - AndroidUtilities.dp(16) + container.getX() + x), (int) (y + frameLayout.getMeasuredHeight() + container.getY()));
             }
 
-        });
+        }));
 
         frameLayout.setOnClickListener(new OnClickListener() {
             @Override

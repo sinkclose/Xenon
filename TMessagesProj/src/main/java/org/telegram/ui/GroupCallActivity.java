@@ -4719,7 +4719,6 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         accountSelectCell = new AccountSelectCell(context, true);
         accountSelectCell.setTag(R.id.fit_width_tag, 240);
         otherItem.addSubItem(user_item, accountSelectCell, LayoutHelper.WRAP_CONTENT, dp(48));
-        otherItem.setShowSubmenuByMove(false);
         ThemeBind.selectorBackground(accountSelectCell, Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_voipgroup_listSelector), 6, 6), null, ThemeBind.of(Theme.key_voipgroup_listSelector));
         everyoneItem = otherItem.addSubItem(eveyone_can_speak_item, 0, getString(R.string.VoipGroupAllCanSpeak), true);
         everyoneItem.updateSelectorBackground(true, false);

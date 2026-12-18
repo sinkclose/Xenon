@@ -162,6 +162,14 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
     private final Paint dimPaint = new Paint();
 
     private boolean opened;
+    private Runnable releaseGesture;
+
+    private void stopGesture() {
+        if (releaseGesture != null) {
+            releaseGesture.run();
+            releaseGesture = null;
+        }
+    }
     private boolean startFromPill;
     /** The pill the menu grows out of is glass: it becomes the menu's glass (a title has none, the glass fades in). */
     private boolean pillGlass;
@@ -265,6 +273,9 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
             ((ViewGroup) parent).bringChildToFront(this);
         }
         setVisibility(VISIBLE);
+        stopGesture();
+        releaseGesture = org.telegram.ui.Components.IosPopupGestureBridge.attachOverlay(
+                item != null ? item : bar.getMenuView(), content);
         opened = true;
         openedAt = SystemClock.uptimeMillis();
         reportShown(true);
@@ -285,6 +296,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
 
     /** Closes the menu: animated pours it back into the button, otherwise it disappears at once. */
     public void close(boolean animated) {
+        stopGesture();
         if (!opened && !animating) {
             return;
         }
@@ -331,6 +343,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
     }
 
     private void finish() {
+        stopGesture();
         if (glass != null) {
             glass.clearReservedBounds();
         }

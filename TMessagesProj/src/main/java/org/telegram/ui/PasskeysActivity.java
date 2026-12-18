@@ -294,6 +294,7 @@ public class PasskeysActivity extends BaseFragment {
                 subtitleView.setText(LocaleController.formatString(R.string.PasskeyCreatedOn, LocaleController.formatDateTime(passkey.date, false)));
             }
             optionsView.setOnClickListener(onOptions);
+            org.telegram.ui.Components.IosPopupOpener.install(optionsView);
             setWillNotDraw(!(needDivider = divider));
         }
 

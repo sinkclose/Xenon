@@ -2495,6 +2495,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             ScaleStateListAnimator.apply(optionsView);
             addView(optionsView, LayoutHelper.createFrame(42, 42, Gravity.TOP | Gravity.RIGHT, 0, 5, 5, 0));
             optionsView.setOnClickListener(onMenuClick);
+            org.telegram.ui.Components.IosPopupOpener.install(optionsView);
             optionsView.setVisibility(View.GONE);
 
             ribbon = new GiftSheet.Ribbon(context);

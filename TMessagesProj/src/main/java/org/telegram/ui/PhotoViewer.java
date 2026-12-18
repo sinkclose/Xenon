@@ -426,7 +426,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     private int mediaBlurStep = -1;
     private final Paint mediaFade = new Paint();
     private LinearGradient mediaGradient;
-    private static final int MEDIA_FADE_COLOR = 0x99000000;
+    private static final int MEDIA_FADE_COLOR = 0xb8000000;
+    private LinearGradient mediaBottomGradient;
 
     private void drawMediaFades(Canvas canvas) {
         if (!floatingMedia || actionBar.getVisibility() != View.VISIBLE || actionBar.getAlpha() <= 0f) return;
@@ -440,10 +441,12 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         depth = Math.min(depth, h);
         if (depth <= 0) return;
         if (mediaGradient == null) {
-            mediaGradient = new LinearGradient(0, 0, 0, 1, new int[] {MEDIA_FADE_COLOR, 0x56000000, 0},
+            mediaGradient = new LinearGradient(0, 0, 0, 1, new int[] {0x99000000, 0x56000000, 0},
                     new float[] {0, .45f, 1}, Shader.TileMode.CLAMP);
-            mediaFade.setShader(mediaGradient);
+            mediaBottomGradient = new LinearGradient(0, 0, 0, 1, new int[] {MEDIA_FADE_COLOR, 0x67000000, 0},
+                    new float[] {0, .45f, 1}, Shader.TileMode.CLAMP);
         }
+        mediaFade.setShader(mediaGradient);
         mediaFade.setAlpha(Math.round(255 * actionBar.getAlpha()));
         int save = canvas.save();
         canvas.scale(1, Math.min(depth, AndroidUtilities.statusBarHeight + dp(110)));
@@ -451,6 +454,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         canvas.restoreToCount(save);
         save = canvas.save();
         canvas.translate(0, h);
+        mediaFade.setShader(mediaBottomGradient);
         canvas.scale(1, -depth);
         canvas.drawRect(0, 0, w, 1, mediaFade);
         canvas.restoreToCount(save);
@@ -463,6 +467,17 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         containerView.addView(mediaActions, LayoutHelper.createFrame(-1, 100, Gravity.BOTTOM, 0, 0, 0, -15));
         mediaHeader.bind(0, FloatingMediaBar.Icon.BACK, getString(R.string.Back), v -> actionBarBackButton.performClick());
         mediaHeader.bind(2, FloatingMediaBar.Icon.MORE, getString(R.string.AccDescrMoreOptions), v -> menuItem.performClick());
+        // PhotoViewer has a separate WindowManager root, outside the activity's touch callback.
+        View more = mediaHeader.menuAnchor();
+        more.setOnLongClickListener(View::performClick);
+        more.setOnTouchListener((button, event) -> {
+            if (event.getActionMasked() == MotionEvent.ACTION_MOVE && event.getY() > button.getHeight()
+                    && !menuItem.isSubMenuShowing() && !videoItem.isSubMenuShowing()) {
+                button.cancelLongPress();
+                button.performClick();
+            }
+            return menuItem.forwardPopupTouch(event) || videoItem.forwardPopupTouch(event);
+        });
         mediaActions.bind(0, FloatingMediaBar.Icon.SHARE, getString(R.string.Forward),
                 v -> actionBar.getActionBarMenuOnItemClick().onItemClick(gallery_menu_send));
         mediaActions.bind(1, FloatingMediaBar.Icon.EDIT, getString(R.string.AccDescrPhotoEditor), v -> {

@@ -210,7 +210,7 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
                 getThemedColor(Theme.key_listSelector),
                 Theme.RIPPLE_MASK_CIRCLE_20DP
         ), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
-        inlineMoreItem.setOnClickListener(v -> {
+        inlineMoreItem.setOnClickListener(org.telegram.ui.Components.IosPopupOpener.listener(inlineMoreItem, v -> {
             ItemOptions.makeOptions(ChatAttachAlertGramLayout.this, resourcesProvider, inlineMoreItem)
                 .dontFocus()
                 .add(R.drawable.msg_addbot, getString(R.string.WalletDepositFunds), () -> {
@@ -224,7 +224,7 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
                 .setDimAlpha(0)
                 .translate(0, -dp(48))
                 .show();
-        });
+        }));
 //        addView(inlineMoreItem, LayoutHelper.createFrame(
 //                48,
 //                48,

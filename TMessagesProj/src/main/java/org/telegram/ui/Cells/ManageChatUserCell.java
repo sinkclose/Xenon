@@ -128,6 +128,7 @@ public class ManageChatUserCell extends FrameLayout implements Theme.Colorable {
             optionsButton.setScaleType(ImageView.ScaleType.CENTER);
             addView(optionsButton, LayoutHelper.createFrame(60, 64, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP));
             optionsButton.setOnClickListener(v -> delegate.onOptionsButtonCheck(ManageChatUserCell.this, true));
+            org.telegram.ui.Components.IosPopupOpener.install(optionsButton);
             optionsButton.setContentDescription(LocaleController.getString(R.string.AccDescrUserOptions));
         }
     }

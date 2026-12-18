@@ -565,6 +565,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
 
         public void setOnOptionsClick(OnClickListener listener) {
             optionsImageView.setOnClickListener(listener);
+            org.telegram.ui.Components.IosPopupOpener.install(optionsImageView);
         }
 
         private boolean dragging;

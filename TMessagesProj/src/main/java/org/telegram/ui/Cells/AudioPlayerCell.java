@@ -192,6 +192,7 @@ public class AudioPlayerCell extends FrameLayout implements DownloadController.F
         optionsButton.setImageResource(reorder ? R.drawable.list_reorder : R.drawable.ic_ab_other);
         optionsButton.setVisibility(reorder || onOptions != null ? View.VISIBLE : View.GONE);
         optionsButton.setOnClickListener(onOptions);
+        org.telegram.ui.Components.IosPopupOpener.install(optionsButton);
         optionsButton.setOnTouchListener(onReorderTouchListener);
         final TLRPC.Document document = messageObject.getDocument();
         final TLRPC.PhotoSize thumb = document != null ? FileLoader.getClosestPhotoSizeWithSize(document.thumbs, 90) : null;

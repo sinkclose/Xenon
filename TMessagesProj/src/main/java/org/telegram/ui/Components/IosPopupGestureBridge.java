@@ -8,7 +8,23 @@ import androidx.appcompat.view.WindowCallbackWrapper;
 
 
 /** Forward only the already-started source gesture; preserve the source's own touch listener. */
-final class IosPopupGestureBridge {
+public final class IosPopupGestureBridge {
+    /** Pill menus live in an overlay instead of a PopupWindow. Reuse its hit testing and scrolling. */
+    public static Runnable attachOverlay(View source, View content) {
+        if (source == null || !source.isAttachedToWindow()) return null;
+        IosPopupOpener.install(source);
+        int[] location = new int[2];
+        IosPopupInteraction interaction = new IosPopupInteraction(content, content::invalidate, false, false);
+        IosPopupGestureBridge bridge = new IosPopupGestureBridge(source, event -> {
+            content.getLocationOnScreen(location);
+            return interaction.touch(event, event.getRawX() - location[0], event.getRawY() - location[1], true);
+        });
+        return () -> {
+            bridge.release();
+            interaction.release();
+        };
+    }
+
     interface Handler { boolean touch(MotionEvent event); }
     private final Window window;
     private final Callback callback;
@@ -78,7 +94,7 @@ final class IosPopupGestureBridge {
             if (action == MotionEvent.ACTION_DOWN) continuing = false;
             if (active && continuing) {
                 boolean handled = handler.touch(event);
-                if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_POINTER_DOWN) {
                     continuing = false;
                     source.setPressed(false);
                     source.cancelLongPress();

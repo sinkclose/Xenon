@@ -102,6 +102,7 @@ public class ThemeCell extends FrameLayout {
 
     public void setOnOptionsClick(OnClickListener listener) {
         optionsButton.setOnClickListener(listener);
+        org.telegram.ui.Components.IosPopupOpener.install(optionsButton);
     }
 
     public TextView getTextView() {

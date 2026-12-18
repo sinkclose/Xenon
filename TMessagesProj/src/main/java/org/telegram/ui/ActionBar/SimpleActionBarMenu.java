@@ -98,6 +98,7 @@ public class SimpleActionBarMenu extends LinearLayout {
                 onItemClick(id);
             }
         });
+        if (icon == org.telegram.messenger.R.drawable.ic_ab_other) org.telegram.ui.Components.IosPopupOpener.install(item);
         if (title != null) {
             item.setContentDescription(title);
         }

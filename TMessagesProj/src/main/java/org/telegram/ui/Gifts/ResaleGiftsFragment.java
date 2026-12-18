@@ -302,11 +302,11 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
             .setRadius(dp(23))
             .setPadding(dp(BalancePill.GLASS_PADDING_DP)));
         ScaleStateListAnimator.apply(balanceView);
-        balanceView.setOnClickListener(v -> {
+        balanceView.setOnClickListener(org.telegram.ui.Components.IosPopupOpener.listener(balanceView, v -> {
             if (simpleActionBar.isSearchFieldVisible()) return;
             final ItemOptions options = ItemOptions.makeOptions(this, balanceView);
             balanceView.open(options, this::presentFragment, () -> showPillMenu(balanceView, balanceView.getContent(), false, options));
-        });
+        }));
         balanceView.setOnWidthChanged(width -> simpleActionBar.setTitleMinSideInset(width + dp(6)));
         simpleActionBar.addView(balanceView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 46 + BalancePill.GLASS_PADDING_DP * 2, Gravity.RIGHT));
         // the search's close button grows out of the balance
@@ -411,16 +411,16 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
 
         collectionsButton = new Filter(context, resourceProvider, true);
         addFilterPill(collectionsButton, false);
-        collectionsButton.setOnClickListener(v -> {
+        collectionsButton.setOnClickListener(org.telegram.ui.Components.IosPopupOpener.listener(collectionsButton, v -> {
             if (!filtersShown) return;
             showCollectionsMenu();
-        });
+        }));
         updateCollectionsButton();
 
         sortButton = new Filter(context, resourceProvider, true);
         sortButton.setSorting(list.getSorting());
         addFilterPill(sortButton, false);
-        sortButton.setOnClickListener(v -> {
+        sortButton.setOnClickListener(org.telegram.ui.Components.IosPopupOpener.listener(sortButton, v -> {
             if (!filtersShown) return;
             final ItemOptions options = ItemOptions.makeOptions(this, sortButton)
                 .add(R.drawable.menu_sort_value, getString(ResaleGiftsList.Sorting.BY_PRICE.buttonStringResId), () -> {
@@ -473,12 +473,12 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
                 .setOnTopOfScrim()
                 .translate(0, dp(-8));
             showFilterMenu(sortButton, options);
-        });
+        }));
 
         modelButton = new Filter(context, resourceProvider, true);
         modelButton.setValue(getString(R.string.Gift2AttributeModel));
         addFilterPill(modelButton, false);
-        modelButton.setOnClickListener(v -> {
+        modelButton.setOnClickListener(org.telegram.ui.Components.IosPopupOpener.listener(modelButton, v -> {
             if (!filtersShown) return;
             if (list.modelAttributes.isEmpty()) return;
             final ItemOptions ie = ItemOptions.makeOptions(this, modelButton, false, true)
@@ -592,12 +592,12 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
             }
             ie.addView(listView);
             showFilterMenu(modelButton, ie);
-        });
+        }));
 
         backdropButton = new Filter(context, resourceProvider, true);
         backdropButton.setValue(getString(R.string.Gift2AttributeBackdrop));
         addFilterPill(backdropButton, false);
-        backdropButton.setOnClickListener(v -> {
+        backdropButton.setOnClickListener(org.telegram.ui.Components.IosPopupOpener.listener(backdropButton, v -> {
             if (!filtersShown) return;
             if (list.backdropAttributes.isEmpty()) return;
             final ItemOptions ie = ItemOptions.makeOptions(this, backdropButton, false, true)
@@ -711,12 +711,12 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
             }
             ie.addView(listView);
             showFilterMenu(backdropButton, ie);
-        });
+        }));
 
         patternButton = new Filter(context, resourceProvider, true);
         patternButton.setValue(getString(R.string.Gift2AttributeSymbol));
         addFilterPill(patternButton, true);
-        patternButton.setOnClickListener(v -> {
+        patternButton.setOnClickListener(org.telegram.ui.Components.IosPopupOpener.listener(patternButton, v -> {
             if (!filtersShown) return;
             if (list.patternAttributes.isEmpty()) return;
             final ItemOptions ie = ItemOptions.makeOptions(this, patternButton, false, true)
@@ -830,7 +830,7 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
             }
             ie.addView(listView);
             showFilterMenu(patternButton, ie);
-        });
+        }));
 
         fireworksOverlay = new FireworksOverlay(getContext());
         fragmentView.addView(fireworksOverlay, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));

@@ -228,6 +228,20 @@ public class ActionBarMenuItem extends FrameLayout {
     private boolean measurePopup = true;
     private boolean forceSmoothKeyboard;
     private boolean showSubmenuByMove = true;
+    private boolean menuOnLongClick;
+    private boolean lazyShownFromBottom;
+
+    /** For speed controls a tap cycles values, while a hold or drag opens the menu. */
+    public void setSubMenuLongClickListener(OnLongClickListener listener) {
+        menuOnLongClick = listener != null;
+        setOnLongClickListener(listener);
+    }
+
+    private boolean crossedMenuEdge(float y) {
+        // Lazy items have no layout until the first open.
+        boolean fromBottom = popupLayout == null ? lazyShownFromBottom : popupLayout.shownFromBottom;
+        return fromBottom ? y < 0 : y > getHeight();
+    }
     private ArrayList<FiltersView.MediaFilterData> currentSearchFilters = new ArrayList<>();
     private int selectedFilterIndex = -1;
     private final AnimationNotificationsLocker notificationsLocker = new AnimationNotificationsLocker();
@@ -329,12 +343,35 @@ public class ActionBarMenuItem extends FrameLayout {
         if (fadeSave != -1) canvas.restoreToCount(fadeSave);
     }
 
+    /** Continue a press from a proxy button hosted outside the activity window. */
+    public boolean forwardPopupTouch(MotionEvent event) {
+        return popupWindow != null && popupWindow.isShowing()
+                && event.getActionMasked() != MotionEvent.ACTION_DOWN && popupWindow.forwardIosTouch(event);
+    }
+
+    private void openSubMenuByGesture() {
+        cancelShowMenuByLongPress();
+        cancelLongPress();
+        if (!isEnabled() || !isAttachedToWindow() || isSubMenuShowing()) return;
+        if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+        // Use the same permission checks and dynamic menu preparation as a tap.
+        if (menuOnLongClick) performLongClick();
+        else if (hasOnClickListeners()) performClick();
+        else toggleSubMenu();
+        subMenuOpenedByGesture = isSubMenuShowing();
+    }
+
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        if (event.getActionMasked() == MotionEvent.ACTION_CANCEL) AndroidUtilities.cancelRunOnUIThread(showMenuRunnable);
-        if (popupWindow != null && popupWindow.isShowing()
-                && event.getActionMasked() != MotionEvent.ACTION_DOWN && popupWindow.forwardIosTouch(event)) {
-            AndroidUtilities.cancelRunOnUIThread(showMenuRunnable);
+        if (event.getActionMasked() == MotionEvent.ACTION_CANCEL || event.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN) {
+            cancelShowMenuByLongPress();
+        }
+        if (forwardPopupTouch(event)) {
+            cancelShowMenuByLongPress();
+            if (event.getActionMasked() == MotionEvent.ACTION_CANCEL || event.getActionMasked() == MotionEvent.ACTION_UP) {
+                setPressed(false);
+                subMenuOpenedByGesture = false;
+            }
             return true;
         }
         // a sub menu in the overlay of the screen opens on a long press and takes the rest of that gesture:
@@ -345,21 +382,11 @@ public class ActionBarMenuItem extends FrameLayout {
         final boolean popupShown = popupWindow != null && popupWindow.isShowing();
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
             subMenuOpenedByGesture = false;
-            if (hasSubMenu() && !popupShown && !overlayShown) {
+            if (hasSubMenu() && !popupShown && !overlayShown && !menuOnLongClick) {
                 cancelShowMenuByLongPress();
                 showMenuRunnable = () -> {
-                    showMenuRunnable = null;
-                    if (getParent() != null) {
-                        getParent().requestDisallowInterceptTouchEvent(true);
-                    }
-                    if (overlayMenu) {
-                        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                    }
-                    if (hasOnClickListeners()) performClick();
-                    else {
-                        toggleSubMenu();
-                        subMenuOpenedByGesture = true;
-                    }
+                    if (overlayMenu) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                    openSubMenuByGesture();
                 };
                 AndroidUtilities.runOnUIThread(showMenuRunnable, overlayMenu ? ViewConfiguration.getLongPressTimeout() : 200);
             }
@@ -367,13 +394,9 @@ public class ActionBarMenuItem extends FrameLayout {
             if (showMenuRunnable != null && !isInside(event, ViewConfiguration.get(getContext()).getScaledTouchSlop())) {
                 cancelShowMenuByLongPress();
             }
-            if (showSubmenuByMove && !overlayMenu && hasSubMenu() && !popupShown) {
-                if ((event.getY() > getHeight() && !popupLayout.shownFromBottom) || (event.getY() < 0 && popupLayout.shownFromBottom)) {
-                    if (getParent() != null) {
-                        getParent().requestDisallowInterceptTouchEvent(true);
-                    }
-                    toggleSubMenu();
-                    subMenuOpenedByGesture = true;
+            if (showSubmenuByMove && hasSubMenu() && !popupShown && !overlayShown) {
+                if (crossedMenuEdge(event.getY())) {
+                    openSubMenuByGesture();
                     return true;
                 }
             } else if ((showSubmenuByMove || subMenuOpenedByGesture) && (popupShown || overlayShown)) {
@@ -387,10 +410,10 @@ public class ActionBarMenuItem extends FrameLayout {
                 final View selected = selectedMenuView;
                 final Object tag = selected.getTag();
                 selectedMenuView = null;
-                if (!(tag instanceof Integer)) {
-                    // a row with an action of its own, e.g. opening a nested page of the menu, which stays open
-                    selected.performClick();
-                } else {
+                if (selected.hasOnClickListeners()) {
+                    // Honor the row's normal dismissal policy, including nested pages.
+                    if (selected.isEnabled() && selected.isShown()) selected.performClick();
+                } else if (tag instanceof Integer) {
                     if (parentMenu != null) {
                         parentMenu.onItemClick((Integer) tag);
                     } else if (delegate != null) {
@@ -428,6 +451,12 @@ public class ActionBarMenuItem extends FrameLayout {
         return super.onTouchEvent(event);
     }
 
+    @Override
+    protected void onDetachedFromWindow() {
+        cancelShowMenuByLongPress();
+        super.onDetachedFromWindow();
+    }
+
     private void cancelShowMenuByLongPress() {
         if (showMenuRunnable != null) {
             AndroidUtilities.cancelRunOnUIThread(showMenuRunnable);
@@ -444,15 +473,15 @@ public class ActionBarMenuItem extends FrameLayout {
 
     /** Presses the item of the open sub menu under the finger of a gesture on this button. */
     private void selectMenuViewUnder(MotionEvent event) {
-        getLocationOnScreen(location);
-        final float screenX = event.getX() + location[0];
-        final float screenY = event.getY() + location[1];
+        if (popupLayout == null) return;
+        final float screenX = event.getRawX();
+        final float screenY = event.getRawY();
         selectedMenuView = null;
         for (int a = 0; a < popupLayout.getItemsCount(); a++) {
             View child = popupLayout.getItemAt(a);
             Object tag = child.getTag();
             // the items of the menu, and rows with an action of their own (a nested page)
-            if (tag instanceof Integer ? (Integer) tag >= 100 : !child.hasOnClickListeners()) {
+            if (!(tag instanceof Integer) && !child.hasOnClickListeners()) {
                 continue;
             }
             // the items are in a scrolled list inside the popup: relative to their own parent
@@ -461,7 +490,7 @@ public class ActionBarMenuItem extends FrameLayout {
             final float x = screenX - location[0];
             final float y = screenY - location[1];
             child.getHitRect(rect);
-            if (child.getVisibility() != VISIBLE || !rect.contains((int) x, (int) y)) {
+            if (!child.isEnabled() || child.getVisibility() != VISIBLE || !rect.contains((int) x, (int) y)) {
                 child.setPressed(false);
                 child.setSelected(false);
                 if (Build.VERSION.SDK_INT == 21 && child.getBackground() != null) {
@@ -531,6 +560,7 @@ public class ActionBarMenuItem extends FrameLayout {
         rect = new Rect();
         location = new int[2];
         popupLayout = new ActionBarPopupWindow.ActionBarPopupWindowLayout(getContext(), R.drawable.popup_fixed_alert4, resourcesProvider, ActionBarPopupWindow.ActionBarPopupWindowLayout.FLAG_USE_SWIPEBACK);
+        if (lazyShownFromBottom) popupLayout.setShownFromBottom(true);
 
         if (subMenuFactory != null) {
             popupLayout.setBackground(subMenuFactory.create(popupLayout, true)
@@ -565,6 +595,7 @@ public class ActionBarMenuItem extends FrameLayout {
     }
 
     public void setShowedFromBottom(boolean value) {
+        lazyShownFromBottom = value;
         if (popupLayout == null) {
             return;
         }
