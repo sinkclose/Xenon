@@ -18,6 +18,10 @@ public final class JsonMessageDisplay extends MessageObject {
         attachPathExists = source.attachPathExists;
     }
 
+    public boolean hasLocalReply() {
+        return messageOwner.reply_to != source.messageOwner.reply_to;
+    }
+
     public static MessageObject original(MessageObject message) {
         return message instanceof JsonMessageDisplay display ? display.source : message;
     }

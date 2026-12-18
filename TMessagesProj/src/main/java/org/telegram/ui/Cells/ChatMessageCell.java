@@ -319,6 +319,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     // primary message for group
     // contains caption, reactions etc for all group
     public MessageObject getPrimaryMessageObject() {
+        return zxc.iconic.xenon.tlv.JsonMessageDisplay.original(getPrimaryDisplayMessage());
+    }
+
+    private MessageObject getPrimaryDisplayMessage() {
         MessageObject messageObject = null;
         if (currentMessageObject != null && currentMessagesGroup != null && currentMessageObject.hasValidGroupId()) {
             messageObject = currentMessagesGroup.findPrimaryMessageObject();
@@ -8630,7 +8634,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     try {
                         captionFullWidth = widthForCaption;
                         widthForCaption -= getExtraTextX() * 2;
-                        captionLayout = new MessageObject.TextLayoutBlocks(getPrimaryMessageObject(), currentCaption, Theme.chat_msgTextPaint, widthForCaption);
+                        captionLayout = new MessageObject.TextLayoutBlocks(getPrimaryDisplayMessage(), currentCaption, Theme.chat_msgTextPaint, widthForCaption);
                         captionLayout.bounceFrom(prevCaptionLayout);
                         captionWidth = captionLayout.textWidth;
                         captionHeight = captionLayout.textHeight();
@@ -8789,7 +8793,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                         currentCaption = messageObject.caption;
                         if (!TextUtils.isEmpty(currentCaption)) {
                             try {
-                                captionLayout = new MessageObject.TextLayoutBlocks(getPrimaryMessageObject(), currentCaption, Theme.chat_msgTextPaint, captionFullWidth);
+                                captionLayout = new MessageObject.TextLayoutBlocks(getPrimaryDisplayMessage(), currentCaption, Theme.chat_msgTextPaint, captionFullWidth);
                                 captionLayout.bounceFrom(prevCaptionLayout);
                                 updateSeekBarWaveformWidth(null);
                             } catch (Exception e) {
@@ -9612,7 +9616,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                         try {
                             captionFullWidth = widthForCaption;
                             widthForCaption -= getExtraTextX() * 2;
-                            captionLayout = new MessageObject.TextLayoutBlocks(getPrimaryMessageObject(), currentCaption, Theme.chat_msgTextPaint, widthForCaption);
+                            captionLayout = new MessageObject.TextLayoutBlocks(getPrimaryDisplayMessage(), currentCaption, Theme.chat_msgTextPaint, widthForCaption);
                             captionLayout.bounceFrom(prevCaptionLayout);
                             if (fixPhotoWidth) {
                                 captionWidth = captionLayout.textWidth;
@@ -10066,7 +10070,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     }
                     try {
                         captionFullWidth = widthForCaption;
-                        captionLayout = new MessageObject.TextLayoutBlocks(getPrimaryMessageObject(), currentCaption, Theme.chat_msgTextPaint, widthForCaption);
+                        captionLayout = new MessageObject.TextLayoutBlocks(getPrimaryDisplayMessage(), currentCaption, Theme.chat_msgTextPaint, widthForCaption);
                         captionLayout.bounceFrom(prevCaptionLayout);
                         updateSeekBarWaveformWidth(null);
                     } catch (Exception e) {
@@ -15826,7 +15830,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     void measureTime(MessageObject messageObject) {
         CharSequence signString;
-        MessageObject primaryMessageObject = getPrimaryMessageObject();
+        MessageObject primaryMessageObject = getPrimaryDisplayMessage();
         long fromId = messageObject.getFromChatId();
         if (messageObject.scheduled) {
             signString = null;
@@ -17166,7 +17170,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 }
             }
         } else if ((!isThreadChat || messageObject.isQuickReply() || isMonoForum) && messageObject.getReplyMsgId() != 0 && !messageObject.isGiveawayResults() && !messageObject.isRepostPreview) {
-            if (!(messageObject.replyMessageObject != null && (messageObject.replyMessageObject.messageOwner instanceof TLRPC.TL_messageEmpty ||  messageObject.replyMessageObject.messageOwner != null && messageObject.replyMessageObject.messageOwner.action instanceof TLRPC.TL_messageActionTopicCreate)) && (delegate == null || delegate.doNotShowLoadingReply(messageObject))) {
+            boolean localReply = messageObject instanceof zxc.iconic.xenon.tlv.JsonMessageDisplay display && display.hasLocalReply();
+            if (localReply || !(messageObject.replyMessageObject != null && (messageObject.replyMessageObject.messageOwner instanceof TLRPC.TL_messageEmpty ||  messageObject.replyMessageObject.messageOwner != null && messageObject.replyMessageObject.messageOwner.action instanceof TLRPC.TL_messageActionTopicCreate)) && (delegate == null || delegate.doNotShowLoadingReply(messageObject))) {
                 if (isSideMenued && !drawBackground || !messageObject.isAnyKindOfSticker() && messageObject.type != MessageObject.TYPE_ROUND_VIDEO) {
                     // As tall as the loaded reply's header: the message doesn't move when the reply arrives.
                     namesOffset += dp(20) + (Theme.chat_replyTextPaint.getTextSize() + Theme.chat_replyNamePaint.getTextSize());
@@ -17183,7 +17188,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     maxWidth += dp(13);
                 }
 
-                replyNameLayout = new StaticLayout(getString("Loading", R.string.Loading), Theme.chat_replyNamePaint, maxWidth + dp(6), Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false);
+                replyNameLayout = new StaticLayout(localReply ? "#" + messageObject.getReplyMsgId() : getString("Loading", R.string.Loading), Theme.chat_replyNamePaint, maxWidth + dp(6), Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false);
                 if (replyNameLayout.getLineCount() > 0) {
                     replyNameWidth += (int) Math.ceil(replyNameLayout.getLineWidth(0)) + dp(8);
                     replyNameOffset = (int) replyNameLayout.getLineLeft(0);
