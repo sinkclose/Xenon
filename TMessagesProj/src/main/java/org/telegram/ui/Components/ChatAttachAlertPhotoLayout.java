@@ -918,7 +918,6 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
 
             @Override
             public void onScrollStateChanged(RecyclerView recyclerView, int newState) {
-                if (!isHidden) parentAlert.onGalleryScrollStateChanged(newState != RecyclerView.SCROLL_STATE_IDLE);
                 if (newState == RecyclerView.SCROLL_STATE_IDLE) {
                     int offset = parentAlert.getSheetHeaderOffset();
                     int backgroundPaddingTop = parentAlert.getBackgroundPaddingTop();
@@ -966,25 +965,6 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
             }
         };
         layoutManager.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
-            // V2 has uniform photo rows followed by one full-width spacer. Avoid
-            // scanning the whole prefix on every layout and accessibility query.
-            private boolean regularGrid(int spans) {
-                return incrementalGallery && mediaEnabled && !noGalleryPermissions && !adapter.needCamera
-                        && spans == itemSize * itemsPerRow + dp(GAP) * (itemsPerRow - 1);
-            }
-
-            @Override
-            public int getSpanIndex(int position, int spans) {
-                if (!regularGrid(spans)) return super.getSpanIndex(position, spans);
-                return position == adapter.itemsCount - 1 ? 0 : position % itemsPerRow * (itemSize + dp(GAP));
-            }
-
-            @Override
-            public int getSpanGroupIndex(int position, int spans) {
-                if (!regularGrid(spans)) return super.getSpanGroupIndex(position, spans);
-                return position == adapter.itemsCount - 1 ? (position + itemsPerRow - 1) / itemsPerRow : position / itemsPerRow;
-            }
-
             @Override
             public int getSpanSize(int position) {
                 if (position == adapter.itemsCount - 1 || (noGalleryPermissions || (adapter.needCamera && selectedAlbumEntry == galleryAlbumEntry && noCameraPermissions)) && position == 0) {
@@ -2058,16 +2038,6 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
             dropDown.setCompoundDrawablesWithIntrinsicBounds(null, null, null, null);
         } else {
             dropDown.setCompoundDrawablesWithIntrinsicBounds(null, null, dropDownDrawable, null);
-        }
-        albumButtonsDirty = true;
-        updateHeaderTitle(false);
-    }
-
-    private boolean albumButtonsDirty;
-    private void showAlbumMenu() {
-        // V2 publishes multiple snapshots while opening. Only build the menu the user opens.
-        if (albumButtonsDirty) {
-            albumButtonsDirty = false;
             for (int a = 0, N = dropDownAlbums.size(); a < N; a++) {
                 GalleryAlbum album = dropDownAlbums.get(a);
                 AlbumButton btn = new AlbumButton(getContext(), photoPool.get(album.cover), album.name, album.size(), resourcesProvider);
@@ -2080,10 +2050,9 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                 });
             }
         }
-        openAlbums.run();
+        updateHeaderTitle(false);
     }
 
-    private final Runnable albumTitleClick = this::showAlbumMenu;
     private final Runnable openAlbums = () -> {
         if (zxc.iconic.xenon.NekoConfig.iosPopups || zxc.iconic.xenon.NekoConfig.material3Popups) {
             dropDownContainer.toggleCenteredSubMenu(parentAlert.simpleActionBar.getTitleTextView());
@@ -2103,7 +2072,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         final ChatAttachAlert.HeaderSpec spec = super.getHeaderSpec();
         spec.title = dropDown != null ? dropDown.getText() : null;
         final boolean albums = dropDownAlbums != null && !dropDownAlbums.isEmpty();
-        spec.titleClick = albums ? albumTitleClick : null;
+        spec.titleClick = albums ? openAlbums : null;
         parentAlert.fillPhotoHeaderSpec(spec, false);
         return spec;
     }
@@ -2831,31 +2800,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
     /** More inserted and removed rows than this: the grid is rebound as a whole instead of animating each change. */
     private static final int GALLERY_DIFF_LIMIT = 300;
 
-    private static boolean extendsAlbum(GalleryAlbum before, GalleryAlbum after) {
-        if (before == null || !before.sameAlbum(after) || before.items.length > after.items.length) return false;
-        // A single query reuses its GalleryItem instances. A rescan or reorder takes the normal diff path.
-        for (int i = 0; i < before.items.length; i++) {
-            if (before.items[i] != after.items[i]) return false;
-        }
-        return true;
-    }
-
     private void applyGallery(GallerySnapshot current) {
-        GalleryAlbum next = galleryAlbum(current);
-        if (incrementalGallery && selectedAlbumEntry == galleryAlbumEntry && mediaEnabled && !noGalleryPermissions
-                && extendsAlbum(galleryAlbumEntry, next)) {
-            int gridCount = adapter.getItemCount();
-            int stripCount = cameraAttachAdapter.getItemCount();
-            gallery = current;
-            photoPool.sync(current, entry -> selectedPhotos.containsValue(entry));
-            galleryAlbumEntry = selectedAlbumEntry = next;
-            loading = false;
-            progressView.showTextView();
-            adapter.notifyGalleryAppended(gridCount);
-            cameraAttachAdapter.notifyGalleryAppended(stripCount);
-            updateAlbumsDropDown();
-            return;
-        }
         final GalleryAlbum oldSelected = selectedAlbumEntry;
         final boolean selectedWasGallery = selectedAlbumEntry == galleryAlbumEntry;
         final Object[] oldKeys = adapter.itemKeys();
@@ -4379,7 +4324,6 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
 
     @Override
     public void onHide() {
-        parentAlert.onGalleryScrollStateChanged(false);
         isHidden = true;
         // the preview of the selected photos is still the gallery: the camera only pauses there; another tab releases it
         final boolean releaseCamera = !(parentAlert.getNextAttachLayout() instanceof ChatAttachAlertPhotoLayoutPreview) && !cameraOpened;

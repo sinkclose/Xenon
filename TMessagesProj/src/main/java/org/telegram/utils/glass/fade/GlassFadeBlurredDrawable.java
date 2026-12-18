@@ -204,19 +204,6 @@ public class GlassFadeBlurredDrawable extends GlassDrawable {
 
     private boolean blurAllowed = true;
     private float edgeRadius = -1f;
-    private boolean shareBlurDuringMotion;
-
-    /** Keep the configured edge effect intact for the first stationary frame. */
-    public void setShareBlurDuringMotion(boolean share) {
-        if (shareBlurDuringMotion == share) return;
-        shareBlurDuringMotion = share;
-        shaderDirty = true;
-        invalidateSelf();
-    }
-
-    private boolean useSharedBlur() {
-        return edgeRadius < 0f || (shareBlurDuringMotion && edgeRadius > 0f);
-    }
     private int edgePixelation = 1, edgeSamples;
     private GlassSourceRenderNode edgeNode;
 
@@ -234,7 +221,7 @@ public class GlassFadeBlurredDrawable extends GlassDrawable {
 
     @RequiresApi(31)
     private void drawEdgeSource(Canvas canvas, RectF bounds) {
-        if (useSharedBlur()) {
+        if (edgeRadius < 0f) {
             source.draw(canvas, bounds.left, bounds.top, bounds.right, bounds.bottom);
             return;
         }
@@ -368,7 +355,7 @@ public class GlassFadeBlurredDrawable extends GlassDrawable {
     }
 
     private boolean canDrawDownsampled() {
-        if (!useSharedBlur()) return false;
+        if (edgeRadius >= 0f) return false;
         final boolean supported = downsampledSource != null
                 && downsampledSource.isDownsampledSourceSupported()
                 && downsampledSource.getDownsample() > 0;
