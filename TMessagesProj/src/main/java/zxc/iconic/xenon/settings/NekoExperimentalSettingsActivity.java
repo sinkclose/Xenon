@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.Locale;
 
 import zxc.iconic.xenon.Extra;
+import zxc.iconic.xenon.tlv.JsonActivity;
 import zxc.iconic.xenon.NekoConfig;
 import zxc.iconic.xenon.osu.OsuLocalCache;
 import zxc.iconic.xenon.osu.OsuSkinStore;
@@ -44,6 +45,7 @@ public class NekoExperimentalSettingsActivity extends BaseNekoSettingsActivity {
     private final int osuBackgroundDimRow=rowId++,osuBackgroundBlurRow=rowId++,osuBackgroundParallaxRow=rowId++,osuSkinRow=rowId++;
     private static final int OSU_SKIN_PICKER=49422;
     private boolean importingOsuSkin;
+    private final int resetJsonOverridesRow = rowId++;
 
     private void chooseOsuSkin(){
         java.util.List<java.io.File> skins=OsuSkinStore.list();
@@ -207,6 +209,8 @@ public class NekoExperimentalSettingsActivity extends BaseNekoSettingsActivity {
         items.add(TextSettingsCellFactory.of(deleteAccountRow, LocaleController.getString(R.string.DeleteAccount), "").slug("deleteAccount").red());
         items.add(UItem.asShadow(null));
 
+        items.add(TextSettingsCellFactory.of(resetJsonOverridesRow, LocaleController.getString(R.string.ResetAllJsonOverrides))
+                .slug("resetAllJsonOverrides").red());
         items.add(TextSettingsCellFactory.of(logcatRow, "Logcat", "").slug("logcat"));
         items.add(UItem.asShadow(null));
     }
@@ -217,7 +221,14 @@ public class NekoExperimentalSettingsActivity extends BaseNekoSettingsActivity {
             return;
         }
         int id = item.id;
-        if(id==osuSkinRow){
+        if (id == resetJsonOverridesRow) {
+            showDialog(new AlertDialog.Builder(getParentActivity(), resourcesProvider)
+                    .setTitle(LocaleController.getString(R.string.ResetAllJsonOverrides))
+                    .setMessage(LocaleController.getString(R.string.ResetAllJsonOverridesConfirm))
+                    .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                    .setPositiveButton(LocaleController.getString(R.string.Reset), (dialog, which) -> JsonActivity.resetAllOverrides())
+                    .create());
+        } else if(id==osuSkinRow){
             chooseOsuSkin();
         } else if (id == osuClearLocalFilesRow) {
             refreshOsuCache(true);

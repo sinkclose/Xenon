@@ -1,6 +1,8 @@
 package zxc.iconic.xenon.tlv;
 
 import android.content.Context;
+import android.content.SharedPreferences;
+import android.text.InputType;
 import android.graphics.Canvas;
 import android.graphics.DashPathEffect;
 import android.graphics.Paint;
@@ -24,8 +26,10 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonPrimitive;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.Emoji;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
@@ -34,7 +38,9 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.EditTextBoldCursor;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.ForegroundColorSpanThemable;
@@ -55,29 +61,70 @@ import zxc.iconic.xenon.settings.BaseNekoSettingsActivity;
 
 public class JsonActivity extends BaseNekoSettingsActivity {
 
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Gson GSON = new GsonBuilder().serializeNulls().setPrettyPrinting().create();
 
-    private final JsonElement jsonElement;
+    private final JsonElement source;
+    private final String documentKey;
+    private JsonElement jsonElement;
+    private JsonOverrides overrides;
+    private String saved;
 
     private final List<Node> allNodes = new ArrayList<>();
     private final List<Integer> visibleNodeIndexes = new ArrayList<>();
 
-    public JsonActivity(JsonElement element) {
-        jsonElement = element;
-        visit(element, null, 0, false);
+    private static SharedPreferences preferences() {
+        return ApplicationLoader.applicationContext.getSharedPreferences("json_overrides", Context.MODE_PRIVATE);
     }
 
-    private void visit(JsonElement element, String key, int depth, boolean trailingComma) {
-        if (element == null || element.isJsonNull()) {
-            allNodes.add(new Node(depth, key, "null", Node.Type.VALUE_NULL, trailingComma));
-            return;
-        }
+    public static void resetAllOverrides() {
+        preferences().edit().clear().apply();
+    }
 
-        if (element.isJsonPrimitive()) {
-            var p = element.getAsJsonPrimitive();
-            var type = p.isString() ? Node.Type.VALUE_STRING : p.isBoolean() ? Node.Type.VALUE_BOOLEAN : Node.Type.VALUE_NUMBER;
-            allNodes.add(new Node(depth, key, p.getAsString(), type, trailingComma));
-            return;
+    public JsonActivity(JsonElement element, String documentKey) {
+        this.source = element;
+        this.documentKey = documentKey;
+        load(preferences().getString(documentKey, null));
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        String current = preferences().getString(documentKey, null);
+        if (!android.text.TextUtils.equals(current, saved)) load(current);
+    }
+
+    private void load(String current) {
+        saved = current;
+        overrides = new JsonOverrides(saved);
+        rebuildTree();
+    }
+
+    private void rebuildTree() {
+        // Editing leaves never changes the node order. Keep collapsed subtrees closed.
+        var collapsed = new ArrayList<Integer>();
+        for (int i = 0; i < allNodes.size(); i++) {
+            if (!allNodes.get(i).expanded) collapsed.add(i);
+        }
+        allNodes.clear();
+        // A profile may be displayed alone or as [peer, peerFull].
+        String root = source.isJsonObject() && (documentKey.contains("/user/") || documentKey.contains("/chat/")) ? "/0" : "";
+        jsonElement = visit(source.deepCopy(), null, 0, false, root);
+        for (int index : collapsed) allNodes.get(index).expanded = false;
+        if (listView != null) listView.adapter.update(false);
+    }
+
+    private JsonElement visit(JsonElement element, String key, int depth, boolean trailingComma, String path) {
+        if (element.isJsonNull() || element.isJsonPrimitive()) {
+            var value = overrides.get(path, element);
+            var p = value.isJsonNull() ? null : value.getAsJsonPrimitive();
+            var type = p == null ? Node.Type.VALUE_NULL : p.isString() ? Node.Type.VALUE_STRING :
+                    p.isBoolean() ? Node.Type.VALUE_BOOLEAN : Node.Type.VALUE_NUMBER;
+            var node = new Node(depth, key, p == null ? "null" : p.getAsString(), type, trailingComma);
+            node.path = path;
+            node.original = element;
+            node.overridden = value != element;
+            allNodes.add(node);
+            return value;
         }
 
         if (element.isJsonObject()) {
@@ -98,7 +145,8 @@ public class JsonActivity extends BaseNekoSettingsActivity {
             var iterator = obj.entrySet().iterator();
             while (iterator.hasNext()) {
                 var entry = iterator.next();
-                visit(entry.getValue(), entry.getKey(), depth + 1, iterator.hasNext());
+                entry.setValue(visit(entry.getValue(), entry.getKey(), depth + 1, iterator.hasNext(),
+                        JsonOverrides.child(path, entry.getKey())));
             }
 
             var end = new Node(
@@ -112,7 +160,7 @@ public class JsonActivity extends BaseNekoSettingsActivity {
 
             allNodes.add(end);
 
-            return;
+            return element;
         }
 
         if (element.isJsonArray()) {
@@ -132,7 +180,7 @@ public class JsonActivity extends BaseNekoSettingsActivity {
 
             var size = array.size();
             for (var i = 0; i < size; i++) {
-                visit(array.get(i), null, depth + 1, i < size - 1);
+                array.set(i, visit(array.get(i), null, depth + 1, i < size - 1, path + "/" + i));
             }
 
             var end = new Node(
@@ -146,6 +194,7 @@ public class JsonActivity extends BaseNekoSettingsActivity {
 
             allNodes.add(end);
         }
+        return element;
     }
 
     private void rebuildVisible() {
@@ -195,6 +244,10 @@ public class JsonActivity extends BaseNekoSettingsActivity {
     @Override
     protected void onItemClick(UItem item, View view, int position, float x, float y) {
         var node = (Node) item.object;
+        if (node.original != null) {
+            edit(node);
+            return;
+        }
         if (node.type == Node.Type.ARRAY_START || node.type == Node.Type.OBJECT_START) {
             node.expanded = !node.expanded;
             listView.adapter.update(true);
@@ -205,6 +258,70 @@ public class JsonActivity extends BaseNekoSettingsActivity {
         }
     }
 
+    private void save(Node node, JsonPrimitive value) {
+        overrides.put(node.path, node.original, value);
+        saved = overrides.serialize();
+        preferences().edit().putString(documentKey, saved).apply();
+        rebuildTree();
+    }
+
+    private void edit(Node node) {
+        if (node.type == Node.Type.VALUE_BOOLEAN) {
+            save(node, new JsonPrimitive(!Boolean.parseBoolean(node.value)));
+            return;
+        }
+        var context = getParentActivity();
+        if (context == null) return;
+        var input = new EditTextBoldCursor(context);
+        input.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
+        input.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        input.setMaxLines(8);
+        if (JsonOverrides.integer(node.original)) {
+            input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_SIGNED);
+        } else if (node.type == Node.Type.VALUE_NUMBER) {
+            input.setKeyListener(android.text.method.DigitsKeyListener.getInstance("0123456789-+.eE,"));
+            input.setRawInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_SIGNED | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        } else {
+            input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        }
+        input.setText(node.type == Node.Type.VALUE_NULL ? "" : node.value);
+        input.selectAll();
+        var content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int padding = AndroidUtilities.dp(24);
+        content.setPadding(padding, 0, padding, AndroidUtilities.dp(8));
+        content.addView(input, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        var submit = new TextView(context);
+        submit.setText(LocaleController.getString(R.string.Save));
+        submit.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        submit.setTextColor(Theme.getColor(Theme.key_dialogButton, resourcesProvider));
+        submit.setGravity(Gravity.CENTER);
+        submit.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), 2));
+        content.addView(submit, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+        var dialog = new AlertDialog.Builder(context, resourcesProvider)
+                .setTitle(node.key != null ? node.key : LocaleController.getString(R.string.Edit))
+                .setMessage(LocaleController.getString(R.string.JsonOverrideHint))
+                .setView(content)
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                .create();
+        submit.setOnClickListener(v -> {
+            String text = input.getText().toString();
+            if (node.type == Node.Type.VALUE_NUMBER) text = text.replace(',', '.');
+            JsonPrimitive replacement;
+            try {
+                replacement = JsonOverrides.parse(node.original, text);
+            } catch (NumberFormatException invalid) {
+                input.setError(LocaleController.getString(R.string.JsonInvalidValue));
+                return;
+            }
+            save(node, replacement);
+            dialog.dismiss();
+        });
+        showDialog(dialog);
+        input.requestFocus();
+        input.post(() -> AndroidUtilities.showKeyboard(input));
+    }
+
     @Override
     protected boolean onItemLongClick(UItem item, View view, int position, float x, float y) {
         var node = (Node) item.object;
@@ -213,6 +330,8 @@ public class JsonActivity extends BaseNekoSettingsActivity {
         }
         ItemOptions.makeOptions(this, view)
                 .setScrimViewBackground(listView.getClipBackground(view))
+                .addIf(node.original != null, R.drawable.msg_edit, LocaleController.getString(R.string.Edit), () -> edit(node))
+                .addIf(node.overridden, R.drawable.msg_reset, LocaleController.getString(R.string.Reset), () -> save(node, null))
                 .addIf(node.key != null, R.drawable.msg_copy, LocaleController.getString(R.string.JsonCopyKey), () -> {
                     AndroidUtilities.addToClipboard(node.key);
                     BulletinFactory.of(this).createCopyBulletin(LocaleController.getString(R.string.TextCopied)).show();
@@ -250,6 +369,9 @@ public class JsonActivity extends BaseNekoSettingsActivity {
         boolean trailingComma;
 
         JsonElement element;
+        JsonElement original;
+        String path;
+        boolean overridden;
 
         Node startNode;
         boolean expanded = true;
@@ -434,7 +556,10 @@ public class JsonActivity extends BaseNekoSettingsActivity {
                         valueText.append(node.value);
                     }
             }
-            if ("_".equals(node.key)) {
+            if (node.overridden) {
+                valueText.setSpan(new android.text.style.UnderlineSpan(), 0, valueText.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            if ("_".equals(node.key) && node.type == Node.Type.VALUE_STRING && !node.overridden) {
                 valueText.setSpan(new ClickableSpan() {
                     @Override
                     public void onClick(@NonNull View widget) {

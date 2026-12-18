@@ -620,6 +620,10 @@
     <string name="OpenBottomTabsSettings">Открыть настройки нижних вкладок</string>
     <string name="GooeyAvatarAnimation">Анимация аватара \"Gooey\"</string>
     <string name="JsonCopyKey">Копировать ключ</string>
+    <string name="ResetAllJsonOverrides">Сбросить все изменения JSON</string>
+    <string name="ResetAllJsonOverridesConfirm">Удалить локальные изменения JSON для всех аккаунтов на этом устройстве?</string>
+    <string name="JsonOverrideHint">Изменения видны только при просмотре и копировании JSON на этом устройстве.</string>
+    <string name="JsonInvalidValue">Введите число в допустимом диапазоне.</string>
     <string name="JsonCopyValue">Копировать значение</string>
     <string name="SaveEditsHistory">История правок</string>
     <string name="SaveEditsHistoryDesc">Сохранять исходный текст при редактировании сообщения</string>
