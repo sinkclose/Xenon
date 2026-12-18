@@ -19893,6 +19893,40 @@ if (feedIntegration != null) {
                 new zxc.iconic.xenon.triangles.TriangleWallpaperRenderer();
         private int wallpaperOverlayCaptureSuppression;
         private org.telegram.ui.Components.SnowflakesEffect chatSnow;
+        private boolean snowFrameScheduled;
+        private final Choreographer.FrameCallback snowFrameCallback = frameTimeNanos -> {
+            snowFrameScheduled = false;
+            final View host = backgroundView;
+            if (chatSnow == null || !canAnimateSnow(host)) return;
+            if (NekoConfig.snowInChats) {
+                chatSnow.advanceFrame(host);
+            } else {
+                chatSnow = null;
+            }
+            // Wallpaper view invalidation alone may not reach cached glass sources.
+            // Mark them dirty before pre-draw so all consumers sample this same frame.
+            invalidateMergedVisibleBlurredPositionsAndSources(BLUR_INVALIDATE_FLAG_WALLPAPER);
+            host.invalidate();
+        };
+
+        private boolean canAnimateSnow(View host) {
+            return host != null && isAttachedToWindow() && host.isShown()
+                    && host.getWindowVisibility() == VISIBLE && !ChatActivity.this.paused
+                    && !photoViewerBackdropVisible;
+        }
+
+        private void cancelSnowFrame() {
+            if (snowFrameScheduled) {
+                Choreographer.getInstance().removeFrameCallback(snowFrameCallback);
+                snowFrameScheduled = false;
+            }
+        }
+
+        private void drawSnowSnapshot(Canvas canvas, View host) {
+            if (chatSnow != null && NekoConfig.snowInChats) {
+                chatSnow.drawFrame(host, canvas, false);
+            }
+        }
 
         @Override
         protected boolean hasAnimatedWallpaperOverlay() {
@@ -19916,16 +19950,24 @@ if (feedIntegration != null) {
                         !triangleBackdropTransition && !ChatActivity.this.paused
                                 && !photoViewerBackdropVisible && isAttachedToWindow());
             }
-            if (zxc.iconic.xenon.NekoConfig.snowInChats) {
-                if (chatSnow == null) {
-                    chatSnow = new org.telegram.ui.Components.SnowflakesEffect(1);
-                    chatSnow.setForcedColor(0xFFFFFFFF);
+            // Capture paths only replay particles; only the real wallpaper schedules an update.
+            if (glassSourceCaptureDepth == 0) {
+                if (NekoConfig.snowInChats) {
+                    if (chatSnow == null) {
+                        chatSnow = new org.telegram.ui.Components.SnowflakesEffect(1);
+                        chatSnow.setForcedColor(0xFFFFFFFF);
+                    }
+                    if (!snowFrameScheduled && canAnimateSnow(host)) {
+                        snowFrameScheduled = true;
+                        Choreographer.getInstance().postFrameCallback(snowFrameCallback);
+                    }
+                } else if (chatSnow != null) {
+                    cancelSnowFrame();
+                    chatSnow = null;
+                    invalidateMergedVisibleBlurredPositionsAndSources(BLUR_INVALIDATE_FLAG_WALLPAPER);
                 }
-                chatSnow.drawFrame(host, canvas, glassSourceCaptureDepth == 0 && !ChatActivity.this.paused
-                        && !photoViewerBackdropVisible && isAttachedToWindow());
-            } else {
-                chatSnow = null;
             }
+            drawSnowSnapshot(canvas, host);
         }
 
         private void drawWallpaperForFade(Canvas canvas, boolean includeTriangles) {
@@ -19944,7 +19986,7 @@ if (feedIntegration != null) {
             }
         }
 
-        private void drawTrianglesForFade(Canvas canvas) {
+        private void drawWallpaperParticlesForFade(Canvas canvas) {
             if (backgroundView == null || backgroundView.getWidth() <= 0) return;
             int save = canvas.save();
             try {
@@ -19952,6 +19994,7 @@ if (feedIntegration != null) {
                 canvas.clipRect(0, 0, backgroundView.getWidth(), getWallpaperOverlayBottom());
                 triangleWallpaperRenderer.drawSnapshot(canvas, backgroundView, getBackgroundImage(),
                         getThemedColor(Theme.key_chat_wallpaper), backgroundView.getWidth(), backgroundView.getHeight());
+                drawSnowSnapshot(canvas, backgroundView);
             } finally {
                 canvas.restoreToCount(save);
             }
@@ -19959,6 +20002,7 @@ if (feedIntegration != null) {
 
         @Override
         public void onPause() {
+            cancelSnowFrame();
             triangleWallpaperRenderer.suspend();
             super.onPause();
         }
@@ -20582,6 +20626,7 @@ if (feedIntegration != null) {
 
         @Override
         protected void onDetachedFromWindow() {
+            cancelSnowFrame();
             liquidTouchDispatcher.cancel(this);
             super.onDetachedFromWindow();
             adjustPanLayoutHelper.onDetach();
@@ -53549,7 +53594,7 @@ if (feedIntegration != null) {
             Canvas wallpaperCanvas = fadeWallpaperSource.beginRecording(fw, fh);
             try {
                 wallpaperCanvas.drawColor(wallpaperColor);
-                // Dimming preserves sharp wallpaper, but triangles belong to the
+                // Dimming preserves sharp wallpaper, but particles belong to the
                 // blurred content and must not be replayed sharply on top of it.
                 contentView.drawWallpaperForFade(wallpaperCanvas, false);
             } finally {
@@ -53580,7 +53625,7 @@ if (feedIntegration != null) {
                 c.drawColor(wallpaperColor);
                 contentView.drawWallpaperForFade(c, true);
             } else {
-                contentView.drawTrianglesForFade(c);
+                contentView.drawWallpaperParticlesForFade(c);
             }
             // captureRelativeParent already sees the sidebar's actual list
             // position. The wallpaper and full-viewport fade remain stationary.
