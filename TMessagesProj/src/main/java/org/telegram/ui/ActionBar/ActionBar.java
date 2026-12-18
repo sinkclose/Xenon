@@ -612,6 +612,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         menuGlassSource = source;
     }
 
+    @Override
+    public boolean placeMenuBelowAnchor() {
+        return chatAvatarContainer != null;
+    }
+
     public void setMenuRise(int rise) {
         menuRise = rise;
     }

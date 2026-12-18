@@ -107,6 +107,11 @@ public interface MenuOverlayHost {
         return -1;
     }
 
+    /** Keep the expanded menu clear of a header with a separate avatar and title. */
+    default boolean placeMenuBelowAnchor() {
+        return false;
+    }
+
     /** How far above the top of the button's glass a menu growing down out of it starts. */
     default int getMenuRise() {
         return 0;

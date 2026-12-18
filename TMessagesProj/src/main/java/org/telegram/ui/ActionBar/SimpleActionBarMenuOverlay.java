@@ -605,10 +605,11 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         if (bar != null && content != null && content.getParent() == this) {
             computeStartRect();
             computeRoom(height);
-            // the whole room of the screen: a menu that does not fit on its side of the button moves over it
+            // Scroll tall chat menus within the available space instead of moving
+            // the first action back under the title when the keyboard is visible.
             final int maxHeight = pillBelow
                 ? Math.max(roomBottom, getRawContentBottom()) - roomTop
-                : roomBottom - Math.min(getRawContentTop(), roomTop);
+                : roomBottom - (bar.placeMenuBelowAnchor() ? getRawContentTop() : Math.min(getRawContentTop(), roomTop));
             final int cap = bar.getMenuMaxHeight(); // [VOICE-LIVE] rows scroll past it
             content.measure(MeasureSpec.makeMeasureSpec(width - dp(16), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Math.max(dp(48), cap > 0 ? Math.min(cap, maxHeight) : maxHeight), MeasureSpec.AT_MOST));
         }
@@ -645,6 +646,10 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
 
     /** The top of a menu growing down out of the button: it rises by the host's value, staying on the screen. */
     private int getRawContentTop() {
+        if (bar.placeMenuBelowAnchor()) {
+            int below = Math.round(startRect.bottom) + dp(8);
+            return Math.max(roomTop, Math.min(below, roomBottom - dp(48)));
+        }
         final int top = (int) startRect.top;
         return Math.max(Math.min(top, 0), top - bar.getMenuRise());
     }
