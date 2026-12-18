@@ -882,8 +882,18 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         }
     }
 
+    private boolean suspendRefraction;
+
+    public void setRefractionSuspended(boolean suspended) {
+        if (suspendRefraction == suspended) return;
+        suspendRefraction = suspended;
+        implInvalidated = true;
+        invalidateDisplayList();
+        invalidateSelf();
+    }
+
     private boolean isLiquidGlassEffectEnabled() {
-        return liquidGlassEffectAllowed && getGlassSettings().isBlurEnabled && getGlassSettings().isLiquidGlassEnabled && Build.VERSION.SDK_INT >= 33;
+        return !suspendRefraction && liquidGlassEffectAllowed && getGlassSettings().isBlurEnabled && getGlassSettings().isLiquidGlassEnabled && Build.VERSION.SDK_INT >= 33;
     }
 
     GlassSource getGroupSource() {
