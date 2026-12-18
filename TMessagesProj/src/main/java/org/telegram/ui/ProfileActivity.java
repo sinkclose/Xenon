@@ -1770,8 +1770,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         profileAppearanceQueued = true;
         final View root = contentView;
         Runnable begin = () -> root.post(() -> {
-            if (root != contentView || !fragmentViewAttached || !isFragmentOpened
-                    || !profileBackdrop.needsAppearanceAnimation()) return;
+            if (root != contentView) return;
+            profileAppearanceQueued = false;
+            if (!fragmentViewAttached || !isFragmentOpened || !profileBackdrop.needsAppearanceAnimation()) return;
             if (isPredictiveProfileTransition()) {
                 profileBackdrop.showImmediately();
                 return;
@@ -16804,6 +16805,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         super.onBecomeFullyVisible();
         writeButtonSetBackground();
         fullyVisible = true;
+        // A retained tab can return without a transition or a committed entrance frame.
+        if (hasMainTabs && isRedesignedProfileEnabled()) {
+            if (profileAppearanceAnimator != null) profileAppearanceAnimator.cancel();
+            redesignedExitExpansion = Float.NaN;
+            profileBackdrop.showImmediately();
+        }
         if (contentView != null) contentView.invalidate();
         createBirthdayEffect();
         // a main tab that appears without a transition (animations off, or a tab switch done in one frame)
