@@ -789,7 +789,7 @@ public class UItem extends AdapterWithDiffUtils.Item {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         UItem item = (UItem) o;
-        if (viewType != item.viewType)
+        if (viewType != item.viewType || enabled != item.enabled)
             return false;
         if (viewType == UniversalAdapter.VIEW_TYPE_GRAY_SECTION) {
             return TextUtils.equals(text, item.text) && TextUtils.equals(subtext, item.subtext);
