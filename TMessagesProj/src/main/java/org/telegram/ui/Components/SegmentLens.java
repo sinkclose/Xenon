@@ -258,6 +258,15 @@ final class SegmentLens {
                 if (bounds.left < minX) bounds.offset(minX - bounds.left, 0);
                 if (bounds.right > maxX) bounds.offset(maxX - bounds.right, 0);
             }
+            // Spring stretch can exceed the strip even when the resting pill fits.
+            // Fit the whole outline before computing its radius and shader bounds.
+            float edge = dp(1);
+            float maxHeight = host.getHeight() - 2 * edge;
+            if (maxHeight > 0) {
+                if (bounds.height() > maxHeight) bounds.inset(0, (bounds.height() - maxHeight) * .5f);
+                if (bounds.top < edge) bounds.offset(0, edge - bounds.top);
+                if (bounds.bottom > host.getHeight() - edge) bounds.offset(0, host.getHeight() - edge - bounds.bottom);
+            }
             float r = Math.min(bounds.width(), bounds.height()) / 2f;
             if (captureContent) {
                 capture.drawLens(canvas, r, liquid);
