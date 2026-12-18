@@ -70,6 +70,8 @@ public class BackDrawable extends Drawable {
     }
 
     private static void drawChevron(Canvas canvas, Paint stroke) {
+        // Match the optical center of the unbadged chat chevron.
+        canvas.translate(-AndroidUtilities.dpf2(.6f), 0);
         float half = AndroidUtilities.dpf2(4);
         canvas.drawLine(half, -2 * half, -half, 0, stroke);
         canvas.drawLine(-half, 0, half, 2 * half, stroke);
