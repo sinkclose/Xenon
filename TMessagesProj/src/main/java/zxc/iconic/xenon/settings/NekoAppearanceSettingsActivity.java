@@ -206,7 +206,7 @@ public class NekoAppearanceSettingsActivity extends BaseNekoSettingsActivity imp
         items.add(SeekbarCellFactory.of(gooeyAvatarOffsetRow, offsetConfig, NekoConfig.gooeyAvatarOffset).slug("gooeyAvatarOffset"));
         items.add(UItem.asCheck(keepUnreadChatsOnTopRow, LocaleController.getString(R.string.KeepUnreadChatsOnTop)).setChecked(NekoConfig.keepUnreadChatsOnTop).slug("keepUnreadChatsOnTop"));
         items.add(UItem.asCheck(miniSenderAvatarRow, LocaleController.getString(R.string.MiniSenderAvatar)).setChecked(NekoConfig.miniSenderAvatar).slug("miniSenderAvatar"));
-        if (NekoConfig.keepUnreadChatsOnTop) {
+        if (includeChild(NekoConfig.keepUnreadChatsOnTop, "keepUnreadChatsOnTop", "keepUnreadArchivedOnTop")) {
             items.add(UItem.asCheck(keepUnreadArchivedOnTopRow, LocaleController.getString(R.string.KeepUnreadArchivedOnTop)).setChecked(NekoConfig.keepUnreadArchivedOnTop).slug("keepUnreadArchivedOnTop"));
         }
         items.add(UItem.asCheck(smoothlyMoveChatsRow, LocaleController.getString(R.string.SmoothlyMoveChats)).setChecked(NekoConfig.smoothlyMoveChats).slug("smoothlyMoveChats"));
@@ -221,20 +221,20 @@ public class NekoAppearanceSettingsActivity extends BaseNekoSettingsActivity imp
         items.add(UItem.asExpandableSwitch(material3Row, "Material Design 3", material3Count() + "/15")
                 .setChecked(material3Count() > 0).setCollapsed(!material3Expanded)
                 .setClickCallback(v -> setMaterial3Enabled(material3Count() == 0)).slug("material3"));
-        if (material3Expanded) {
+        if (material3Expanded || isLinkedSetting()) {
         items.add(UItem.asRoundCheckbox(material3MessageBubblesRow, LocaleController.getString(R.string.Material3MessageBubbles))
                 .setChecked(NekoConfig.material3MessageBubbles).slug("material3MessageBubbles"));
         items.add(UItem.asRoundCheckbox(materialChatElementsRow, "Chat elements")
                 .setChecked(NekoConfig.materialChatElements).slug("materialChatElements"));
         items.add(UItem.asRoundCheckbox(materialActivityHeadersRow, "Headers")
                 .setChecked(NekoConfig.materialActivityHeaders).slug("materialActivityHeaders"));
-        if (NekoConfig.materialActivityHeaders) {
+        if (includeChild(NekoConfig.materialActivityHeaders, "materialActivityHeaders", "materialHeadersInDialogs")) {
             items.add(UItem.asRoundCheckbox(materialHeadersInDialogsRow, "Apply in dialogs activity too")
                     .setChecked(NekoConfig.materialHeadersInDialogs).slug("materialHeadersInDialogs"));
         }
         items.add(UItem.asRoundCheckbox(material3SwitchesRow, LocaleController.getString(R.string.Switches)).setChecked(NekoConfig.material3Switches).slug("material3Switches"));
         items.add(UItem.asRoundCheckbox(m3SectionsStyleRow, LocaleController.getString(R.string.ListItems)).setChecked(NekoConfig.m3SectionsStyle).slug("m3SectionsStyle"));
-        if (NekoConfig.m3SectionsStyle) {
+        if (includeChild(NekoConfig.m3SectionsStyle, "m3SectionsStyle", "materialListItemsInDialogs")) {
             items.add(UItem.asRoundCheckbox(materialListItemsInDialogsRow, "List items for dialogs activity")
                     .setChecked(NekoConfig.materialListItemsInDialogs).slug("materialListItemsInDialogs"));
         }
@@ -242,7 +242,7 @@ public class NekoAppearanceSettingsActivity extends BaseNekoSettingsActivity imp
         items.add(UItem.asRoundCheckbox(material3BottomNavigationBarRow, LocaleController.getString(R.string.BottomNavigationBar)).setChecked(NekoConfig.material3BottomNavigationBar).slug("material3BottomNavigationBar"));
         items.add(UItem.asRoundCheckbox(md3FoldersRow, LocaleController.getString(R.string.Md3Folders)).setChecked(NekoConfig.md3Folders).slug("md3Folders"));
         items.add(InfoCheckboxCellFactory.of(loadingIndicatorsRow, LocaleController.getString(R.string.LoadingIndicators), NekoConfig.wavyEnabled, this::showLoadingIndicatorsInfo).slug("loadingIndicators"));
-        if (NekoConfig.wavyEnabled) {
+        if (includeChild(NekoConfig.wavyEnabled, "loadingIndicators", "wavyProgress")) {
             items.add(UItem.asRoundCheckbox(wavyProgressRow, LocaleController.getString(R.string.WavyProgressIndicator)).setChecked(NekoConfig.wavyProgressEnabled).slug("wavyProgress"));
         }
         items.add(UItem.asRoundCheckbox(seekbarRow, "Seekbar").setChecked(NekoConfig.wavySeekbar).slug("seekbar"));
@@ -252,7 +252,7 @@ public class NekoAppearanceSettingsActivity extends BaseNekoSettingsActivity imp
         items.add(UItem.asExpandableSwitch(ios26Row, "iOS design", ios26Count() + "/9")
                 .setChecked(ios26Count() > 0).setCollapsed(!ios26Expanded)
                 .setClickCallback(v -> setIos26Enabled(ios26Count() == 0)).slug("ios26"));
-        if (ios26Expanded) {
+        if (ios26Expanded || isLinkedSetting()) {
             items.add(UItem.asRoundCheckbox(iosMediaPlayerRow, "Media player").setChecked(NekoConfig.iosMediaPlayer).slug("iosMediaPlayer"));
             items.add(UItem.asRoundCheckbox(iosPopupsRow, "Popups").setChecked(NekoConfig.iosPopups).slug("iosPopups"));
             items.add(UItem.asRoundCheckbox(iosLikeInputFieldRow, LocaleController.getString(R.string.IosLikeInputField)).setChecked(NekoConfig.iosLikeInputField).slug("iosLikeInputField"));
@@ -469,7 +469,7 @@ public class NekoAppearanceSettingsActivity extends BaseNekoSettingsActivity imp
             if (view instanceof TextCheckCell) {
                 ((TextCheckCell) view).setChecked(NekoConfig.disableAppBarShadow);
             }
-            actionBarBackground.invalidate();
+            if (actionBarBackground != null) actionBarBackground.invalidate();
         } else if (id == mediaPreviewRow) {
             NekoConfig.toggleMediaPreview();
             if (view instanceof TextCheckCell) {

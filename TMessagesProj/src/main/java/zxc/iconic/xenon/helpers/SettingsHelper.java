@@ -62,7 +62,7 @@ public class SettingsHelper {
         return null;
     }
 
-    public static void processDeepLink(Uri uri, Consumer<BaseFragment> callback, Runnable unknown, Browser.Progress progress) {
+    public static void processDeepLink(Uri uri, BaseFragment host, Consumer<BaseFragment> callback, Runnable unknown, Browser.Progress progress) {
         if (uri == null) {
             unknown.run();
             return;
@@ -181,13 +181,14 @@ public class SettingsHelper {
                 }
             }
         }
-        callback.accept(fragment);
         var row = uri.getQueryParameter("r");
         if (TextUtils.isEmpty(row)) {
             row = uri.getQueryParameter("row");
         }
-        if (!TextUtils.isEmpty(row)) {
-            fragment.scrollToRow(row, unknown);
+        if (TextUtils.isEmpty(row)) {
+            callback.accept(fragment);
+        } else if (host == null || !fragment.showSettingSheet(host, row)) {
+            unknown.run();
         }
     }
 }

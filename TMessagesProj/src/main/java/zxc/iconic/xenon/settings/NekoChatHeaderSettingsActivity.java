@@ -78,7 +78,7 @@ public class NekoChatHeaderSettingsActivity extends BaseNekoSettingsActivity {
 
     @Override
     public View createView(android.content.Context context) {
-        advancedSettings = org.telegram.messenger.ApplicationLoader.applicationContext
+        advancedSettings = isLinkedSetting() || org.telegram.messenger.ApplicationLoader.applicationContext
                 .getSharedPreferences("nekoconfig", android.app.Activity.MODE_PRIVATE)
                 .getBoolean("headerBlurAdvanced", false);
         View result = super.createView(context);
@@ -119,6 +119,8 @@ public class NekoChatHeaderSettingsActivity extends BaseNekoSettingsActivity {
 
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        includeChild(NekoConfig.chatHeadersCustomizationEnabled(), "chatHeadersCustomization",
+                "removeHeaderPill", "showUnread", "includeMuted", "centerHeader", "biggerAvatar");
         items.add(UItem.asCheck(customizationRow, "Chat headers customization")
                 .setChecked(NekoConfig.chatHeadersCustomization).slug("chatHeadersCustomization"));
         items.add(UItem.asShadow(null));
@@ -129,7 +131,7 @@ public class NekoChatHeaderSettingsActivity extends BaseNekoSettingsActivity {
         items.add(UItem.asHeader("Header"));
         items.add(UItem.asCheck(removeHeaderPillRow, "Remove header pill").setEnabled(NekoConfig.chatHeadersCustomizationEnabled()).setChecked(NekoConfig.material3ChatHeaders).slug("removeHeaderPill"));
         items.add(UItem.asCheck(showUnreadRow, LocaleController.getString(R.string.ChatBackShowUnread)).setEnabled(NekoConfig.chatHeadersCustomizationEnabled()).setChecked(NekoConfig.chatBackShowUnread).slug("showUnread"));
-        if (NekoConfig.chatBackShowUnread) {
+        if (includeChild(NekoConfig.chatBackShowUnread, "showUnread", "includeMuted")) {
             items.add(UItem.asCheck(mutedRow, LocaleController.getString(R.string.ChatBackIncludeMuted))
                     .setEnabled(NekoConfig.chatHeadersCustomizationEnabled()).setChecked(NekoConfig.chatBackIncludeMuted).slug("includeMuted"));
         }
@@ -140,18 +142,18 @@ public class NekoChatHeaderSettingsActivity extends BaseNekoSettingsActivity {
                 LocaleController.getString(R.string.ProgressiveFadeBlurOtherActivities),
                 LocaleController.getString(R.string.ProgressiveFadeBlurOtherActivitiesInfo))
                 .setChecked(NekoConfig.progressiveFadeBlurOtherActivities).slug("progressiveFadeBlurOtherActivities"));
-        if (NekoConfig.fadeViewOtherActivities()) {
+        if (includeChild(NekoConfig.fadeViewOtherActivities(), "progressiveFadeBlurOtherActivities", "ios27Dimming", "ios27DimmingInChat")) {
             items.add(UItem.asCheck(ios27DimmingRow, "iOS 27 dimming")
                     .setChecked(NekoConfig.ios27Dimming).slug("ios27Dimming"));
-            if (NekoConfig.ios27Dimming) {
+            if (includeChild(NekoConfig.ios27Dimming, "ios27Dimming", "ios27DimmingInChat")) {
                 items.add(UItem.asCheck(ios27DimmingInChatRow, "Apply in chat activity")
                         .setChecked(NekoConfig.ios27DimmingInChat).slug("ios27DimmingInChat"));
             }
         }
-        if (NekoConfig.blurredFadeView) {
+        if (includeChild(NekoConfig.blurredFadeView, "blurredFadeView", "progressiveFadeBlur", "progressiveFadeBlurSamples", "progressiveFadeBlurRefreshRate", "blurredFadeBlurAmount", "blurredFadePixelation")) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 items.add(UItem.asCheck(progressiveFadeBlurRow, LocaleController.getString(R.string.ProgressiveFadeBlur)).setChecked(NekoConfig.progressiveFadeBlur).slug("progressiveFadeBlur"));
-                if (NekoConfig.progressiveFadeBlur && advancedSettings) {
+                if (includeChild(NekoConfig.progressiveFadeBlur && advancedSettings, "progressiveFadeBlur", "progressiveFadeBlurSamples", "progressiveFadeBlurRefreshRate")) {
                     items.add(SeekbarCellFactory.of(progressiveFadeBlurSamplesRow,
                             new SeekbarConfig(LocaleController.getString(R.string.ProgressiveFadeBlurSamples),
                                     "3", "25", 3, 25, 2,
@@ -207,7 +209,7 @@ public class NekoChatHeaderSettingsActivity extends BaseNekoSettingsActivity {
             }
         }
         items.add(UItem.asCheck(blurredFadeDimmingRow, LocaleController.getString(R.string.BlurredFadeDimming)).setChecked(NekoConfig.blurredFadeDimming).slug("blurredFadeDimming"));
-        if (NekoConfig.blurredFadeDimming && advancedSettings) {
+        if (includeChild(NekoConfig.blurredFadeDimming && advancedSettings, "blurredFadeDimming", "blurredFadeDimStrength")) {
             items.add(SeekbarCellFactory.of(blurredFadeDimStrengthRow,
                     new SeekbarConfig(LocaleController.getString(R.string.BlurredFadeDimStrength),
                             "0", "100", 0, 100,

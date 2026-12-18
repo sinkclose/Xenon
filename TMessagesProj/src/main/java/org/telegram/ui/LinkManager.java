@@ -172,7 +172,7 @@ public class LinkManager {
         }
 
         if ("nekosettings".equals(first)) {
-            SettingsHelper.processDeepLink(uri, this::presentFragment,
+            SettingsHelper.processDeepLink(uri, getLastFragment(), this::presentFragment,
                     () -> getBulletinFactory().createErrorBulletin(LocaleController.getString(R.string.UnknownNekoSettingsOption)).show(), progress);
             return true;
         }

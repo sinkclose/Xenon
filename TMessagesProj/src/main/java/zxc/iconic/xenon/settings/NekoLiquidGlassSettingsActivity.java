@@ -146,15 +146,22 @@ public class NekoLiquidGlassSettingsActivity extends BaseNekoSettingsActivity {
                 .setChecked(NekoConfig.hideFadeView).slug("hideFadeView"));
         fillBlurStrengthItem(items);
         items.add(UItem.asShadow(null));
-        if (NekoConfig.ios27LiquidGlass) {
+        if (includeChild(NekoConfig.ios27LiquidGlass, "ios27LiquidGlass",
+                "ios27GlassBlur", "ios27GlassRefraction", "ios27GlassDispersion", "ios27GlassAlpha",
+                "ios27GlassTint", "ios27GlassTintBlackWhite", "ios27GlassGlareMode", "ios27GlassLightIntensity",
+                "ios27GlassGlare", "ios27GlassGlareAngle", "ios27GlassReset")) {
             fillIos27Items(items);
-            return;
         }
+        if (!includeChild(!NekoConfig.ios27LiquidGlass, "ios27LiquidGlass",
+                "glassBlurStrength", "glassGlare", "advancedGlassGlare", "advancedGlassGlareAngle",
+                "advancedGlassTintPercent", "useAdvancedLiquidGlass", "advancedGlassTintBlackWhite",
+                "advancedGlassFresnel", "advancedGlassDispersion", "liquidGlassIntensity", "liquidGlassThickness",
+                "advancedGlassReset")) return;
         addIos27Slider(items, glassBlurStrengthRow, R.string.GlassBlurStrength, 0, 40,
                 NekoConfig.glassBlurStrength, 1f, v -> NekoConfig.setGlassBlurStrength(Math.round(v)), "glassBlurStrength");
         items.add(TextSettingsCellFactory.of(glassGlareRow, LocaleController.getString(R.string.GlassGlare), glassGlareModeValue())
                 .slug("glassGlare"));
-        if (NekoConfig.glassGlareMode == NekoConfig.GLASS_GLARE_FULL) {
+        if (includeChild(NekoConfig.glassGlareMode == NekoConfig.GLASS_GLARE_FULL, "glassGlare", "advancedGlassGlare", "advancedGlassGlareAngle")) {
             items.add(SeekbarCellFactory.of(advancedGlassGlareRow,
                     new SeekbarConfig(LocaleController.getString(R.string.AdvancedGlassGlare),
                             "10", "200", 10, 200,
@@ -217,7 +224,7 @@ public class NekoLiquidGlassSettingsActivity extends BaseNekoSettingsActivity {
 
         // --- Glass parameter sliders ---
         items.add(UItem.asHeader(LocaleController.getString(R.string.AdvancedGlassSection)));
-        if (NekoConfig.useAdvancedLiquidGlass) {
+        if (includeChild(NekoConfig.useAdvancedLiquidGlass, "useAdvancedLiquidGlass", "advancedGlassFresnel", "advancedGlassDispersion")) {
             items.add(SeekbarCellFactory.of(advancedGlassFresnelRow,
                     new SeekbarConfig(LocaleController.getString(R.string.AdvancedGlassRefraction),
                             "0", "200", 0, 200,
@@ -321,10 +328,10 @@ public class NekoLiquidGlassSettingsActivity extends BaseNekoSettingsActivity {
         items.add(UItem.asShadow(null));
         items.add(TextSettingsCellFactory.of(glassGlareRow, LocaleController.getString(R.string.GlassGlare),
                 glassGlareModeValue(NekoConfig.ios27GlassGlareMode)).slug("ios27GlassGlareMode"));
-        if (NekoConfig.ios27GlassGlareMode != NekoConfig.GLASS_GLARE_DISABLE) {
+        if (includeChild(NekoConfig.ios27GlassGlareMode != NekoConfig.GLASS_GLARE_DISABLE, "ios27GlassGlareMode", "ios27GlassLightIntensity", "ios27GlassGlare", "ios27GlassGlareAngle")) {
             addIos27Slider(items, ios27GlassLightIntensityRow, R.string.Ios27GlassLightIntensity, 0, 100,
                     NekoConfig.ios27GlassLightIntensity, 100f, NekoConfig::setIos27GlassLightIntensity, "ios27GlassLightIntensity");
-            if (NekoConfig.ios27GlassGlareMode == NekoConfig.GLASS_GLARE_FULL) {
+            if (includeChild(NekoConfig.ios27GlassGlareMode == NekoConfig.GLASS_GLARE_FULL, "ios27GlassGlareMode", "ios27GlassGlare", "ios27GlassGlareAngle")) {
                 addIos27Slider(items, ios27GlassGlareRow, R.string.AdvancedGlassGlare, 10, 200,
                         NekoConfig.ios27GlassGlare, 100f, NekoConfig::setIos27GlassGlare, "ios27GlassGlare");
                 addIos27Slider(items, ios27GlassGlareAngleRow, R.string.GlassGlareAngle, 0, 360,

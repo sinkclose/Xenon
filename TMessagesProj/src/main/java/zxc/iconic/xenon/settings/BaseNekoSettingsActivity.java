@@ -48,6 +48,7 @@ import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarMenu;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.INavigationLayout;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.TextCheckCell;
@@ -139,8 +140,60 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
         }
     }
 
+    private String linkedRow;
+    private final java.util.Set<String> linkedParents = new java.util.HashSet<>();
+    private final java.util.Set<String> disabledRows = new java.util.HashSet<>();
+
+    public boolean showSettingSheet(BaseFragment host, String row) {
+        if (host.getParentActivity() == null || !onFragmentCreate()) return false;
+        setParentLayout(host.getParentLayout());
+        linkedRow = row;
+        View content = createView(host.getParentActivity());
+        if (listView.findPositionByItemSlug(row) < 0) {
+            onFragmentDestroy();
+            return false;
+        }
+        BottomSheet sheet = new BottomSheet.Builder(getContext(), true, getResourceProvider())
+                .setTitle(getActionBarTitle()).setCustomView(content).create();
+        sheet.setOnDismissListener(this::onFragmentDestroy);
+        if (host.showDialog(sheet) != null) return true;
+        onFragmentDestroy();
+        return false;
+    }
+
+    protected boolean isLinkedSetting() {
+        return linkedRow != null;
+    }
+
+    // Include a hidden child without changing its parent's stored value.
+    protected boolean includeChild(boolean available, String parent, String... children) {
+        if (linkedRow == null || !java.util.Arrays.asList(children).contains(linkedRow)) return available;
+        linkedParents.add(parent);
+        if (!available) java.util.Collections.addAll(disabledRows, children);
+        return true;
+    }
+
+    private void fillLinkedItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        linkedParents.clear();
+        disabledRows.clear();
+        fillItems(items, adapter);
+        items.removeIf(item -> !linkedRow.equals(item.slug) && !linkedParents.contains(item.slug));
+        for (UItem item : items) {
+            if (disabledRows.contains(item.slug)) item.setEnabled(false);
+        }
+    }
+
     @Override
     public View createView(Context context) {
+        if (isLinkedSetting()) {
+            contentView = new SizeNotifierFrameLayout(context);
+            listView = new UniversalRecyclerView(this, this::fillLinkedItems, (item, view, position, x, y) -> {
+                if (item.enabled) onItemClick(item, view, position, x, y);
+            }, null);
+            listView.setItemAnimator(null);
+            contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            return fragmentView = contentView;
+        }
         fadeButtonGlass = null;
         materialHeaderApplied = false;
         materialCoordinator = null;
@@ -1026,22 +1079,27 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
     }
 
     protected void notifyItemChanged(int itemId, Object payload) {
+        if (isLinkedSetting()) { listView.adapter.update(false); return; }
         listView.adapter.notifyItemChanged(listView.findPositionByItemId(itemId), payload);
     }
 
     protected void notifyItemRemoved(int itemId) {
+        if (isLinkedSetting()) { listView.adapter.update(false); return; }
         listView.adapter.notifyItemRemoved(listView.findPositionByItemId(itemId));
     }
 
     protected void notifyItemInserted(int itemId) {
+        if (isLinkedSetting()) { listView.adapter.update(false); return; }
         listView.adapter.notifyItemInserted(listView.findPositionByItemId(itemId));
     }
 
     protected void notifyItemRangeRemoved(int itemId, int itemCount) {
+        if (isLinkedSetting()) { listView.adapter.update(false); return; }
         listView.adapter.notifyItemRangeRemoved(listView.findPositionByItemId(itemId), itemCount);
     }
 
     protected void notifyItemRangeInserted(int itemId, int itemCount) {
+        if (isLinkedSetting()) { listView.adapter.update(false); return; }
         listView.adapter.notifyItemRangeInserted(listView.findPositionByItemId(itemId), itemCount);
     }
 
@@ -1427,10 +1485,17 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
             this.resourcesProvider = resourcesProvider;
         }
 
+        @Override
+        public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+            return isEnabled() && super.dispatchTouchEvent(event);
+        }
+
         public void bind(SeekbarConfig config, int currentValue, UItem item) {
             if (seekbar != null) {
                 removeView(seekbar);
             }
+            setAlpha(item.enabled ? 1f : 0.5f);
+            setEnabled(item.enabled);
             seekbar = new AltSeekbar(getContext(), progress -> {
                 // Recycled holders rebind from this UItem, not from the config
                 // field that the external callback saves. Keep both current.

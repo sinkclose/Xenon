@@ -201,7 +201,7 @@ public class NekoChatSettingsActivity extends BaseNekoSettingsActivity implement
         items.add(UItem.asCheck(blurPopupInChatRow, LocaleController.getString(R.string.BlurPopupInChat)).setChecked(NekoConfig.blurPopupInChat).slug("blurPopupInChat"));
         items.add(UItem.asCheck(holdToOpenPopupRow, LocaleController.getString(R.string.HoldToOpenPopup)).setChecked(NekoConfig.holdToOpenPopup).slug("holdToOpenPopup"));
         items.add(UItem.asCheck(showMessageAbovePopupRow, LocaleController.getString(R.string.ShowMessageAbovePopup)).setChecked(NekoConfig.showMessageAbovePopup).slug("showMessageAbovePopup"));
-        if (NekoConfig.holdToOpenPopup) {
+        if (includeChild(NekoConfig.holdToOpenPopup, "holdToOpenPopup", "popupHoldTime")) {
             SeekbarConfig holdTimeConfig = new SeekbarConfig(
                     LocaleController.getString(R.string.PopupHoldTime),
                     "0.1s", "2.0s", 1, 20, 1,
@@ -225,7 +225,7 @@ public class NekoChatSettingsActivity extends BaseNekoSettingsActivity implement
         items.add(UItem.asHeader(LocaleController.getString(R.string.Markdown)));
         items.add(UItem.asCheck(markdownEnableRow, LocaleController.getString(R.string.MarkdownEnableByDefault)).slug("markdownEnable").setChecked(!NekoConfig.disableMarkdownByDefault));
         items.add(TextSettingsCellFactory.of(markdownParserRow, LocaleController.getString(R.string.MarkdownParser), NekoConfig.newMarkdownParser ? LocaleController.getString(R.string.MarkdownParserXenon) : LocaleController.getString(R.string.MarkdownParserTelegram)).slug("markdownParser"));
-        if (NekoConfig.newMarkdownParser) {
+        if (includeChild(NekoConfig.newMarkdownParser, "markdownParser", "markdownParseLinks")) {
             items.add(UItem.asCheck(markdownParseLinksRow, LocaleController.getString(R.string.MarkdownParseLinks)).slug("markdownParseLinks").setChecked(NekoConfig.markdownParseLinks));
         }
         items.add(UItem.asShadow(markdown2Row, TextUtils.expandTemplate(EntitiesHelper.parseMarkdown(NekoConfig.newMarkdownParser && NekoConfig.markdownParseLinks ? LocaleController.getString(R.string.MarkdownAbout) : LocaleController.getString(R.string.MarkdownAbout2)), "**", "__", "~~", "`", "||", "[", "](", ")")));

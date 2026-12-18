@@ -152,18 +152,19 @@ public class NekoGeneralSettingsActivity extends BaseNekoSettingsActivity {
 
         items.add(UItem.asHeader(LocaleController.getString(R.string.Translator)));
         items.add(TextSettingsCellFactory.of(translatorTypeRow, LocaleController.getString(R.string.TranslatorType), getTranslatorType()).slug("translatorType"));
-        if (NekoConfig.transType != NekoConfig.TRANS_TYPE_EXTERNAL) {
-            if (NekoConfig.transType == NekoConfig.TRANS_TYPE_NEKO) {
+        if (includeChild(NekoConfig.transType != NekoConfig.TRANS_TYPE_EXTERNAL, "translatorType", "showOriginalRow", "translationProvider", "deeplAUth", "translationTarget", "doNotTranslate", "autoTranslate")) {
+            if (includeChild(NekoConfig.transType == NekoConfig.TRANS_TYPE_NEKO, "translatorType", "showOriginalRow")) {
                 items.add(UItem.asCheck(showOriginalRow, LocaleController.getString(R.string.TranslatorShowOriginal)).slug("showOriginalRow").setChecked(NekoConfig.showOriginal));
             }
             items.add(TextSettingsCellFactory.of(translationProviderRow, LocaleController.getString(R.string.TranslationProviderShort), getTranslationProvider()).slug("translationProvider"));
-            if (Translator.PROVIDER_DEEPL.equals(NekoConfig.translationProvider)) {
+            if (includeChild(Translator.PROVIDER_DEEPL.equals(NekoConfig.translationProvider), "translationProvider", "deeplAUth")) {
                 items.add(TextSettingsCellFactory.of(deeplAuthRow, LocaleController.getString(R.string.ProviderDeepLTranslate), getDeepLState()).slug("deeplAUth"));
             }
             items.add(TextSettingsCellFactory.of(translationTargetRow, LocaleController.getString(R.string.TranslationTarget), getTranslationTarget()).slug("translationTarget"));
             items.add(TextSettingsCellFactory.of(doNotTranslateRow, LocaleController.getString(R.string.DoNotTranslate), getRestrictedLanguages()).slug("doNotTranslate"));
             items.add(UItem.asCheck(autoTranslateRow, LocaleController.getString(R.string.AutoTranslate), LocaleController.getString(R.string.AutoTranslateAbout)).slug("autoTranslate").setChecked(NekoConfig.autoTranslate));
-        } else {
+        }
+        if (includeChild(NekoConfig.transType == NekoConfig.TRANS_TYPE_EXTERNAL, "translatorType", "translatorExternalApp")) {
             items.add(TextSettingsCellFactory.of(translatorExternalAppRow, LocaleController.getString(R.string.TranslationProviderShort), getTranslatorExternalApp()).slug("translatorExternalApp"));
         }
         items.add(UItem.asShadow(LocaleController.getString(R.string.TranslateMessagesInfo1)));

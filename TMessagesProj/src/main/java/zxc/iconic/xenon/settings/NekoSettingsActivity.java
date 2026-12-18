@@ -152,6 +152,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity implements Fa
         topView.addView(subtitleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 168 - 12, 0, 0));
 
         var fragmentView = super.createView(context);
+        if (isLinkedSetting()) return fragmentView;
         actionBar.setExternalHeaderTitleVisible(false);
         actionBarBackground.setVisibility(View.GONE);
         listView.addOnScrollListener(new RecyclerView.OnScrollListener() {
