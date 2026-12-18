@@ -726,10 +726,12 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         backButtonImageView = new ImageView(getContext()) {
             @Override
             protected void onDraw(Canvas canvas) {
-                if (!chatBackChevron || actionModeVisible || isSearchFieldVisible) {
+                boolean plainArrow = navigationArrow != null && getDrawable() == navigationArrow && BackDrawable.useChevron();
+                if ((!chatBackChevron && !plainArrow) || actionModeVisible || isSearchFieldVisible) {
                     super.onDraw(canvas);
                     return;
                 }
+                ensureBackPaint();
                 float cy = getHeight() / 2f, radius = dp(9);
                 float left = dp(35);
                 int color = Color.alpha(itemsColor) == 0 ? getThemedColor(Theme.key_actionBarDefaultIcon) : itemsColor;
@@ -741,7 +743,17 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 backChevron.rewind();
                 if (backUnreadLabel == null) {
                     canvas.save();
-                    canvas.translate(getWidth() / 2f, cy);
+                    float cx = getWidth() / 2f;
+                    // Match the surface coordinates instead of rounding the ImageView's
+                    // padding, intrinsic size and translation independently.
+                    if (!navigationButtonsOwned && !drawingNavigationButton && !nonIsland
+                            && liquidGlassBottom > liquidGlassTop && (hasPlainButtonCircles() || glassDrawableBack != null)) {
+                        float center = hasPlainButtonCircles() ? dp(materialActivityHeader ? 44 : 35)
+                                : dp(6) + dp(46) / 2f;
+                        cx = center - getX();
+                        cy = (liquidGlassTop + liquidGlassBottom) / 2f - getY();
+                    }
+                    canvas.translate(cx, cy);
                     BackDrawable.drawChevron(canvas, backBadgePaint, backChevron);
                     canvas.restore();
                     return;
@@ -761,7 +773,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         };
         backButtonImageView.setScaleType(ImageView.ScaleType.CENTER);
         backButtonImageView.setBackgroundDrawable(Theme.createSelectorDrawable(itemsBackgroundColor));
-        backButtonImageView.setPadding(BackDrawable.useChevron() ? 0 : dp(1), 0, 0, 0);
+        backButtonImageView.setPadding(dp(1), 0, 0, 0);
         addView(backButtonImageView, LayoutHelper.createFrame(54, 54, Gravity.LEFT | Gravity.TOP));
 
         backButtonImageView.setOnClickListener(v -> {
@@ -776,6 +788,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         backButtonImageView.setContentDescription(LocaleController.getString(R.string.AccDescrGoBack));
     }
 
+    private Drawable navigationArrow;
     private boolean chatBackChevron;
     private String backUnreadLabel;
     private Paint backBadgePaint;
@@ -786,22 +799,26 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         return backUnreadLabel == null ? 0 : backBadgeWidth - dp(3);
     }
 
-    public void setChatBackUnreadCount(boolean enabled, int count) {
-        if (!enabled) count = 0;
-        String label = count <= 0 ? null : count > 999 ? LocaleController.formatShortNumber(count, null) : Integer.toString(count);
-        if (chatBackChevron == enabled && android.text.TextUtils.equals(label, backUnreadLabel)) return;
-        chatBackChevron = enabled;
-        backUnreadLabel = label;
+    private void ensureBackPaint() {
         if (backBadgePaint == null) {
             backChevron = new Path();
             backBadgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             backBadgePaint.setTextSize(dp(13));
             backBadgePaint.setTextAlign(Paint.Align.CENTER);
         }
+    }
+
+    public void setChatBackUnreadCount(boolean enabled, int count) {
+        if (!enabled) count = 0;
+        String label = count <= 0 ? null : count > 999 ? LocaleController.formatShortNumber(count, null) : Integer.toString(count);
+        if (chatBackChevron == enabled && android.text.TextUtils.equals(label, backUnreadLabel)) return;
+        chatBackChevron = enabled;
+        backUnreadLabel = label;
+        ensureBackPaint();
         backBadgeWidth = label == null ? 0 : label.length() == 1 ? dp(18)
                 : (int) Math.ceil(backBadgePaint.measureText(label)) + dp(11);
         if (backButtonImageView != null) {
-            backButtonImageView.setPadding(label == null && BackDrawable.useChevron() ? 0 : dp(1), 0, label == null ? 0 : getChatBackExtraWidth() + dp(6), 0);
+            backButtonImageView.setPadding(dp(1), 0, label == null ? 0 : getChatBackExtraWidth() + dp(6), 0);
             String back = LocaleController.getString(R.string.AccDescrGoBack);
             backButtonImageView.setContentDescription(label == null ? back : back + ", " + count);
             backButtonImageView.invalidate();
@@ -999,11 +1016,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             createBackButtonImage();
         }
         backButtonImageView.setVisibility(resource == 0 ? GONE : VISIBLE);
-        if (resource == R.drawable.ic_ab_back) {
-            backButtonImageView.setImageDrawable(BackDrawable.navigationIcon(getContext().getDrawable(resource).mutate()));
-        } else {
-            backButtonImageView.setImageResource(resource);
-        }
+        backButtonImageView.setImageResource(resource);
+        navigationArrow = resource == R.drawable.ic_ab_back ? backButtonImageView.getDrawable() : null;
         backButtonImageView.setColorFilter(new PorterDuffColorFilter(itemsColor, PorterDuff.Mode.SRC_IN));
         checkBackButtonLayerType();
     }
