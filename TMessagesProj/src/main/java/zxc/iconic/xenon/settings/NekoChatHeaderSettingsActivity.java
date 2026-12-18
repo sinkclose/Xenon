@@ -78,7 +78,7 @@ public class NekoChatHeaderSettingsActivity extends BaseNekoSettingsActivity {
 
     @Override
     public View createView(android.content.Context context) {
-        advancedSettings = isLinkedSetting() || org.telegram.messenger.ApplicationLoader.applicationContext
+        advancedSettings = isLinkedSetting() || screenRow != null || org.telegram.messenger.ApplicationLoader.applicationContext
                 .getSharedPreferences("nekoconfig", android.app.Activity.MODE_PRIVATE)
                 .getBoolean("headerBlurAdvanced", false);
         View result = super.createView(context);

@@ -144,7 +144,14 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
     private final java.util.Set<String> linkedParents = new java.util.HashSet<>();
     private final java.util.Set<String> disabledRows = new java.util.HashSet<>();
 
-    public boolean showSettingSheet(BaseFragment host, String row) {
+    private boolean openAfterDismiss;
+    protected String screenRow;
+
+    public void prepareLinkedScreen(String row) {
+        screenRow = row;
+    }
+
+    public boolean showSettingSheet(BaseFragment host, String row, Runnable openSettings) {
         if (host.getParentActivity() == null || !onFragmentCreate()) return false;
         setParentLayout(host.getParentLayout());
         linkedRow = row;
@@ -153,10 +160,22 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
             onFragmentDestroy();
             return false;
         }
+        android.widget.LinearLayout body = new android.widget.LinearLayout(getContext());
+        body.setOrientation(android.widget.LinearLayout.VERTICAL);
+        body.addView(content, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        var open = new org.telegram.ui.Stories.recorder.ButtonWithCounterView(getContext(), getResourceProvider());
+        open.setText(LocaleController.getString(R.string.NotificationsPermissionSettings));
+        body.addView(open, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 12, 16, 12));
         BottomSheet sheet = new BottomSheet.Builder(getContext(), true, getResourceProvider())
-                .setTitle(getActionBarTitle()).setCustomView(content).create();
-        sheet.setOnDismissListener(this::onFragmentDestroy);
-        if (host.showDialog(sheet) != null) return true;
+                .setTitle(getActionBarTitle()).setCustomView(body).create();
+        open.setOnClickListener(v -> {
+            openAfterDismiss = true;
+            sheet.dismiss();
+        });
+        if (host.showDialog(sheet, dialog -> {
+            onFragmentDestroy();
+            if (openAfterDismiss && host.getParentActivity() != null) openSettings.run();
+        }) != null) return true;
         onFragmentDestroy();
         return false;
     }
@@ -167,7 +186,8 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
 
     // Include a hidden child without changing its parent's stored value.
     protected boolean includeChild(boolean available, String parent, String... children) {
-        if (linkedRow == null || !java.util.Arrays.asList(children).contains(linkedRow)) return available;
+        String target = linkedRow != null ? linkedRow : screenRow;
+        if (target == null || !java.util.Arrays.asList(children).contains(target)) return available;
         linkedParents.add(parent);
         if (!available) java.util.Collections.addAll(disabledRows, children);
         return true;
@@ -177,7 +197,9 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
         linkedParents.clear();
         disabledRows.clear();
         fillItems(items, adapter);
-        items.removeIf(item -> !linkedRow.equals(item.slug) && !linkedParents.contains(item.slug));
+        if (isLinkedSetting()) {
+            items.removeIf(item -> !linkedRow.equals(item.slug) && !linkedParents.contains(item.slug));
+        }
         for (UItem item : items) {
             if (disabledRows.contains(item.slug)) item.setEnabled(false);
         }
@@ -285,7 +307,7 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
         };
         contentView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
 
-        listView = new UniversalRecyclerView(this, this::fillItems, this::onItemClick, (item, view, position, x, y) -> {
+        listView = new UniversalRecyclerView(this, screenRow == null ? this::fillItems : this::fillLinkedItems, this::onItemClick, (item, view, position, x, y) -> {
             if (onItemLongClick(item, view, position, x, y)) {
                 return true;
             }
@@ -1080,27 +1102,27 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
     }
 
     protected void notifyItemChanged(int itemId, Object payload) {
-        if (isLinkedSetting()) { listView.adapter.update(false); return; }
+        if (isLinkedSetting() || screenRow != null) { listView.adapter.update(false); return; }
         listView.adapter.notifyItemChanged(listView.findPositionByItemId(itemId), payload);
     }
 
     protected void notifyItemRemoved(int itemId) {
-        if (isLinkedSetting()) { listView.adapter.update(false); return; }
+        if (isLinkedSetting() || screenRow != null) { listView.adapter.update(false); return; }
         listView.adapter.notifyItemRemoved(listView.findPositionByItemId(itemId));
     }
 
     protected void notifyItemInserted(int itemId) {
-        if (isLinkedSetting()) { listView.adapter.update(false); return; }
+        if (isLinkedSetting() || screenRow != null) { listView.adapter.update(false); return; }
         listView.adapter.notifyItemInserted(listView.findPositionByItemId(itemId));
     }
 
     protected void notifyItemRangeRemoved(int itemId, int itemCount) {
-        if (isLinkedSetting()) { listView.adapter.update(false); return; }
+        if (isLinkedSetting() || screenRow != null) { listView.adapter.update(false); return; }
         listView.adapter.notifyItemRangeRemoved(listView.findPositionByItemId(itemId), itemCount);
     }
 
     protected void notifyItemRangeInserted(int itemId, int itemCount) {
-        if (isLinkedSetting()) { listView.adapter.update(false); return; }
+        if (isLinkedSetting() || screenRow != null) { listView.adapter.update(false); return; }
         listView.adapter.notifyItemRangeInserted(listView.findPositionByItemId(itemId), itemCount);
     }
 

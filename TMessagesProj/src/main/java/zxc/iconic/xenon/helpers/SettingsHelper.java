@@ -63,6 +63,11 @@ public class SettingsHelper {
     }
 
     public static void processDeepLink(Uri uri, BaseFragment host, Consumer<BaseFragment> callback, Runnable unknown, Browser.Progress progress) {
+        processDeepLink(uri, host, callback, unknown, progress, true);
+    }
+
+    private static void processDeepLink(Uri uri, BaseFragment host, Consumer<BaseFragment> callback,
+                                        Runnable unknown, Browser.Progress progress, boolean useSheet) {
         if (uri == null) {
             unknown.run();
             return;
@@ -187,7 +192,12 @@ public class SettingsHelper {
         }
         if (TextUtils.isEmpty(row)) {
             callback.accept(fragment);
-        } else if (host == null || !fragment.showSettingSheet(host, row)) {
+        } else if (!useSheet) {
+            fragment.prepareLinkedScreen(row);
+            callback.accept(fragment);
+            fragment.scrollToRow(row, null);
+        } else if (host == null || !fragment.showSettingSheet(host, row,
+                () -> processDeepLink(uri, host, callback, unknown, progress, false))) {
             unknown.run();
         }
     }

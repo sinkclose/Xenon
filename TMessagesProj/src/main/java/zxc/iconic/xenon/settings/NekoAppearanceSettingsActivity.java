@@ -67,6 +67,19 @@ public class NekoAppearanceSettingsActivity extends BaseNekoSettingsActivity imp
     private boolean ios26Expanded;
 
     @Override
+    public void prepareLinkedScreen(String row) {
+        super.prepareLinkedScreen(row);
+        switch (row) {
+            case "material3MessageBubbles", "materialChatElements", "materialActivityHeaders",
+                    "materialHeadersInDialogs", "material3Switches", "m3SectionsStyle", "materialListItemsInDialogs",
+                    "materialSliders", "material3BottomNavigationBar", "md3Folders", "loadingIndicators",
+                    "wavyProgress", "material3Popups", "material3Dialogs" -> material3Expanded = true;
+            case "iosMediaPlayer", "iosPopups", "iosLikeInputField", "liquidChatElements",
+                    "iosSwitches", "iosListItems", "iosSliders", "iosSegments", "iosBottomBar" -> ios26Expanded = true;
+        }
+    }
+
+    @Override
     public View createView(Context context) {
         View view = super.createView(context);
         gooeyOffsetPreview = new ProfileGooeyView(context) {

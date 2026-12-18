@@ -1082,6 +1082,8 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
             case VIEW_TYPE_ROUND_GROUP_CHECKBOX:
             case VIEW_TYPE_USER_GROUP_CHECKBOX:
                 CheckBoxCell checkBoxCell = (CheckBoxCell) holder.itemView;
+                // Rebinding a dependency does not necessarily detach its holder.
+                checkBoxCell.setEnabled(item.enabled);
                 checkBoxCell.setPad(item.pad);
                 checkBoxCell.setText(item.text, "", item.checked, divider, checkBoxCell.itemId == item.id);
                 checkBoxCell.itemId = item.id;
