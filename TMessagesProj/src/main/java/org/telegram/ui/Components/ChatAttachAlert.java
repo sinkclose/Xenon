@@ -7241,6 +7241,17 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         }
     }
 
+    void onGalleryScrollStateChanged(boolean moving) {
+        if (topFadeDrawable == null || glassCaptureSourceCanvas == null) return;
+        // The gallery is already blurred for the glass tabs. Reuse that downsampled
+        // source while scrolling instead of filtering both edge strips again.
+        boolean share = moving && NekoConfig.getGlassBlurRadiusDp() > 0f;
+        topFadeDrawable.setShareBlurDuringMotion(share);
+        bottomFadeDrawable.setShareBlurDuringMotion(share);
+        glassEngine.invalidate();
+        fadeHost.invalidate();
+    }
+
     private void applySheetFades(AttachSheetMetrics m) {
         if (fadeHost == null || topFadeDrawable == null) {
             return;
