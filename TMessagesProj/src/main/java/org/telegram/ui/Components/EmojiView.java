@@ -4737,21 +4737,31 @@ public class EmojiView extends FrameLayout implements
 
     private final GradientDrawable fadeDrawable = new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, null);
     private int lastFadeColor;
+    private final GradientDrawable tabFade = new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, null);
+    private int tabFadeColor;
 
     @Override
     protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
         if (child == pager) {
             canvas.save();
             if (bottomTabContainer.getVisibility() != View.GONE) {
-                if (needEmojiSearch) {
-                    // canvas.clipRect(0, 0, getMeasuredWidth(), bottomTabContainer.getY() - 1);
-                }
                 if (!shouldDrawBackground && shouldLightenBackground) {
                     canvas.drawColor(ColorUtils.setAlphaComponent(Color.WHITE, 25));
                 }
             }
 
             boolean res = super.drawChild(canvas, child, drawingTime);
+            if (needEmojiSearch && bottomTabContainer.getVisibility() == VISIBLE && bottomTabVisibility.getFloatValue() > 0) {
+                int color = getThemedColor(Theme.key_chat_emojiPanelBackground);
+                if (tabFadeColor != color) {
+                    tabFadeColor = color;
+                    tabFade.setColors(new int[] { color, ColorUtils.setAlphaComponent(color, 0) });
+                }
+                tabFade.setAlpha(Math.round(145 * bottomTabVisibility.getFloatValue() * bottomTabContainer.getAlpha()));
+                tabFade.setBounds(0, Math.round(bottomTabContainer.getY()) - AndroidUtilities.dp(16),
+                        getWidth(), getHeight());
+                tabFade.draw(canvas);
+            }
             float navbarAlpha = AndroidUtilities.getNavigationBarThirdButtonsFactor(bottomInset); // * 0.75f;
             if (navbarAlpha > 0) {
                 final int color = Theme.multAlpha(getThemedColor(Theme.key_chat_emojiPanelBackground), navbarAlpha);
