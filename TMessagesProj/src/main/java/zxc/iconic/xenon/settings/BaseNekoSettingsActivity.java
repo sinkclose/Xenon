@@ -1488,15 +1488,14 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
 
         @Override
         public boolean dispatchTouchEvent(android.view.MotionEvent event) {
-            return isEnabled() && super.dispatchTouchEvent(event);
+            // RecyclerListView disables row clicks independently of slider input.
+            return seekbar != null && seekbar.isEnabled() && super.dispatchTouchEvent(event);
         }
 
         public void bind(SeekbarConfig config, int currentValue, UItem item) {
             if (seekbar != null) {
                 removeView(seekbar);
             }
-            setAlpha(item.enabled ? 1f : 0.5f);
-            setEnabled(item.enabled);
             seekbar = new AltSeekbar(getContext(), progress -> {
                 // Recycled holders rebind from this UItem, not from the config
                 // field that the external callback saves. Keep both current.
@@ -1504,6 +1503,8 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
                 config.onDrag.run(progress);
             }, config.min, config.max,
                     config.title, config.left, config.right, resourcesProvider, config.description);
+            seekbar.setEnabled(item.enabled);
+            seekbar.setAlpha(item.enabled ? 1f : 0.5f);
             seekbar.setValueFormatter(config.valueFormatter);
             seekbar.setOnDragStateChanged(config.onDragStateChanged);
             seekbar.setDefaultValue(currentValue);

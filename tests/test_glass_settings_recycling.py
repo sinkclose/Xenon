@@ -13,7 +13,7 @@ class GlassSettingsRecyclingTest(unittest.TestCase):
         harness=r'''
 public class SliderRecycleHarness {
  static class View {}
- static class UItem {Object object;int intValue;}
+ static class UItem {boolean enabled=true;Object object;int intValue;}
  static class UniversalAdapter {} static class UniversalRecyclerView {}
  static class LayoutHelper {static int MATCH_PARENT=-1,WRAP_CONTENT=-2;static Object createFrame(int w,int h){return null;}}
  interface OnDrag {void run(float progress);}
@@ -23,7 +23,10 @@ public class SliderRecycleHarness {
   java.util.function.Consumer<Boolean> onDragStateChanged;
  }
  static class AltSeekbar {
-  OnDrag onDrag;float value;
+  OnDrag onDrag;float value;boolean enabled;float alpha;
+  void setEnabled(boolean value){enabled=value;}
+  boolean isEnabled(){return enabled;}
+  void setAlpha(float value){alpha=value;}
   AltSeekbar(Object c,OnDrag d,int min,int max,String t,String l,String r,Object p,String desc){onDrag=d;}
   void setValueFormatter(java.util.function.Function<Integer,String> f){}
   void setOnDragStateChanged(java.util.function.Consumer<Boolean> c){}
@@ -43,6 +46,10 @@ public class SliderRecycleHarness {
   int[] saved={70},writes={0};config.onDrag=v->{check(item.intValue==Math.round(v));saved[0]=Math.round(v);writes[0]++;};
   Factory factory=new Factory();SeekbarCell cell=new SeekbarCell();
   factory.bindView(cell,item,false,null,null);check(cell.seekbar.value==70 && writes[0]==0);
+  item.enabled=false;factory.bindView(cell,item,false,null,null);
+  check(!cell.seekbar.isEnabled() && cell.seekbar.alpha<1 && writes[0]==0);
+  item.enabled=true;factory.bindView(cell,item,false,null,null);
+  check(cell.seekbar.isEnabled() && cell.seekbar.alpha==1 && writes[0]==0);
   cell.seekbar.edit(134);check(item.intValue==134 && saved[0]==134 && writes[0]==1);
   factory.bindView(cell,item,false,null,null);check(cell.seekbar.value==134 && saved[0]==134 && writes[0]==1);
   cell.seekbar.edit(91);SeekbarCell recycled=new SeekbarCell();
