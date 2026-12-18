@@ -339,7 +339,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         search.loadFaqWebPage();
 
         listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, this::onLongClick);
-        if (zxc.iconic.xenon.helpers.IosListItemsHelper.isEnabled()) {
+        final boolean preserveScroll = zxc.iconic.xenon.helpers.IosListItemsHelper.isEnabled()
+                || zxc.iconic.xenon.NekoConfig.m3SectionsStyle;
+        if (preserveScroll) {
             listView.setItemAnimator(null);
             listView.setLayoutManager(listView.layoutManager = new androidx.recyclerview.widget.LinearLayoutManager(context) {
                 @Override
@@ -382,7 +384,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                     AndroidUtilities.hideKeyboard(fragmentView);
                 }
                 // Let short swipes settle where the user left them instead of scrolling the list back.
-                if (newState == RecyclerView.SCROLL_STATE_IDLE && !zxc.iconic.xenon.helpers.IosListItemsHelper.isEnabled()) {
+                if (newState == RecyclerView.SCROLL_STATE_IDLE && !preserveScroll) {
                     snapAvatarHide();
                 }
             }
