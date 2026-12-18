@@ -487,7 +487,16 @@
     <string name="SaveDeletedMessagesDesc">Сохранять сообщения при удалении</string>
     <string name="DeletedMessage">удалено</string>
     <string name="RoundedBulletin">Скруглённый bulletin</string>
-    <string name="SnowInChats">Снег в чатах</string>
+    <string name="ChatSnowEnable">Включить эффект снега</string>
+    <string name="ChatSnowBackground">Фоновый снег</string>
+    <string name="SnowEverywhere">Снег везде</string>
+    <string name="ChatSnowAccumulation">Накопление снега в чатах</string>
+    <string name="ChatSnowMessages">Снег на сообщениях и аватарках</string>
+    <string name="ChatSnowPhysics">Скольжение и осыпание</string>
+    <string name="ChatSnowDepth">Максимальная высота сугробов</string>
+    <string name="ChatSnowDensity">Густота снегопада</string>
+    <string name="ChatSnowMelt">Скорость таяния</string>
+    <string name="SnowInChats">Эффект снега</string>
     <string name="FloatingBottomSheets">Плавающие нижние панели</string>
     <string name="GlassBottomSheets">Стеклянные нижние панели</string>
     <string name="ApplyGlassToButtons">Применять стекло к кнопкам</string>

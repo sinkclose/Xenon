@@ -19893,26 +19893,109 @@ if (feedIntegration != null) {
                 new zxc.iconic.xenon.triangles.TriangleWallpaperRenderer();
         private int wallpaperOverlayCaptureSuppression;
         private org.telegram.ui.Components.SnowflakesEffect chatSnow;
+        private ChatSnowDrifts snowDrifts;
+        private android.graphics.RenderNode snowLayer;
         private boolean snowFrameScheduled;
         private final Choreographer.FrameCallback snowFrameCallback = frameTimeNanos -> {
             snowFrameScheduled = false;
             final View host = backgroundView;
             if (chatSnow == null || !canAnimateSnow(host)) return;
-            if (NekoConfig.snowInChats) {
-                chatSnow.advanceFrame(host);
+            if (NekoConfig.animateChatSnow()) {
+                if (NekoConfig.snowAccumulation) {
+                    if (snowDrifts == null) snowDrifts = new ChatSnowDrifts(AndroidUtilities.density);
+                    snowDrifts.advance(frameTimeNanos, host.getX(), host.getY());
+                } else {
+                    snowDrifts = null;
+                }
+                chatSnow.advanceFrame(host, NekoConfig.snowDensity, snowDrifts);
+                if (actionBar != null) {
+                    actionBar.invalidate();
+                    if (actionBar.areNavigationButtonsOwned() && ChatActivity.this.getParentLayout() != null) {
+                        ChatActivity.this.getParentLayout().getView().invalidate();
+                    }
+                }
+                if (!NekoConfig.showSnowBackground()) {
+                    if (Build.VERSION.SDK_INT >= 29 && snowLayer != null) {
+                        snowLayer.discardDisplayList();
+                        snowLayer = null;
+                        invalidateMergedVisibleBlurredPositionsAndSources(BLUR_INVALIDATE_FLAG_WALLPAPER);
+                    }
+                    // Accumulation can run with invisible particles. No wallpaper recapture needed.
+                    invalidate();
+                    scheduleSnowFrame();
+                    return;
+                }
+                if (Build.VERSION.SDK_INT >= 29 && host.isHardwareAccelerated()) recordSnow(host);
             } else {
-                chatSnow = null;
+                clearSnow();
             }
-            // Wallpaper view invalidation alone may not reach cached glass sources.
-            // Mark them dirty before pre-draw so all consumers sample this same frame.
-            invalidateMergedVisibleBlurredPositionsAndSources(BLUR_INVALIDATE_FLAG_WALLPAPER);
-            host.invalidate();
+            // Wake owners of cached and merged glass, even when nothing else moves.
+            invalidateAllGlassAttachedViews();
+            if (snowLayer == null) {
+                invalidateMergedVisibleBlurredPositionsAndSources(BLUR_INVALIDATE_FLAG_WALLPAPER);
+                host.invalidate();
+            } else {
+                getGlassEngine().invalidateContent(null);
+                // Invalidate only the live overlay. The background owner normally
+                // treats any descendant invalidation as a new wallpaper bitmap.
+                glassSourceCaptureDepth++;
+                try {
+                    host.invalidate();
+                } finally {
+                    glassSourceCaptureDepth--;
+                }
+            }
         };
+
+        // Keep a live child node inside both wallpaper blur caches. Replaying a
+        // capture never advances the particles or rebuilds the static wallpaper.
+        @androidx.annotation.RequiresApi(29)
+        private void recordSnow(View host) {
+            if (host.getWidth() <= 0 || host.getHeight() <= 0) return;
+            boolean first = snowLayer == null || !snowLayer.hasDisplayList();
+            if (snowLayer == null) snowLayer = new android.graphics.RenderNode("Chat snowfall");
+            snowLayer.setPosition(0, 0, host.getWidth(), host.getHeight());
+            Canvas recording = snowLayer.beginRecording();
+            try {
+                chatSnow.drawFrame(host, recording, false);
+            } finally {
+                snowLayer.endRecording();
+            }
+            if (first) invalidateMergedVisibleBlurredPositionsAndSources(BLUR_INVALIDATE_FLAG_WALLPAPER);
+        }
+
+        private void clearSnow() {
+            cancelSnowFrame();
+            chatSnow = null;
+            snowDrifts = null;
+            if (actionBar != null) actionBar.invalidate();
+            if (ChatActivity.this.getParentLayout() != null) ChatActivity.this.getParentLayout().getView().invalidate();
+            if (Build.VERSION.SDK_INT >= 29 && snowLayer != null) snowLayer.discardDisplayList();
+            snowLayer = null;
+            invalidateMergedVisibleBlurredPositionsAndSources(BLUR_INVALIDATE_FLAG_WALLPAPER);
+            invalidate();
+        }
 
         private boolean canAnimateSnow(View host) {
             return host != null && isAttachedToWindow() && host.isShown()
                     && host.getWindowVisibility() == VISIBLE && !ChatActivity.this.paused
                     && !photoViewerBackdropVisible;
+        }
+
+        private void scheduleSnowFrame() {
+            if (snowFrameScheduled) return;
+            snowFrameScheduled = true;
+            Choreographer.getInstance().postFrameCallback(snowFrameCallback);
+        }
+
+        public void drawTitleSnow(Canvas canvas, RectF bounds, float alpha) {
+            if (snowDrifts == null || glassSourceCaptureDepth != 0 || !NekoConfig.snowInChats
+                    || !NekoConfig.snowAccumulation || actionBar == null) return;
+            int save = canvas.save();
+            canvas.translate(-actionBar.getX(), -actionBar.getY());
+            bounds.offset(actionBar.getX(), actionBar.getY());
+            snowDrifts.control(canvas, 5, bounds, alpha);
+            canvas.restoreToCount(save);
         }
 
         private void cancelSnowFrame() {
@@ -19923,14 +20006,19 @@ if (feedIntegration != null) {
         }
 
         private void drawSnowSnapshot(Canvas canvas, View host) {
-            if (chatSnow != null && NekoConfig.snowInChats) {
-                chatSnow.drawFrame(host, canvas, false);
+            if (chatSnow != null && NekoConfig.showSnowBackground()) {
+                if (Build.VERSION.SDK_INT >= 29 && canvas.isHardwareAccelerated()
+                        && snowLayer != null && snowLayer.hasDisplayList()) {
+                    canvas.drawRenderNode(snowLayer);
+                } else {
+                    chatSnow.drawFrame(host, canvas, false);
+                }
             }
         }
 
         @Override
         protected boolean hasAnimatedWallpaperOverlay() {
-            return zxc.iconic.xenon.NekoConfig.snowInChats;
+            return NekoConfig.animateChatSnow();
         }
 
         @Override
@@ -19952,19 +20040,16 @@ if (feedIntegration != null) {
             }
             // Capture paths only replay particles; only the real wallpaper schedules an update.
             if (glassSourceCaptureDepth == 0) {
-                if (NekoConfig.snowInChats) {
+                if (NekoConfig.animateChatSnow()) {
                     if (chatSnow == null) {
                         chatSnow = new org.telegram.ui.Components.SnowflakesEffect(1);
                         chatSnow.setForcedColor(0xFFFFFFFF);
                     }
                     if (!snowFrameScheduled && canAnimateSnow(host)) {
-                        snowFrameScheduled = true;
-                        Choreographer.getInstance().postFrameCallback(snowFrameCallback);
+                        scheduleSnowFrame();
                     }
                 } else if (chatSnow != null) {
-                    cancelSnowFrame();
-                    chatSnow = null;
-                    invalidateMergedVisibleBlurredPositionsAndSources(BLUR_INVALIDATE_FLAG_WALLPAPER);
+                    clearSnow();
                 }
             }
             drawSnowSnapshot(canvas, host);
@@ -20073,6 +20158,10 @@ if (feedIntegration != null) {
                     headerGlassGroup.draw(canvas, headerGlassMembers, headerGlassBounds, headerGlassAlpha,
                             headerGlassEffects, headerGlassOrigins);
                     merged = true;
+                    if (snowDrifts != null) {
+                        snowDrifts.control(canvas, 5, headerGlassBounds[1], headerGlassAlpha[1]);
+                        snowDrifts.control(canvas, 6, headerGlassBounds[2], headerGlassAlpha[2]);
+                    }
                 } catch (RuntimeException error) {
                     FileLog.e(error);
                     headerGlassGroupFailed = true;
@@ -20901,6 +20990,13 @@ if (feedIntegration != null) {
                     canvas.restore();
                 }
             }
+            if (snowDrifts != null && glassSourceCaptureDepth == 0 && child.getAlpha() > 0) {
+                if (child == chatListView && NekoConfig.snowMessages) {
+                    snowDrifts.messages(canvas, chatListView, dialog_id);
+                } else if (child == chatInputViewsContainer) {
+                    snowDrifts.composer(canvas, chatInputViewsContainer);
+                }
+            }
             return result;
         }
 
@@ -20966,6 +21062,7 @@ if (feedIntegration != null) {
         @Override
         protected void dispatchDraw(Canvas canvas) {
             headerGlassPrepared = false;
+            if (snowDrifts != null && glassSourceCaptureDepth == 0) snowDrifts.beginLayout();
             prepareChatFadeForDraw();
             if (!isPaused() && glassSourceCaptureDepth == 0) {
                 syncFadeBlurEnabledState();
@@ -20991,6 +21088,7 @@ if (feedIntegration != null) {
                 canvas.scale(s, s, getMeasuredWidth() / 2f, getMeasuredHeight() / 2f);
             }
             super.dispatchDraw(canvas);
+            if (snowDrifts != null && glassSourceCaptureDepth == 0) snowDrifts.drawDebris(canvas);
             if (NekoConfig.materialChatElements && actionBar != null && actionBar.getVisibility() == VISIBLE) {
                 int materialHeaderSave = canvas.save();
                 canvas.translate(actionBar.getX(), actionBar.getY());

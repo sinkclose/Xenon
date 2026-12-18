@@ -774,12 +774,15 @@ public class SizeNotifierFrameLayout extends FrameLayout implements Theme.Colora
     }
 
     protected void checkSnowflake(Canvas canvas) {
-        if (backgroundView != null && Theme.canStartHolidayAnimation() && LiteMode.isEnabled(LiteMode.FLAG_CHAT_BACKGROUND)) {
+        if (backgroundView != null && zxc.iconic.xenon.NekoConfig.showSnowBackground()
+                && LiteMode.isEnabled(LiteMode.FLAG_CHAT_BACKGROUND)) {
             if (snowflakesEffect == null) {
                 snowflakesEffect = new SnowflakesEffect(1);
                 snowflakesEffect.setForcedColor(0xFFFFFFFF);
             }
             snowflakesEffect.onDraw(backgroundView, canvas);
+        } else {
+            snowflakesEffect = null;
         }
     }
 
@@ -1051,8 +1054,11 @@ public class SizeNotifierFrameLayout extends FrameLayout implements Theme.Colora
         return 0;
     }
 
+    PageSnow pageSnow;
+
     @Override
     protected void dispatchDraw(Canvas canvas) {
+        if (pageSnow != null && backgroundView == null) pageSnow.drawBehindChildren(canvas);
         blurNodeInvalidatedThisFrame[0] = false;
         blurNodeInvalidatedThisFrame[1] = false;
         if (blurIsRunning) {

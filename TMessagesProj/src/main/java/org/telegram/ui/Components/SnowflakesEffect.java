@@ -16,6 +16,8 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.view.View;
 
+import zxc.iconic.xenon.NekoConfig;
+
 import androidx.core.graphics.ColorUtils;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -129,7 +131,7 @@ public class SnowflakesEffect {
         }
     }
 
-    private void updateParticles(long dt) {
+    private void updateParticles(long dt, ChatSnowDrifts drifts) {
         int count = particles.size();
         for (int a = 0; a < count; a++) {
             Particle particle = particles.get(a);
@@ -155,14 +157,23 @@ public class SnowflakesEffect {
                     particle.alpha = AndroidUtilities.decelerateInterpolator.getInterpolation((particle.lifeTime - particle.currentTime) / 2000);
                 }
             }
+            float previousY = particle.y;
             particle.x += particle.vx * particle.velocity * dt / 500.0f;
             particle.y += particle.vy * particle.velocity * dt / 500.0f;
             particle.currentTime += dt;
+            if (drifts != null && particle.alpha > 0.1f &&
+                    drifts.land(particle.x, previousY, particle.y, particle.type == 0 ? 0.8f : 1f + particle.scale)) {
+                particles.remove(a--);
+                count--;
+                freeParticles.add(particle);
+            }
         }
     }
 
     public void onDraw(View parent, Canvas canvas) {
-        if (LiteMode.isEnabled(LiteMode.FLAG_CHAT_BACKGROUND)) drawFrame(parent, canvas, true);
+        if (NekoConfig.showSnowBackground() && LiteMode.isEnabled(LiteMode.FLAG_CHAT_BACKGROUND)) {
+            drawFrame(parent, canvas, true);
+        }
     }
 
     public void drawFrame(View parent, Canvas canvas, boolean animate) {
@@ -201,10 +212,16 @@ public class SnowflakesEffect {
 
     /** Advance independently of drawing so a view and its backdrop can replay the same frame. */
     public void advanceFrame(View parent) {
-        int createPerFrame = viewType == 0 ? 1 : 10;
-        if (particles.size() < maxCount) {
+        advanceFrame(parent, NekoConfig.snowDensity, null);
+    }
+
+    public void advanceFrame(View parent, int density, ChatSnowDrifts drifts) {
+        int limit = Math.min(maxCount, Math.max(1, maxCount * density / 100));
+        while (particles.size() > limit) freeParticles.add(particles.remove(particles.size() - 1));
+        int createPerFrame = viewType == 0 ? 1 : Math.max(1, density / 10);
+        if (particles.size() < limit) {
             for (int i = 0; i < createPerFrame; i++) {
-                if (particles.size() < maxCount && Utilities.random.nextFloat() > 0.7f) {
+                if (particles.size() < limit && Utilities.random.nextFloat() > 0.7f) {
                     int statusBarHeight = AndroidUtilities.statusBarHeight;
                     float cx = Utilities.random.nextFloat() * parent.getMeasuredWidth();
                     float cy;
@@ -250,7 +267,7 @@ public class SnowflakesEffect {
 
         long newTime = System.currentTimeMillis();
         long dt = Math.min(17, newTime - lastAnimationTime);
-        updateParticles(dt);
+        updateParticles(dt, drifts);
         lastAnimationTime = newTime;
     }
 

@@ -2775,8 +2775,11 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         }
     }
 
+    PageSnow pageSnow;
+
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
+        if (pageSnow != null) pageSnow.drawBehindChildren(canvas);
         if (itemsEnterAnimator != null) {
             itemsEnterAnimator.dispatchDraw();
         }
@@ -3268,6 +3271,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                 capture.capture(canvas, position);
             }
         }
+        if (pageSnow != null) pageSnow.drawSnapshot(canvas);
         for (int i = 0, N = getChildCount(); i < N; i++) {
             final View child = getChildAt(i);
 

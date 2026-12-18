@@ -19565,6 +19565,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return backgroundDrawableBottom;
     }
 
+    public boolean hasSnowSurface() {
+        return drawBackground && !isRoundVideo && (currentPosition == null
+                || (currentPosition.flags & MessageObject.POSITION_FLAG_TOP) != 0);
+    }
+
     public int getBackgroundDrawableTop() {
         int additionalTop = 0;
         if (currentPosition != null) {

@@ -232,6 +232,17 @@ public class ChatInputViewsContainer extends FrameLayout implements LiquidTouchD
 
     public boolean drawInputBackground = true;
 
+    /** Only the text field collects snow, even when the circular buttons stretch. */
+    public boolean getSnowFieldBounds(RectF out) {
+        if (!drawInputBackground || blurredBackgroundDrawable == null || blurredBackgroundDrawable.getAlpha() == 0) return false;
+        out.set(blurredBackgroundDrawable.getPaddedBounds());
+        if (out.width() <= out.height() && out.width() <= dp(56)) return false;
+        LiquidTouchEffect effect = iosComposer != null && iosLiquidEffects != null ? iosLiquidEffects[1]
+                : liquidTouchAllowed() ? liquidTouch : null;
+        if (effect != null) effect.mapBounds(out, out);
+        return !out.isEmpty();
+    }
+
     /** [DICTATION] draws the listening / enhancing glow right above the input island's glass. */
     public interface IslandDrawer {
         void draw(Canvas canvas, Rect island);

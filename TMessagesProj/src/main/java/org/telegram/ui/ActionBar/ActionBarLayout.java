@@ -105,6 +105,7 @@ import zxc.iconic.xenon.helpers.NavigationTransition;
 import zxc.iconic.xenon.helpers.SystemBackGesture;
 
 public class ActionBarLayout extends FrameLayout implements INavigationLayout, FloatingDebugProvider {
+    private final org.telegram.ui.Components.PageSnow pageSnow = new org.telegram.ui.Components.PageSnow();
 
     public boolean highlightActionButtons = false;
     private boolean attached;
@@ -1299,6 +1300,11 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         Canvas destination = canvas;
+        if (!org.telegram.ui.Components.SizeNotifierFrameLayout.drawingBlur
+                && !org.telegram.ui.Components.IosPopupMorph.isCapturingBackdrop()) {
+            BaseFragment page = NekoConfig.showSnowEverywhere() ? getLastFragmentIncludeMainTabs() : null;
+            pageSnow.attach(page == null || page instanceof ChatActivity ? null : page.getFragmentView());
+        }
         ProfileActivity returningProfile = null;
         if (Build.VERSION.SDK_INT >= 31 && canvas.isHardwareAccelerated()
                 && !org.telegram.ui.Components.IosPopupMorph.isCapturingBackdrop()
@@ -4022,6 +4028,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
 
     @Override
     protected void onDetachedFromWindow() {
+        pageSnow.attach(null);
         super.onDetachedFromWindow();
         attached = false;
         if (Build.VERSION.SDK_INT >= 31 && navigationHeaderButtons != null) navigationHeaderButtons.release();

@@ -167,8 +167,8 @@ public class NekoExperimentalSettingsActivity extends BaseNekoSettingsActivity {
                 .slug("installBetaVersions").setChecked(NekoConfig.installBetaVersions));
         items.add(UItem.asCheck(experimentalMediaPickerRow, LocaleController.getString(R.string.ExperimentalMediaPicker), LocaleController.getString(R.string.ExperimentalMediaPickerHint))
                 .slug("experimentalMediaPicker").setChecked(NekoConfig.experimentalMediaPicker));
-        items.add(UItem.asCheck(snowInChatsRow, LocaleController.getString(R.string.SnowInChats))
-                .slug("snowInChats").setChecked(NekoConfig.snowInChats));
+        items.add(TextSettingsCellFactory.of(snowInChatsRow, LocaleController.getString(R.string.SnowInChats), "")
+                .slug("snowInChats"));
         items.add(UItem.asCheck(disableTypingRow, LocaleController.getString(R.string.DisableTypingIndicator), LocaleController.getString(R.string.DisableTypingIndicatorDesc)).slug("disableTyping").setChecked(NekoConfig.disableTypingIndicator));
         items.add(UItem.asCheck(ghostModeRow, LocaleController.getString(R.string.GhostMode), LocaleController.getString(R.string.GhostModeDesc)).slug("ghostMode").setChecked(NekoConfig.ghostModeEnabled));
         items.add(UItem.asCheck(telegaDetectorRow, LocaleController.getString(R.string.TelegaDetectorEnabled), LocaleController.getString(R.string.TelegaDetectorHint)).slug("telegaDetector").setChecked(NekoConfig.telegaDetectorEnabled));
@@ -240,9 +240,7 @@ public class NekoExperimentalSettingsActivity extends BaseNekoSettingsActivity {
             NekoConfig.setOsuLogoKiaiSound(!NekoConfig.osuLogoKiaiSound);
             listView.adapter.update(true);
         } else if (id == snowInChatsRow) {
-            NekoConfig.toggleSnowInChats();
-            item.checked = NekoConfig.snowInChats;
-            if (view instanceof TextCheckCell cell) cell.setChecked(item.checked);
+            presentFragment(new SnowSettingsActivity());
         } else if (id == disableTypingRow) {
             NekoConfig.toggleDisableTypingIndicator();
             if (view instanceof TextCheckCell) {

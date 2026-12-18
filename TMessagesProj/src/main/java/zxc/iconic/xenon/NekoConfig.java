@@ -361,6 +361,14 @@ public class NekoConfig {
     public static boolean blurSmoothly = false;
     // Change only this default when the seasonal rollout ends. A saved choice always wins.
     private static final boolean DEFAULT_SNOW_IN_CHATS = true;
+    public static boolean snowBackground = true;
+    public static boolean snowEverywhere = false;
+    public static boolean snowAccumulation = false;
+    public static boolean snowMessages = true;
+    public static boolean snowPhysics = false;
+    public static int snowDepth = 6;
+    public static int snowDensity = 100;
+    public static int snowMelt = 25;
     public static boolean snowInChats = DEFAULT_SNOW_IN_CHATS;
     public static boolean floatingBottomSheets;
     public static boolean glassBottomSheets;
@@ -465,6 +473,14 @@ public class NekoConfig {
             blurOverlayRefreshInterval = preferences.getInt("blurOverlayRefreshInterval", 2);
             blurAnimationDuration = preferences.getInt("blurAnimationDuration", 500);
             blurSmoothly = preferences.getBoolean("blurSmoothly", false);
+            snowBackground = preferences.getBoolean("snowBackground", true);
+            snowEverywhere = preferences.getBoolean("snowEverywhere", false);
+            snowAccumulation = preferences.getBoolean("snowAccumulation", false);
+            snowMessages = preferences.getBoolean("snowMessages", true);
+            snowPhysics = preferences.getBoolean("snowPhysics", false);
+            snowDepth = preferences.getInt("snowDepth", 6);
+            snowDensity = preferences.getInt("snowDensity", 100);
+            snowMelt = preferences.getInt("snowMelt", 25);
             snowInChats = preferences.getBoolean("snowInChats", DEFAULT_SNOW_IN_CHATS);
             floatingBottomSheets = preferences.getBoolean("floatingBottomSheets", false);
             glassBottomSheets = preferences.getBoolean("glassBottomSheets", false);
@@ -1965,6 +1981,31 @@ public class NekoConfig {
         SharedPreferences.Editor editor = preferences.edit();
         editor.putBoolean("blurSmoothly", blurSmoothly);
         editor.apply();
+    }
+
+    // Keep the original preference key so upgrades respect the user's master switch.
+    public static boolean showSnowBackground() {
+        return snowInChats && snowBackground;
+    }
+
+    public static boolean showSnowEverywhere() {
+        return showSnowBackground() && snowEverywhere;
+    }
+
+    public static boolean animateChatSnow() {
+        return snowInChats && (snowBackground || snowAccumulation);
+    }
+
+    public static void saveSnowSettings() {
+        ApplicationLoader.applicationContext.getSharedPreferences("nekoconfig", Activity.MODE_PRIVATE).edit()
+                .putBoolean("snowBackground", snowBackground)
+                .putBoolean("snowEverywhere", snowEverywhere)
+                .putBoolean("snowAccumulation", snowAccumulation)
+                .putBoolean("snowMessages", snowMessages)
+                .putBoolean("snowPhysics", snowPhysics)
+                .putInt("snowDepth", snowDepth)
+                .putInt("snowDensity", snowDensity)
+                .putInt("snowMelt", snowMelt).apply();
     }
 
     public static void toggleSnowInChats() {

@@ -164,7 +164,6 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     private SnowflakesEffect snowflakesEffect;
     private FireworksEffect fireworksEffect;
     private Paint.FontMetricsInt fontMetricsInt;
-    private boolean manualStart;
     private Rect rect;
 
     private int titleRightMargin;
@@ -916,18 +915,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         if (supportsHolidayImage && !titleOverlayShown && !LocaleController.isRTL && ev.getAction() == MotionEvent.ACTION_DOWN) {
             Drawable drawable = Theme.getCurrentHolidayDrawable();
             if (drawable != null && drawable.getBounds().contains((int) ev.getX(), (int) ev.getY())) {
-                manualStart = true;
-                if (snowflakesEffect == null) {
-                    fireworksEffect = null;
-                    snowflakesEffect = new SnowflakesEffect(0);
-                    titleTextView[0].invalidate();
-                    invalidate();
-                } else {
-                    snowflakesEffect = null;
-                    fireworksEffect = new FireworksEffect();
-                    titleTextView[0].invalidate();
-                    invalidate();
-                }
+                // The holiday badge may launch fireworks, but never changes the snow preference.
+                fireworksEffect = fireworksEffect == null ? new FireworksEffect() : null;
+                invalidate();
             }
         }
         return interceptTouchEventListener != null && interceptTouchEventListener.onTouch(this, ev) || super.onInterceptTouchEvent(ev);
@@ -963,6 +953,16 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             canvas.save();
             canvas.clipRect(0, -getTranslationY() + (occupyStatusBar ? getStatusBarInset() : 0), getMeasuredWidth(), getMeasuredHeight());
         }
+        // Draw once behind the dialogs title, independent of the seasonal badge.
+        if (supportsHolidayImage && !titleOverlayShown && child == (useContainerForTitles ? titlesContainer : titleTextView[0])) {
+            if (zxc.iconic.xenon.NekoConfig.showSnowBackground()
+                    && !zxc.iconic.xenon.NekoConfig.showSnowEverywhere()) {
+                if (snowflakesEffect == null) snowflakesEffect = new SnowflakesEffect(0);
+                snowflakesEffect.onDraw(this, canvas);
+            } else {
+                snowflakesEffect = null;
+            }
+        }
         boolean result = super.drawChild(canvas, child, drawingTime);
         if (supportsHolidayImage && !titleOverlayShown && !LocaleController.isRTL && (child == titleTextView[0] || child == titleTextView[1] || child == titlesContainer && useContainerForTitles)) {
             Drawable drawable = Theme.getCurrentHolidayDrawable();
@@ -984,20 +984,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     }
                 }
 
-                if (Theme.canStartHolidayAnimation()) {
-                    if (snowflakesEffect == null) {
-                        snowflakesEffect = new SnowflakesEffect(0);
-                    }
-                } else if (!manualStart) {
-                    if (snowflakesEffect != null) {
-                        snowflakesEffect = null;
-                    }
-                }
-                if (snowflakesEffect != null) {
-                    snowflakesEffect.onDraw(this, canvas);
-                } else if (fireworksEffect != null) {
-                    fireworksEffect.onDraw(this, canvas);
-                }
+                if (fireworksEffect != null) fireworksEffect.onDraw(this, canvas);
             }
         }
         if (clip) {
@@ -3650,6 +3637,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         super.dispatchDraw(canvas);
     }
 
+    private final RectF snowTitleBounds = new RectF();
     private int customHeaderAlpha = 255;
 
     public void setGlassCenterAlpha(int alpha) {
@@ -3679,6 +3667,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         LiquidTouchEffect.updateBackground(surface, liquidTitleTouchAllowed() ? liquidTitle : null, 0f, 0f,
                 scaleX, scaleY, translationX, translationY);
         surface.draw(canvas);
+        // The separated navigation title records this same surface in its own RenderNode.
+        if (!nonIsland && parentFragment instanceof org.telegram.ui.ChatActivity chat && chat.contentView != null) {
+            snowTitleBounds.set(surface.getPaddedBounds());
+            chat.contentView.drawTitleSnow(canvas, snowTitleBounds, surface.getAlpha() / 255f);
+        }
         if (liquidTitleTouchAllowed()) {
             int glowSave = canvas.save();
             canvas.clipPath(surface.getPath());

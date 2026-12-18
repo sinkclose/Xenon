@@ -535,7 +535,16 @@
     <string name="SaveDeletedMessagesDesc">Save messages when they are deleted</string>
     <string name="DeletedMessage">deleted</string>
     <string name="RoundedBulletin">Round bulletin</string>
-    <string name="SnowInChats">Snow in chats</string>
+    <string name="ChatSnowEnable">Enable snow effect</string>
+    <string name="ChatSnowBackground">Falling snow</string>
+    <string name="SnowEverywhere">Snow everywhere</string>
+    <string name="ChatSnowAccumulation">Snow accumulation in chats</string>
+    <string name="ChatSnowMessages">Snow on messages and avatars</string>
+    <string name="ChatSnowPhysics">Sliding and shedding</string>
+    <string name="ChatSnowDepth">Maximum depth</string>
+    <string name="ChatSnowDensity">Snowfall density</string>
+    <string name="ChatSnowMelt">Melting speed</string>
+    <string name="SnowInChats">Snow effect</string>
     <string name="FloatingBottomSheets">Floating bottom sheets</string>
     <string name="GlassBottomSheets">Glass bottom sheets</string>
     <string name="ApplyGlassToButtons">Apply glass to buttons</string>

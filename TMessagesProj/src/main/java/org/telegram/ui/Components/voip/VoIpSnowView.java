@@ -5,7 +5,7 @@ import android.graphics.Canvas;
 import android.view.View;
 
 import org.telegram.messenger.LiteMode;
-import org.telegram.ui.ActionBar.Theme;
+import zxc.iconic.xenon.NekoConfig;
 import org.telegram.ui.Components.SnowflakesEffect;
 
 public class VoIpSnowView extends View {
@@ -16,20 +16,14 @@ public class VoIpSnowView extends View {
         super(context);
     }
 
-    {
-        if (LiteMode.isEnabled(LiteMode.FLAG_CALLS_ANIMATIONS) && Theme.getEventType() == 0) {
-            snowflakesEffect = new SnowflakesEffect(0);
-        }
-    }
-
     @Override
     protected void onDraw(Canvas canvas) {
-        if (isPaused) {
+        if (isPaused || !NekoConfig.showSnowBackground() || !LiteMode.isEnabled(LiteMode.FLAG_CALLS_ANIMATIONS)) {
+            snowflakesEffect = null;
             return;
         }
-        if (snowflakesEffect != null) {
-            snowflakesEffect.onDraw(this, canvas);
-        }
+        if (snowflakesEffect == null) snowflakesEffect = new SnowflakesEffect(0);
+        snowflakesEffect.drawFrame(this, canvas, true);
     }
 
     public void setState(boolean isPaused) {
