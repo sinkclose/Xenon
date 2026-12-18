@@ -49,11 +49,13 @@ public final class LiquidTouchEffect {
     private Runnable onNativeGlowReady;
     private float dragStrength = 1f;
     private float pressStrength = .66f;
-    private boolean fixedHeight;
+    private float maxExpansion = Float.POSITIVE_INFINITY;
 
-    public void setFixedHeight(boolean fixedHeight) {
-        this.fixedHeight = fixedHeight;
+    /** Space reserved around a surface inside its render layer, in pixels. */
+    public void setMaxExpansion(float pixels) {
+        maxExpansion = Math.max(0, pixels);
     }
+
     private final Paint heldLight = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float pressDamping = .5f, pressStiffness = 300f;
     private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -271,12 +273,23 @@ public final class LiquidTouchEffect {
         float stretchX = .70f * dragScale * dragStrength * (float) Math.abs(Math.cos(angle) * offsetX / max) * max / width;
         float stretchY = .70f * dragScale * dragStrength * (float) Math.abs(Math.sin(angle) * offsetY / max) * min / max * min / height;
         scaleX = scale + stretchX;
-        scaleY = fixedHeight ? 1f : scale + stretchY;
+        scaleY = scale + stretchY;
         // Keep the trailing edge anchored while stretching toward the finger.
         translationX = min * .12f * (float) Math.tanh(.25f * dragStrength * offsetX / min)
                 + Math.signum(offsetX) * stretchX * width * .5f + (1f - scaleX) * bounds.centerX();
-        translationY = fixedHeight ? 0f : min * .12f * (float) Math.tanh(.25f * dragStrength * offsetY / min)
+        translationY = min * .12f * (float) Math.tanh(.25f * dragStrength * offsetY / min)
                 + Math.signum(offsetY) * stretchY * height * .5f + (1f - scaleY) * bounds.centerY();
+        if (maxExpansion != Float.POSITIVE_INFINITY) {
+            // Limit each edge independently so long scrubs cannot clip a wide surface.
+            float left = Math.max(-maxExpansion, (scaleX - 1f) * bounds.left + translationX);
+            float right = Math.min(maxExpansion, (scaleX - 1f) * bounds.right + translationX);
+            float top = Math.max(-maxExpansion, (scaleY - 1f) * bounds.top + translationY);
+            float bottom = Math.min(maxExpansion, (scaleY - 1f) * bounds.bottom + translationY);
+            scaleX = 1f + (right - left) / width;
+            scaleY = 1f + (bottom - top) / height;
+            translationX = left - (scaleX - 1f) * bounds.left;
+            translationY = top - (scaleY - 1f) * bounds.top;
+        }
     }
 
     /** origin is the drawable's origin in the effect's coordinates (negative for a parent drawable). */

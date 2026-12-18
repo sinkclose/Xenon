@@ -36078,9 +36078,9 @@ if (feedIntegration != null) {
                     FrameLayout backContainer = new FrameLayout(contentView.getContext());
 
                     LinearLayout linearLayout = new LinearLayout(contentView.getContext());
-                    if (!zxc.iconic.xenon.NekoConfig.material3Popups) {
+                    if (!NekoConfig.material3Popups && !NekoConfig.iosPopups) {
                         ThemeBind.backgroundColor(linearLayout, Theme.key_actionBarDefaultSubmenuBackground, getResourceProvider());
-                    } else {
+                    } else if (NekoConfig.material3Popups) {
                         linearLayout.setPadding(AndroidUtilities.dp(4), AndroidUtilities.dp(4), AndroidUtilities.dp(4), 0);
                     }
                     linearLayout.setOrientation(LinearLayout.VERTICAL);

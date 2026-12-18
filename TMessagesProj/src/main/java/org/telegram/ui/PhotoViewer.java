@@ -426,28 +426,33 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     private int mediaBlurStep = -1;
     private final Paint mediaFade = new Paint();
     private LinearGradient mediaGradient;
-    private int mediaFadeHeight;
+    private static final int MEDIA_FADE_COLOR = 0x99000000;
 
     private void drawMediaFades(Canvas canvas) {
         if (!floatingMedia || actionBar.getVisibility() != View.VISIBLE || actionBar.getAlpha() <= 0f) return;
         int w = containerView.getWidth(), h = containerView.getHeight();
-        int depth = Math.min(h / 2, dp(floatingVideo ? 218 : 156));
+        int depth = dp(floatingVideo ? 196 : 148);
+        if (!needCaptionLayout && captionScrollView != null && captionScrollView.getVisibility() == View.VISIBLE) {
+            float top = captionScrollView.getY() + captionContainer.getTop() - captionScrollView.getScrollY()
+                    + captionTextViewSwitcher.getTranslationY();
+            depth = Math.max(depth, h - Math.round(top) + dp(86));
+        }
+        depth = Math.min(depth, h);
         if (depth <= 0) return;
-        if (mediaFadeHeight != depth) {
-            mediaFadeHeight = depth;
-            mediaGradient = new LinearGradient(0, 0, 0, depth, new int[] {0x99000000, 0x56000000, 0},
+        if (mediaGradient == null) {
+            mediaGradient = new LinearGradient(0, 0, 0, 1, new int[] {MEDIA_FADE_COLOR, 0x56000000, 0},
                     new float[] {0, .45f, 1}, Shader.TileMode.CLAMP);
             mediaFade.setShader(mediaGradient);
         }
         mediaFade.setAlpha(Math.round(255 * actionBar.getAlpha()));
         int save = canvas.save();
-        canvas.scale(1, Math.min(1f, (AndroidUtilities.statusBarHeight + dp(110)) / (float) depth));
-        canvas.drawRect(0, 0, w, depth, mediaFade);
+        canvas.scale(1, Math.min(depth, AndroidUtilities.statusBarHeight + dp(110)));
+        canvas.drawRect(0, 0, w, 1, mediaFade);
         canvas.restoreToCount(save);
         save = canvas.save();
         canvas.translate(0, h);
-        canvas.scale(1, -1);
-        canvas.drawRect(0, 0, w, depth, mediaFade);
+        canvas.scale(1, -depth);
+        canvas.drawRect(0, 0, w, 1, mediaFade);
         canvas.restoreToCount(save);
     }
 
@@ -492,8 +497,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             mediaHeader.setRenderEffect(blur);
             mediaActions.setRenderEffect(blur);
             videoPlayerControlFrameLayout.setRenderEffect(floatingVideo ? blur : null);
+            if (captionScrollView != null && !needCaptionLayout) captionScrollView.setRenderEffect(blur);
         }
         containerView.invalidate();
+        windowView.invalidate();
     }
 
     private void updateMediaBars(MessageObject message, CharSequence title, boolean video) {
@@ -517,9 +524,6 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         if (floatingMedia) {
             ((FrameLayout.LayoutParams) mediaHeader.getLayoutParams()).topMargin =
                     (isStatusBarVisible() ? AndroidUtilities.statusBarHeight : 0) - dp(22);
-            ChatActivity chat = parentChatActivity != null ? parentChatActivity : parentFragment instanceof ChatActivity ? (ChatActivity) parentFragment : null;
-            mediaHeader.link(chat == null ? null : chat.getActionBar());
-            mediaHeader.transition(backgroundDrawable.getAlpha() / 255f);
             mediaHeader.setTitle(title, LocaleController.formatDateAudio(message.messageOwner.date, false));
             mediaHeader.show(2, menuItem.getVisibility() == View.VISIBLE || floatingVideo);
             mediaActions.show(0, allowShare && message.canForwardMessage());
@@ -533,6 +537,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             }
         }
         mediaBlurStep = -1;
+        if (Build.VERSION.SDK_INT >= 31 && captionScrollView != null) {
+            captionScrollView.setRenderEffect(null);
+            if (floatingMedia) captionScrollView.setTranslationY(0);
+        }
         if (Build.VERSION.SDK_INT >= 31 && !floatingVideo) videoPlayerControlFrameLayout.setRenderEffect(null);
         videoPlayerControlFrameLayout.configureFloating(floatingVideo ? message : null);
         syncMediaBars();
@@ -2689,7 +2697,6 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     AndroidUtilities.runOnUIThread(this::checkAllowDrawContent, 70);
                 }
             }
-            if (floatingMedia && mediaHeader != null) mediaHeader.transition(alpha / 255f);
             super.setAlpha(alpha);
             paint.setAlpha(alpha);
         }
@@ -3495,7 +3502,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 ignoreLayout = false;
             }
 
-            final int bottomLayoutHeight = floatingMedia ? dp(floatingVideo ? 142 : 72) : bottomLayout.getVisibility() != GONE ? dp(48) : 0;
+            final int bottomLayoutHeight = floatingMedia ? dp(floatingVideo ? 126 : 72) : bottomLayout.getVisibility() != GONE ? dp(48) : 0;
 
             final int groupedPhotosHeight;
             if (groupedPhotosListView != null && groupedPhotosListView.getVisibility() != GONE) {
@@ -3918,8 +3925,20 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         private BlurredBackgroundDrawable plate;
         private org.telegram.ui.Components.LiquidTouchEffect platePress;
         // Reserve room for the spring transform inside the view's render layer.
-        private final int plateInset = dp(16);
-        private final int trackTop = plateInset + dp(21);
+        private final int plateInset = dp(24);
+        private final RectF plateBounds = new RectF();
+        private final RectF drawnPlate = new RectF();
+
+        private float thumbPosition() {
+            float x = trackInset + videoPlayerSeekbar.getThumbX();
+            if (plateBounds.isEmpty()) return x;
+            return drawnPlate.left + (x - plateBounds.left) * drawnPlate.width() / plateBounds.width();
+        }
+
+        private float trackTop() {
+            return (getHeight() - dp(40)) * .5f;
+        }
+
         @Override
         public boolean dispatchTouchEvent(MotionEvent event) {
             if (floatingVideo && platePress != null) {
@@ -3929,7 +3948,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             return super.dispatchTouchEvent(event);
         }
         private final Paint timePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private String fileSize = "", elapsed = "", remaining = "";
+        private String elapsed = "", remaining = "";
         private int trackInset;
 
         void configureFloating(MessageObject message) {
@@ -3939,10 +3958,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             int edge = floatingVideo ? dp(27) - plateInset : 0;
             params.leftMargin = params.rightMargin = edge;
             params.bottomMargin = floatingVideo ? dp(69) - plateInset : 0;
-            params.height = floatingVideo ? dp(62) + 2 * plateInset : dp(48);
+            params.height = floatingVideo ? dp(46) + 2 * plateInset : dp(48);
             setClipChildren(!floatingVideo);
             setTranslationY(0);
-            ((LayoutParams) videoPreviewFrame.getLayoutParams()).bottomMargin = dp(floatingVideo ? 141 : 58);
+            ((LayoutParams) videoPreviewFrame.getLayoutParams()).bottomMargin = dp(floatingVideo ? 125 : 58);
             videoPlayerTime.setVisibility(floatingVideo ? INVISIBLE : VISIBLE);
             videoPlayerSeekbar.setHorizontalPadding(floatingVideo ? 0 : dp(2));
             if (floatingVideo) {
@@ -3955,9 +3974,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 }
                 platePress = NekoConfig.liquidChatElementsEnabled()
                         ? new org.telegram.ui.Components.LiquidTouchEffect(videoPlayerSeekbarView) : null;
-                if (platePress != null) platePress.setFixedHeight(true);
+                if (platePress != null) platePress.setMaxExpansion(plateInset - dp(4));
                 updateClock(0, (int) message.getDuration());
-                fileSize = message.getSize() > 0 ? AndroidUtilities.formatFileSize(message.getSize()) : "";
                 setSeekBarTransitionEnabled(false);
             }
             videoPlayerSeekbarView.invalidate();
@@ -3981,20 +3999,29 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 return;
             }
             plate.setBounds(plateInset, plateInset, getWidth() - plateInset, getHeight() - plateInset);
+            plateBounds.set(plate.getBounds());
+            drawnPlate.set(plateBounds);
+            if (platePress != null) {
+                platePress.setBounds(plateBounds.left, plateBounds.top, plateBounds.right, plateBounds.bottom);
+                platePress.mapBounds(plateBounds, drawnPlate);
+            }
             int save = canvas.save();
             org.telegram.ui.Components.LiquidTouchEffect.updateBackground(plate, platePress, 0, 0);
             if (platePress != null) platePress.begin(canvas);
             plate.draw(canvas);
-            if (platePress != null) platePress.drawHighlight(canvas, dp(23));
-            canvas.translate(0, plateInset);
-            canvas.drawText(fileSize, getWidth() / 2f, dp(21), timePaint);
+            if (platePress != null) {
+                int glow = canvas.save();
+                canvas.clipPath(plate.getPath());
+                platePress.drawHighlight(canvas, plateBounds.height() * .5f);
+                canvas.restoreToCount(glow);
+            }
             float center = (plateInset + trackInset + dp(12)) / 2f;
-            canvas.drawText(elapsed, center, dp(45), timePaint);
-            canvas.drawText(remaining, getWidth() - center, dp(45), timePaint);
-            // Keep the track aligned with touch coordinates while the glass stretches.
-            canvas.restoreToCount(save);
-            save = canvas.save();
-            canvas.translate(trackInset, trackTop);
+            float baseline = plateBounds.centerY() - (timePaint.ascent() + timePaint.descent()) * .5f;
+            canvas.drawText(elapsed, center, baseline, timePaint);
+            canvas.drawText(remaining, getWidth() - center, baseline, timePaint);
+            // Follow the glass in both axes while preserving the thickness of the track.
+            canvas.scale(1f, plateBounds.height() / drawnPlate.height(), 0, plateBounds.centerY());
+            canvas.translate(trackInset, trackTop());
             if (NekoConfig.wavySeekbar) videoPlayerSeekbar.draw(canvas, videoPlayerSeekbarView);
             else videoPlayerSeekbar.drawCapsule(canvas);
             canvas.restoreToCount(save);
@@ -4035,11 +4062,14 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             if (progress < 1f) {
                 return false;
             }
-            if (floatingVideo && event.getActionMasked() == MotionEvent.ACTION_DOWN &&
-                    (event.getY() < plateInset || event.getY() > getHeight() - plateInset ||
-                            event.getX() < plateInset || event.getX() > getWidth() - plateInset)) return false;
-            if (videoPlayerSeekbar.onTouch(event.getAction(), event.getX() - (floatingVideo ? trackInset : dp(2)),
-                    event.getY() - (floatingVideo ? trackTop : 0))) {
+            float x = event.getX(), y = event.getY();
+            if (floatingVideo && !drawnPlate.isEmpty()) {
+                if (event.getActionMasked() == MotionEvent.ACTION_DOWN && !drawnPlate.contains(x, y)) return false;
+                x = plateBounds.left + (x - drawnPlate.left) * plateBounds.width() / drawnPlate.width();
+                y += plateBounds.centerY() - drawnPlate.centerY();
+            }
+            if (videoPlayerSeekbar.onTouch(event.getAction(), x - (floatingVideo ? trackInset : dp(2)),
+                    y - (floatingVideo ? trackTop() : 0))) {
                 getParent().requestDisallowInterceptTouchEvent(true);
                 videoPlayerSeekbarView.invalidate();
                 return true;
@@ -4302,8 +4332,6 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         private int prevHeight;
 
         public float backgroundAlpha = 1f;
-        private LinearGradient captionShade;
-        private int shadeTop;
         protected boolean floatingCaption() {
             return false;
         }
@@ -4598,19 +4626,11 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             final int saveCount = canvas.save();
             canvas.clipRect(0, scrollY, width, height + scrollY);
 
-            int top = captionContainer.getTop() + Math.round(captionTextViewSwitcher.getTranslationY());
-            if (floatingCaption()) {
-                if (captionShade == null || shadeTop != top) {
-                    shadeTop = top;
-                    captionShade = new LinearGradient(0, top - dp(36), 0, top + dp(18),
-                            Color.TRANSPARENT, Color.BLACK, Shader.TileMode.CLAMP);
-                }
-                paint.setShader(captionShade);
-                top -= dp(36);
+            if (!floatingCaption()) {
+                int top = captionContainer.getTop() + Math.round(captionTextViewSwitcher.getTranslationY());
+                paint.setAlpha((int) (backgroundAlpha * 127));
+                canvas.drawRect(0, top, width, height + scrollY, paint);
             }
-            paint.setAlpha((int) (backgroundAlpha * 127));
-            canvas.drawRect(0, top, width, height + scrollY, paint);
-            paint.setShader(null);
 
             super.draw(canvas);
             canvas.restoreToCount(saveCount);
@@ -6419,11 +6439,13 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         });
         videoItem.getPopupLayout().addView(speedItem, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44));
         speedGap = videoItem.addColoredGap();
-        speedGap.setColor(0xff181818);
+        speedGap.setSectionDivider();
         videoItem.getPopupLayout().addView(chooseSpeedLayout = new SpeedButtonsLayout(activityContext, this::chooseSpeed));
         videoQualityLayout = new LinearLayout(activityContext);
         videoQualityLayout.setOrientation(LinearLayout.VERTICAL);
         videoItem.getPopupLayout().addView(videoQualityLayout);
+        // A sibling gap lets Material round both groups, whichever list is visible.
+        videoItem.addColoredGap().setSectionDivider();
         loopItem = videoItem.addSubItem(gallery_menu_loop, R.drawable.menu_video_loop, LocaleController.getString(R.string.VideoPlayerLoop));
         loopItem.setSelectorColor(0x0fffffff);
         castItemButton = new CastMediaRouteButton(activityContext) {
@@ -9156,7 +9178,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     }
                     title.setSpan(new ForegroundColorSpan(Theme.multAlpha(0xFFFFFFFF, .5f)), start, title.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 }
-                ActionBarMenuSubItem item = ActionBarMenuItem.addItem(videoQualityLayout, 0, title, true, null);
+                ActionBarMenuSubItem item = ActionBarMenuItem.addItem(false, i == videoPlayer.getQualitiesCount() - 1, videoQualityLayout, 0, title, true, null);
                 if (SharedConfig.debugVideoQualities && q != null) {
                     StringBuilder subtext = new StringBuilder();
                     for (VideoPlayer.VideoUri uri : q.uris) {
@@ -9180,10 +9202,6 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 item.setSelectorColor(0x0fffffff);
                 videoQualityItems.add(item);
             }
-            ActionBarPopupWindow.GapView gap = new ActionBarPopupWindow.GapView(activityContext, resourcesProvider, Theme.key_actionBarDefaultSubmenuSeparator);
-            gap.setTag(R.id.fit_width_tag, 1);
-            gap.setColor(0xff181818);
-            videoQualityLayout.addView(gap, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
         } else {
             for (int i = -1; i < videoPlayer.getQualitiesCount(); ++i) {
                 ActionBarMenuSubItem item = videoQualityItems.get(i + 1);
@@ -10067,7 +10085,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     private void updateVideoSeekPreviewPosition() {
-        int x = videoPlayerSeekbar.getThumbX() + (floatingVideo ? videoPlayerControlFrameLayout.getLeft() + videoPlayerControlFrameLayout.trackInset : dp(2)) - videoPreviewFrame.getMeasuredWidth() / 2;
+        int x = (floatingVideo ? videoPlayerControlFrameLayout.getLeft() + Math.round(videoPlayerControlFrameLayout.thumbPosition()) : videoPlayerSeekbar.getThumbX() + dp(2)) - videoPreviewFrame.getMeasuredWidth() / 2;
         int min = dp(10);
         int max = floatingVideo ? containerView.getMeasuredWidth() - dp(10) - videoPreviewFrame.getMeasuredWidth()
                 : videoPlayerControlFrameLayout.getMeasuredWidth() - dp(10) - videoPreviewFrame.getMeasuredWidth() / 2;
@@ -14220,7 +14238,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             }
             if (!needCaptionLayout && captionScrollView != null) {
                 arrayList.add(ObjectAnimator.ofFloat(captionScrollView, View.ALPHA, show ? 1.0f : 0.0f));
-                if (params.enableTranslationAnimation) {
+                if (!floatingMedia && params.enableTranslationAnimation) {
                     arrayList.add(ObjectAnimator.ofFloat(captionScrollView, View.TRANSLATION_Y, show ? 0 : offsetY));
                 } else {
                     captionScrollView.setTranslationY(0);
@@ -14291,7 +14309,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             groupedPhotosListView.setTranslationY(show && aboutToSwitchTo != EDIT_MODE_PAINT ? 0 : offsetY);
             if (!needCaptionLayout && captionScrollView != null) {
                 captionScrollView.setAlpha(show ? 1.0f : 0.0f);
-                captionScrollView.setTranslationY(show ? 0 : offsetY);
+                captionScrollView.setTranslationY(floatingMedia || show ? 0 : offsetY);
             }
             videoPlayerControlFrameLayout.setProgress(show ? 1.0f : 0.0f);
             if (muteButton.getTag() != null) {
@@ -16992,6 +17010,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     @Override
                     public void invalidate() {
                         super.invalidate();
+                        if (floatingMedia) containerView.invalidate();
                         if (isActionBarVisible) {
                             final int scrollY = getScrollY();
                             final float translationY = captionTextViewSwitcher.getTranslationY();
@@ -25464,6 +25483,16 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
         @Override
         protected boolean drawChild(@NonNull Canvas canvas, View child, long drawingTime) {
+            // The navigation inset is outside the media container's hardware layer.
+            if (floatingMedia && child == navigationBar) {
+                if (actionBar.getVisibility() == VISIBLE && containerView.getVisibility() == VISIBLE) {
+                    int save = canvas.save();
+                    canvas.clipRect(containerView.getLeft(), containerView.getBottom(), containerView.getRight(), getHeight());
+                    canvas.drawColor(Theme.multAlpha(MEDIA_FADE_COLOR, actionBar.getAlpha() * containerView.getAlpha()));
+                    canvas.restoreToCount(save);
+                }
+                return false;
+            }
             boolean result;
             try {
                 result = super.drawChild(canvas, child, drawingTime);

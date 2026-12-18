@@ -631,7 +631,7 @@ public class ActionBarPopupWindow extends PopupWindow {
 
                 @Override
                 protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
-                    if (child instanceof GapView && backgroundDrawable != null) {
+                    if (child instanceof GapView && backgroundDrawable != null && !iosSurfaceContent) {
                         return false;
                     }
                     return super.drawChild(canvas, child, drawingTime);
@@ -1557,6 +1557,13 @@ public class ActionBarPopupWindow extends PopupWindow {
 
     public static class GapView extends FrameLayout {
         private int regularGapColor;
+        private boolean sectionDivider;
+
+        public void setSectionDivider() {
+            sectionDivider = true;
+            setColor(0xff181818);
+            setWillNotDraw(false);
+        }
 
         Drawable shadowDrawable;
         private boolean iosSurfaceContent;
@@ -1594,7 +1601,7 @@ public class ActionBarPopupWindow extends PopupWindow {
             boolean custom = zxc.iconic.xenon.NekoConfig.iosPopups || zxc.iconic.xenon.NekoConfig.material3Popups;
             super.setBackgroundColor(custom ? Color.TRANSPARENT : regularGapColor);
             if (custom) {
-                heightMeasureSpec = View.MeasureSpec.makeMeasureSpec(dp(3), View.MeasureSpec.EXACTLY);
+                heightMeasureSpec = View.MeasureSpec.makeMeasureSpec(dp(sectionDivider ? 6 : 3), View.MeasureSpec.EXACTLY);
             }
             super.onMeasure(widthMeasureSpec, heightMeasureSpec);
         }
@@ -1602,6 +1609,13 @@ public class ActionBarPopupWindow extends PopupWindow {
         @Override
         protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
+            if (sectionDivider && (iosSurfaceContent || zxc.iconic.xenon.NekoConfig.iosPopups)) {
+                int save = canvas.save();
+                int top = getHeight() / 2;
+                canvas.clipRect(dp(12), top, getWidth() - dp(12), top + Math.max(1, Math.round(AndroidUtilities.dpf2(.5f))));
+                canvas.drawColor(0x66aaaaaa);
+                canvas.restoreToCount(save);
+            }
             if (shadowDrawable != null && !iosSurfaceContent && !zxc.iconic.xenon.NekoConfig.iosPopups && !zxc.iconic.xenon.NekoConfig.material3Popups) {
                 shadowDrawable.setBounds(0, 0, getWidth(), getHeight());
                 shadowDrawable.draw(canvas);
