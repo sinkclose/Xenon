@@ -2941,6 +2941,7 @@ public class EmojiView extends FrameLayout implements
             Blur3Utils.captureRelativeParent(emojiGridView, canvas, position, emojiGridView, EmojiView.this);
             Blur3Utils.captureRelativeParent(gifGridView, canvas, position, gifGridView, EmojiView.this);
             Blur3Utils.captureRelativeParent(stickersGridView, canvas, position, stickersGridView, EmojiView.this);
+            drawTabFade(canvas);
         };
 
         setBlurredBackgroundDrawableFactory(blurredBackgroundDrawableFactory);
@@ -4740,6 +4741,22 @@ public class EmojiView extends FrameLayout implements
     private final GradientDrawable tabFade = new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, null);
     private int tabFadeColor;
 
+    private void drawTabFade(Canvas canvas) {
+        if (typeTabs == null || typeTabs.getVisibility() != VISIBLE || bottomTabContainer.getVisibility() != VISIBLE) return;
+        float alpha = bottomTabVisibility.getFloatValue() * bottomTabContainer.getAlpha() * typeTabs.getAlpha();
+        if (alpha <= 0 || typeTabs.getHeight() <= dp(12)) return;
+        int color = getThemedColor(Theme.key_chat_emojiPanelBackground);
+        if (tabFadeColor != color) {
+            tabFadeColor = color;
+            tabFade.setColors(new int[] { color, ColorUtils.setAlphaComponent(color, 0) });
+        }
+        // Match the glass bounds, excluding the 6dp drawable padding on each side.
+        int top = Math.round(bottomTabContainer.getY() + typeTabs.getY());
+        tabFade.setBounds(0, top + dp(6), getWidth(), top + typeTabs.getHeight() - dp(6));
+        tabFade.setAlpha(Math.round(145 * alpha));
+        tabFade.draw(canvas);
+    }
+
     @Override
     protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
         if (child == pager) {
@@ -4751,17 +4768,7 @@ public class EmojiView extends FrameLayout implements
             }
 
             boolean res = super.drawChild(canvas, child, drawingTime);
-            if (needEmojiSearch && bottomTabContainer.getVisibility() == VISIBLE && bottomTabVisibility.getFloatValue() > 0) {
-                int color = getThemedColor(Theme.key_chat_emojiPanelBackground);
-                if (tabFadeColor != color) {
-                    tabFadeColor = color;
-                    tabFade.setColors(new int[] { color, ColorUtils.setAlphaComponent(color, 0) });
-                }
-                tabFade.setAlpha(Math.round(145 * bottomTabVisibility.getFloatValue() * bottomTabContainer.getAlpha()));
-                tabFade.setBounds(0, Math.round(bottomTabContainer.getY()) - AndroidUtilities.dp(16),
-                        getWidth(), getHeight());
-                tabFade.draw(canvas);
-            }
+            drawTabFade(canvas);
             float navbarAlpha = AndroidUtilities.getNavigationBarThirdButtonsFactor(bottomInset); // * 0.75f;
             if (navbarAlpha > 0) {
                 final int color = Theme.multAlpha(getThemedColor(Theme.key_chat_emojiPanelBackground), navbarAlpha);
