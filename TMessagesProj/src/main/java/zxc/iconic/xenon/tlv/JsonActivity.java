@@ -125,8 +125,10 @@ public class JsonActivity extends BaseNekoSettingsActivity {
 
     private JsonElement visit(JsonElement element, String key, int depth, boolean trailingComma, String path) {
         if (element.isJsonNull() || element.isJsonPrimitive()) {
-            boolean mask = isMessage() && (path.equals("/flags") || path.equals("/flags2") ||
-                    path.equals("/reply_to/flags") && !source.getAsJsonObject().has("reply_to"));
+            boolean mask = ("flags".equals(key) || "flags2".equals(key)) && isMessage()
+                    && (path.equals("/flags") || path.equals("/flags2") ||
+                    path.equals("/reply_to/flags") && (!source.getAsJsonObject().has("reply_to")
+                            || new JsonPrimitive("messageReplyHeader").equals(source.getAsJsonObject().getAsJsonObject("reply_to").get("_"))));
             var value = mask ? element : overrides.get(path, element);
             var p = value.isJsonNull() ? null : value.getAsJsonPrimitive();
             var type = p == null ? Node.Type.VALUE_NULL : p.isString() ? Node.Type.VALUE_STRING :
@@ -283,23 +285,29 @@ public class JsonActivity extends BaseNekoSettingsActivity {
     }
 
     private void showFields() {
-        var paths = JsonMessageFields.available(jsonElement.getAsJsonObject());
-        var labels = new String[paths.size()];
-        for (int i = 0; i < paths.size(); i++) labels[i] = paths.get(i).substring(1).replace("/", ".");
-        var builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider)
-                .setTitle(LocaleController.getString(R.string.JsonAddField))
-                .setNegativeButton(LocaleController.getString(R.string.Cancel), null);
-        if (paths.isEmpty()) builder.setMessage(LocaleController.getString(R.string.JsonNoFields));
-        else builder.setItems(labels, (dialog, index) -> {
-            String path = paths.get(index);
+        var choices = new ArrayList<Node>();
+        var labels = new ArrayList<String>();
+        // Reuse live nodes so toggling an enabled flag preserves the original
+        // value for Reset. Include flags of nested objects and both bit masks.
+        for (Node node : allNodes) {
+            if (node.type != Node.Type.VALUE_BOOLEAN && !(node.type == Node.Type.VALUE_NUMBER
+                    && ("flags".equals(node.key) || "flags2".equals(node.key)))) continue;
+            choices.add(node);
+            labels.add(node.path.substring(1).replace("/", ".") + " = " + node.value);
+        }
+        for (String path : JsonMessageFields.available(jsonElement.getAsJsonObject())) {
+            String label = path.substring(1).replace("/", ".");
             var original = JsonMessageFields.template(path);
-            var type = original.isBoolean() ? Node.Type.VALUE_BOOLEAN :
-                    original.isString() ? Node.Type.VALUE_STRING : Node.Type.VALUE_NUMBER;
-            var node = new Node(0, labels[index], original.isBoolean() ? "false" : "", type, false);
+            var node = new Node(0, label, "", original.isString() ? Node.Type.VALUE_STRING : Node.Type.VALUE_NUMBER, false);
             node.original = original;
             node.path = path;
-            edit(node);
-        });
+            choices.add(node);
+            labels.add("+ " + label);
+        }
+        var builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider)
+                .setTitle(LocaleController.getString(R.string.JsonAddField))
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                .setItems(labels.toArray(new String[0]), (dialog, index) -> edit(choices.get(index)));
         showDialog(builder.create());
     }
 

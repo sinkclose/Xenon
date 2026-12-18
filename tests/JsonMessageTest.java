@@ -49,6 +49,20 @@ public class JsonMessageTest {
                 throw new AssertionError("Invalid reply ID accepted");
             } catch (NumberFormatException expected) {}
         }
+        assert JsonMessageFields.available(source).contains("/via_business_bot_id");
+        changes.put("/via_business_bot_id", null, JsonOverrides.parse(
+                JsonMessageFields.template("/via_business_bot_id"), "5000000000"));
+        changes.put("/offline", null, new JsonPrimitive(true));
+        source.addProperty("offline", false);
+        source.addProperty("out", true);
+        source.addProperty("flags", 2);
+        changes.put("/out", source.get("out"), new JsonPrimitive(false));
+        tree = source.deepCopy();
+        JsonMessageFields.prepare(tree, changes);
+        assert tree.get("flags").getAsInt() == 0;
+        assert tree.get("flags2").getAsInt() == 3;
+        assert changes.get("/via_business_bot_id", tree.get("via_business_bot_id")).getAsLong() == 5000000000L;
+        assert !JsonMessageFields.available(tree).contains("/via_business_bot_id");
         System.out.println("JSON message tests passed");
     }
 }
