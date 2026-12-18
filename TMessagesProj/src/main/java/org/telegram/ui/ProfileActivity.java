@@ -8786,10 +8786,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         headerBlurView = new View(getContext());
         headerBlurView.setBackground(glass.createActionBarFadeDrawable(headerBlurView));
         contentView.addView(headerBlurView, contentView.indexOfChild(avatarContainer2), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
+        final int headerFadeFalloff = dp(isRedesignedProfileEnabled() ? 40 : HEADER_FADE_FALLOFF_DP);
         nekoHeaderFade = new org.telegram.ui.Components.chat.layouts.ChatActivityFadeView(getContext());
         nekoHeaderFade.setupColorKey(Theme.key_windowBackgroundGray);
         nekoHeaderFade.setResourcesProvider(resourcesProvider);
-        nekoHeaderFade.setFadeHeightTop(dp(HEADER_FADE_FALLOFF_DP), false);
+        nekoHeaderFade.setFadeHeightTop(headerFadeFalloff, false);
         nekoHeaderFade.setIos27SeparatorSource(listView);
         nekoHeaderFade.setVisibility(View.GONE);
         contentView.addView(nekoHeaderFade, contentView.indexOfChild(avatarContainer2),
@@ -8803,7 +8804,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             nekoHeaderBlur.setContentCapture(contentView, iBlur3Capture);
             nekoHeaderBlur.setCaptureOnDraw();
             nekoHeaderBlur.setUniformBlurAllowed(true);
-            nekoHeaderBlur.setFadeHeightTop(dp(HEADER_FADE_FALLOFF_DP), false);
+            nekoHeaderBlur.setFadeHeightTop(headerFadeFalloff, false);
             nekoHeaderBlur.setIos27SeparatorSource(listView);
             nekoHeaderBlur.setFadeViewVisibility(View.GONE);
         }
@@ -14532,7 +14533,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
                 case VIEW_TYPE_LOCATION:
                     view = new ProfileLocationCell(mContext, resourcesProvider);
-                    ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, ProfileActivity.this.resourcesProvider);
+                    if (!isRedesignedProfileEnabled()) {
+                        ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, ProfileActivity.this.resourcesProvider);
+                    }
                     break;
                 case VIEW_TYPE_HOURS:
                     view = new ProfileHoursCell(mContext, resourcesProvider) {
@@ -14541,7 +14544,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             return dontApplyPeerColor(color, false);
                         }
                     };
-                    ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, ProfileActivity.this.resourcesProvider);
+                    if (!isRedesignedProfileEnabled()) {
+                        ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, ProfileActivity.this.resourcesProvider);
+                    }
                     break;
                 case VIEW_TYPE_VERSION:
                 default: {
