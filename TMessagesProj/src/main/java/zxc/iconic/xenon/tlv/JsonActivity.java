@@ -39,6 +39,8 @@ import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.ActionBar.BottomSheet;
+import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.EditTextBoldCursor;
 import org.telegram.ui.ActionBar.ThemeBind;
@@ -333,7 +335,9 @@ public class JsonActivity extends BaseNekoSettingsActivity {
         var input = new EditTextBoldCursor(context);
         input.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
         input.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
-        input.setMaxLines(8);
+        input.setCursorColor(getThemedColor(Theme.key_dialogButton));
+        input.setHintTextColor(getThemedColor(Theme.key_dialogTextGray3));
+        input.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         if (JsonOverrides.integer(node.original)) {
             input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_SIGNED);
         } else if (node.type == Node.Type.VALUE_NUMBER) {
@@ -342,26 +346,51 @@ public class JsonActivity extends BaseNekoSettingsActivity {
         } else {
             input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         }
+        int padding = AndroidUtilities.dp(16);
+        input.setMaxLines(5);
+        input.setMinHeight(AndroidUtilities.dp(52));
+        input.setPadding(padding, AndroidUtilities.dp(12), padding, AndroidUtilities.dp(12));
+        input.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(14),
+                getThemedColor(Theme.key_dialogSearchBackground)));
+        input.setHint(LocaleController.getString(R.string.JsonValueHint));
         input.setText(node.type == Node.Type.VALUE_NULL ? "" : node.value);
         input.selectAll();
+
         var content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
-        int padding = AndroidUtilities.dp(24);
-        content.setPadding(padding, 0, padding, AndroidUtilities.dp(8));
+        content.setPadding(padding, padding, padding, AndroidUtilities.dp(8));
+        var title = new TextView(context);
+        title.setText(node.key != null ? node.key : LocaleController.getString(R.string.Edit));
+        title.setTypeface(AndroidUtilities.bold());
+        title.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
+        title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
+        title.setGravity(Gravity.CENTER);
+        content.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 16));
         content.addView(input, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-        var submit = new TextView(context);
-        submit.setText(LocaleController.getString(R.string.Save));
-        submit.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
-        submit.setTextColor(Theme.getColor(Theme.key_dialogButton, resourcesProvider));
-        submit.setGravity(Gravity.CENTER);
-        submit.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), 2));
+        var hint = new TextView(context);
+        hint.setText(LocaleController.getString(R.string.JsonOverrideHint));
+        hint.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+        hint.setTextColor(getThemedColor(Theme.key_dialogTextGray3));
+        content.addView(hint, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 4, 8, 4, 16));
+        var submit = new ButtonWithCounterView(context, resourcesProvider);
+        submit.setText(LocaleController.getString(R.string.Save), false);
         content.addView(submit, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
-        var dialog = new AlertDialog.Builder(context, resourcesProvider)
-                .setTitle(node.key != null ? node.key : LocaleController.getString(R.string.Edit))
-                .setMessage(LocaleController.getString(R.string.JsonOverrideHint))
-                .setView(content)
-                .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
-                .create();
+        var cancel = new ButtonWithCounterView(context, false, resourcesProvider);
+        cancel.setText(LocaleController.getString(R.string.Cancel), false);
+        content.addView(cancel, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 0, 4, 0, 0));
+
+        var scroll = new android.widget.ScrollView(context);
+        scroll.addView(content);
+        var dialog = new BottomSheet.Builder(context, true, resourcesProvider)
+                .setCustomView(scroll)
+                .setDelegate(new BottomSheet.BottomSheetDelegate() {
+                    @Override
+                    public void onOpenAnimationEnd() {
+                        input.requestFocus();
+                        AndroidUtilities.showKeyboard(input);
+                    }
+                }).create();
+        cancel.setOnClickListener(v -> dialog.dismiss());
         submit.setOnClickListener(v -> {
             String text = input.getText().toString();
             if (node.type == Node.Type.VALUE_NUMBER) text = text.replace(',', '.');
@@ -377,8 +406,6 @@ public class JsonActivity extends BaseNekoSettingsActivity {
             dialog.dismiss();
         });
         showDialog(dialog);
-        input.requestFocus();
-        input.post(() -> AndroidUtilities.showKeyboard(input));
     }
 
     @Override

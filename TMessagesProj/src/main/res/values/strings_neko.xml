@@ -442,6 +442,7 @@
     <string name="ResetAllJsonOverrides">Reset all JSON overrides</string>
     <string name="ResetAllJsonOverridesConfirm">Remove all local JSON edits for every account on this device?</string>
     <string name="JsonAddField">Fields and flags</string>
+    <string name="JsonValueHint">Enter a value</string>
     <string name="JsonOverrideHint">Changes stay on this device. Supported message fields also appear in chat.</string>
     <string name="JsonInvalidValue">Enter a valid number within range.</string>
     <string name="JsonCopyValue">Copy Value</string>

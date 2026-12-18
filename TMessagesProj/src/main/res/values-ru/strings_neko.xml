@@ -623,6 +623,7 @@
     <string name="ResetAllJsonOverrides">Сбросить все изменения JSON</string>
     <string name="ResetAllJsonOverridesConfirm">Удалить локальные изменения JSON для всех аккаунтов на этом устройстве?</string>
     <string name="JsonAddField">Поля и флаги</string>
+    <string name="JsonValueHint">Введите значение</string>
     <string name="JsonOverrideHint">Изменения остаются на устройстве. Поддерживаемые поля сообщения также видны в чате.</string>
     <string name="JsonInvalidValue">Введите число в допустимом диапазоне.</string>
     <string name="JsonCopyValue">Копировать значение</string>
