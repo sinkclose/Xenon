@@ -79,6 +79,16 @@ abstract class GenerateTlReadersTask : DefaultTask() {
         val currentIds = currentObjects.map { it.magic }.toSet()
 
         val legacyObjectsById = linkedMapOf<UInt, LegacyEntry>()
+        // Cached thumbnails still serialize as photoSize_layer127, including
+        // FileLocation variants with and without a file_reference.
+        for (layerNumber in listOf(82, 97, 127)) {
+            val schema = TlSchemaJsonParser.parse(File(schemaDir.get().asFile, "$layerNumber.json"))
+            for (entry in schema.constructors) {
+                if (entry.magic !in currentIds && (entry.type == "PhotoSize" || entry.type == "FileLocation")) {
+                    legacyObjectsById[entry.magic] = LegacyEntry(layerNumber, entry)
+                }
+            }
+        }
         legacyFiles(layer).forEach { (legacyLayer, legacyFile) ->
             val legacySchema = TlSchemaJsonParser.parse(legacyFile)
             resolveObjects(legacySchema, requireRoots = false)
