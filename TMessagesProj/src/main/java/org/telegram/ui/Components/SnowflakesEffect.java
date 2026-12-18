@@ -195,6 +195,12 @@ public class SnowflakesEffect {
         }
 
         if (!animate) return;
+        advanceFrame(parent);
+        parent.invalidate();
+    }
+
+    /** Advance independently of drawing so a view and its backdrop can replay the same frame. */
+    public void advanceFrame(View parent) {
         int createPerFrame = viewType == 0 ? 1 : 10;
         if (particles.size() < maxCount) {
             for (int i = 0; i < createPerFrame; i++) {
@@ -246,7 +252,6 @@ public class SnowflakesEffect {
         long dt = Math.min(17, newTime - lastAnimationTime);
         updateParticles(dt);
         lastAnimationTime = newTime;
-        parent.invalidate();
     }
 
 

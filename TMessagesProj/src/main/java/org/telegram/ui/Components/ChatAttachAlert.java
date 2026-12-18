@@ -6541,6 +6541,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
     }
     private ValueAnimator pickerOpening;
     private android.graphics.drawable.Drawable pickerIcon;
+    private float pickerSurfaceAlpha = 1f;
     private final Paint pickerShell = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private boolean usePickerCard() {
@@ -6642,12 +6643,12 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                 pickerRadii, Path.Direction.CW);
         canvas.clipPath(pickerClip);
         if (pickerContent < 1f) {
-            pickerShell.setColor(Theme.multAlpha(sheetBackgroundColor, 0.85f * (1f - pickerContent)));
+            pickerShell.setColor(Theme.multAlpha(sheetBackgroundColor, 0.85f * (1f - pickerContent) * pickerSurfaceAlpha));
             canvas.drawPath(pickerClip, pickerShell);
             if (pickerIcon != null && !pickerIcon.getBounds().isEmpty() && pickerContent < .75f) {
                 android.graphics.Rect bounds = pickerIcon.getBounds();
                 int save = canvas.saveLayerAlpha(cx - pickerDiameter, cy - pickerDiameter,
-                        cx + pickerDiameter, cy + pickerDiameter, Math.round(255 * (1f - pickerContent / .75f)));
+                        cx + pickerDiameter, cy + pickerDiameter, Math.round(255 * (1f - pickerContent / .75f) * pickerSurfaceAlpha));
                 canvas.translate(cx - bounds.exactCenterX(), cy - bounds.exactCenterY());
                 pickerIcon.draw(canvas);
                 canvas.restoreToCount(save);
@@ -6671,6 +6672,9 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         int startDim = opening ? 0 : backDrawable.getAlpha();
         int endDim = opening && dimBehind ? dimBehindAlpha : 0;
         int duration = opening ? 560 : 400;
+        // Blend the temporary circle into the real composer button at each endpoint.
+        boolean fadeSource = photoLayout instanceof ChatAttachAlertPhotoLayoutV2;
+        if (opening) pickerSurfaceAlpha = fadeSource ? 0f : 1f;
         ValueAnimator animator = ValueAnimator.ofFloat(0f, duration);
         animator.setDuration(duration);
         // The animator only provides elapsed time. The same springs as IosPopupMorph
@@ -6679,6 +6683,10 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         animator.addUpdateListener(value -> {
             float ms = (float) value.getAnimatedValue();
             pickerElapsed = ms / 1000f;
+            if (fadeSource) {
+                float t = Math.min(1f, (opening ? ms : duration - ms) / 100f);
+                pickerSurfaceAlpha = t * t * (3f - 2f * t);
+            }
             backDrawable.setAlpha(Math.round(startDim + (endDim - startDim) * Math.min(1f, ms / 300f)));
             if (opening && ms >= duration) {
                 pickerMorph = false;
