@@ -537,6 +537,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             mediaActions.refreshEffects();
         }
         floatingVideo = floatingMedia && (video || message.isGif());
+        updateAccessibilityOverlayVisibility();
         actionBar.setImportantForAccessibility(floatingMedia ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         countView.setImportantForAccessibility(floatingMedia ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         View anchor = floatingMedia ? mediaHeader.menuAnchor() : null;
@@ -1702,7 +1703,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             return false;
         }
         PhotoProgressView progress = photoProgressViews[0];
-        if (isActionBarVisible && progress.isVisible()
+        if (!floatingVideo && isActionBarVisible && progress.isVisible()
                 && x >= progress.getX() && x <= progress.getX() + dp(64)
                 && y >= progress.getY() && y <= progress.getY() + dp(64)) {
             manuallyPaused = true;
@@ -2984,6 +2985,14 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         }
     }
 
+    private static boolean isPlaybackState(int state) {
+        return state == PROGRESS_PLAY || state == PROGRESS_PAUSE;
+    }
+
+    private boolean hideCenterPlayback(int state) {
+        return floatingVideo && isPlaybackState(state);
+    }
+
     private class PhotoProgressView {
 
         private long lastUpdateTime = 0;
@@ -3049,7 +3058,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     : state == PROGRESS_LOAD ? MediaActionDrawable.ICON_DOWNLOAD
                     : state == PROGRESS_PLAY ? MediaActionDrawable.ICON_PLAY
                     : state == PROGRESS_PAUSE ? MediaActionDrawable.ICON_PAUSE : MediaActionDrawable.ICON_NONE;
-            mediaActionDrawable.setIcon(icon, animated || animateIcon);
+            // Never crossfade a hidden playback glyph into the download indicator.
+            boolean playbackTransition = floatingMedia && (isPlaybackState(backgroundState) || isPlaybackState(state));
+            mediaActionDrawable.setIcon(icon, !playbackTransition && (animated || animateIcon));
             onBackgroundStateUpdated(backgroundState = state);
             parent.invalidate();
         }
@@ -3130,6 +3141,11 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         }
 
         public void onDraw(Canvas canvas) {
+            // Progress views rotate between the center and both adjacent pages.
+            if (isPlaybackState(backgroundState) && (this == photoProgressViews[0] ? floatingVideo : floatingMedia)) {
+                updateAnimation();
+                return;
+            }
             int sizeScaled = (int) (size * scale);
             int x = getX();
             int y = getY();
@@ -8441,11 +8457,13 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             playButtonAccessibilityOverlay = new View(activityContext);
             playButtonAccessibilityOverlay.setContentDescription(getString("AccActionPlay", R.string.AccActionPlay));
             playButtonAccessibilityOverlay.setFocusable(true);
+            playButtonAccessibilityOverlay.setVisibility(View.INVISIBLE);
             playButtonAccessibilityOverlay.setOnClickListener(v -> {
                 onActionClick(true);
                 checkProgress(0, false, true);
             });
             containerView.addView(playButtonAccessibilityOverlay, LayoutHelper.createFrame(64, 64, Gravity.CENTER));
+            updateAccessibilityOverlayVisibility();
         }
 
         ThemeBind.selectorBackground(doneButtonFullWidth, Theme.AdaptiveRipple.filledRect(getThemedColor(Theme.key_featuredStickers_addButton), 6), ThemeBind.of(Theme.key_featuredStickers_addButton), ThemeBind.adaptiveRipple(Theme.key_featuredStickers_addButton), resourcesProvider);
@@ -21824,8 +21842,6 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         if (centerImageIsLivePhoto && (isUnalivePhoto() || currentMessageObject != null)) {
             drawProgress = false;
         }
-        if (floatingVideo && isActionBarVisible && (photoProgressViews[0].backgroundState == PROGRESS_PLAY
-                || photoProgressViews[0].backgroundState == PROGRESS_PAUSE)) drawProgress = false;
         boolean drawMiniProgress = miniProgressView.getVisibility() == View.VISIBLE || miniProgressAnimator != null;
         if (drawProgress) {
             final float tx = !zoomAnimation && -translateX > maxX ? translateX + maxX : 0;
@@ -22140,7 +22156,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         if (!canZoom && !doubleTapEnabled) {
             return onSingleTapConfirmed(e);
         }
-        if (containerView != null && containerView.getTag() != null && photoProgressViews[0] != null) {
+        if (containerView != null && containerView.getTag() != null && photoProgressViews[0] != null
+                && !hideCenterPlayback(photoProgressViews[0].backgroundState)) {
             float x = e.getX();
             float y = e.getY();
             boolean rez = false;
@@ -22257,6 +22274,11 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 scheduleActionBarHide();
                 return true;
             }
+        }
+        // The bottom bar owns playback even while the controls are fading or hidden.
+        if (hideCenterPlayback(photoProgressViews[0].backgroundState)) {
+            toggleActionBar(!isActionBarVisible, true);
+            return true;
         }
         if (handleGifTap(x, y)) {
             return true;
@@ -22387,7 +22409,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         if (animationStartTime != 0 || animationInProgress != 0) {
             return false;
         }
-        if (photoProgressViews[0] != null && photoProgressViews[0].isVisible() && photoProgressViews[0].backgroundState != PROGRESS_NONE && Math.sqrt(Math.pow(AndroidUtilities.displaySize.x / 2f - e.getX(), 2) + Math.pow((AndroidUtilities.displaySize.y + AndroidUtilities.statusBarHeight) / 2f - e.getY(), 2)) < dp(40)) {
+        if (photoProgressViews[0] != null && photoProgressViews[0].isVisible()
+                && !hideCenterPlayback(photoProgressViews[0].backgroundState)
+                && photoProgressViews[0].backgroundState != PROGRESS_NONE && Math.sqrt(Math.pow(AndroidUtilities.displaySize.x / 2f - e.getX(), 2) + Math.pow((AndroidUtilities.displaySize.y + AndroidUtilities.statusBarHeight) / 2f - e.getY(), 2)) < dp(40)) {
             return false; // play button
         }
         if (scale == 1.0f) {
@@ -23197,7 +23221,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     private void updateAccessibilityOverlayVisibility() {
         if (playButtonAccessibilityOverlay != null) {
             final int state = photoProgressViews[0].backgroundState;
-            if (photoProgressViews[0].isVisible() && (state == PROGRESS_PLAY || state == PROGRESS_PAUSE || state == PROGRESS_LOAD || state == PROGRESS_CANCEL)) {
+            if (photoProgressViews[0].isVisible() && !hideCenterPlayback(state)
+                    && (isPlaybackState(state) || state == PROGRESS_LOAD || state == PROGRESS_CANCEL)) {
                 if (state == PROGRESS_PLAY) {
                     playButtonAccessibilityOverlay.setContentDescription(getString("AccActionPlay", R.string.AccActionPlay));
                 } else if (state == PROGRESS_LOAD) {
