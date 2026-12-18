@@ -1220,8 +1220,14 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
 
     /* Back button */
 
+    private Drawable backIcon(int resId) {
+        if (resId == 0) return null;
+        Drawable icon = ContextCompat.getDrawable(getContext(), resId).mutate();
+        return resId == R.drawable.ic_ab_back ? BackDrawable.navigationIcon(icon) : icon;
+    }
+
     public void setBackButtonImage(int resId) {
-        setBackButtonDrawable(resId != 0 ? ContextCompat.getDrawable(getContext(), resId).mutate() : null);
+        setBackButtonDrawable(backIcon(resId));
     }
 
     public void setBackButtonDrawable(@Nullable Drawable drawable) {
@@ -1232,7 +1238,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
 
     /** Changes the icon of the back button with a shrink/grow animation; the glass circle stays in place. */
     public void setBackButtonImageAnimated(int resId) {
-        final Drawable drawable = ContextCompat.getDrawable(getContext(), resId).mutate();
+        final Drawable drawable = backIcon(resId);
         final boolean hadBack = hasBackButton();
         backButton.replaceDrawable(drawable);
         if (!hadBack) {

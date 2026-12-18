@@ -993,7 +993,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             createBackButtonImage();
         }
         backButtonImageView.setVisibility(resource == 0 ? GONE : VISIBLE);
-        backButtonImageView.setImageResource(resource);
+        if (resource == R.drawable.ic_ab_back) {
+            backButtonImageView.setImageDrawable(BackDrawable.navigationIcon(getContext().getDrawable(resource).mutate()));
+        } else {
+            backButtonImageView.setImageResource(resource);
+        }
         backButtonImageView.setColorFilter(new PorterDuffColorFilter(itemsColor, PorterDuff.Mode.SRC_IN));
         checkBackButtonLayerType();
     }

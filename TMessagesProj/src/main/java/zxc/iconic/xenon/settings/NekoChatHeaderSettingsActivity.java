@@ -264,6 +264,8 @@ public class NekoChatHeaderSettingsActivity extends BaseNekoSettingsActivity {
             updatePreview();
         } else if (id == showUnreadRow) {
             NekoConfig.toggleChatBackShowUnread();
+            if (actionBar.backButtonImageView != null) actionBar.backButtonImageView.invalidate();
+            if (parentLayout != null) parentLayout.rebuildAllFragmentViews(false, false);
             listView.adapter.update(true);
             if (view instanceof TextCheckCell) {
                 ((TextCheckCell) view).setChecked(NekoConfig.chatBackShowUnread);

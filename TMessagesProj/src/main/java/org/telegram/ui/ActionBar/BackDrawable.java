@@ -21,6 +21,7 @@ import androidx.core.graphics.ColorUtils;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.Utilities;
+import zxc.iconic.xenon.NekoConfig;
 
 public class BackDrawable extends Drawable {
 
@@ -39,6 +40,40 @@ public class BackDrawable extends Drawable {
     private float animationTime = 300.0f;
     private boolean rotated = true;
     private int arrowRotation;
+
+    private static boolean useChevron() {
+        return NekoConfig.chatHeadersCustomizationEnabled() && NekoConfig.chatBackShowUnread;
+    }
+
+    // Keep the original icon and its tint when the preference is turned off.
+    public static Drawable navigationIcon(Drawable original) {
+        return new android.graphics.drawable.LayerDrawable(new Drawable[]{original}) {
+            private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+            @Override
+            public void draw(Canvas canvas) {
+                if (!useChevron()) {
+                    super.draw(canvas);
+                    return;
+                }
+                stroke.setColor(Color.WHITE);
+                stroke.setAlpha(getDrawable(0).getAlpha());
+                stroke.setColorFilter(getDrawable(0).getColorFilter());
+                stroke.setStrokeCap(Paint.Cap.ROUND);
+                stroke.setStrokeWidth(AndroidUtilities.dpf2(2.4f));
+                canvas.save();
+                canvas.translate(getBounds().exactCenterX(), getBounds().exactCenterY());
+                drawChevron(canvas, stroke);
+                canvas.restore();
+            }
+        };
+    }
+
+    private static void drawChevron(Canvas canvas, Paint stroke) {
+        float half = AndroidUtilities.dpf2(4);
+        canvas.drawLine(half, -2 * half, -half, 0, stroke);
+        canvas.drawLine(-half, 0, half, 2 * half, stroke);
+    }
 
     public float getRotation() {
         return finalRotation;
@@ -125,6 +160,14 @@ public class BackDrawable extends Drawable {
         canvas.translate(getIntrinsicWidth() / 2f, getIntrinsicHeight() / 2f);
         if (arrowRotation != 0) {
             canvas.rotate(arrowRotation);
+        }
+        if (!alwaysClose && arrowRotation == 0 && currentRotation == 0 && useChevron()) {
+            float width = paint.getStrokeWidth();
+            paint.setStrokeWidth(AndroidUtilities.dpf2(2.4f));
+            drawChevron(canvas, paint);
+            paint.setStrokeWidth(width);
+            canvas.restore();
+            return;
         }
         float rotation = currentRotation;
         canvas.translate(-AndroidUtilities.dp(0.66f)/* * (rotation)*/, 0);

@@ -766,7 +766,8 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
         circle.setColor(buttonSurface);
         circle.setSize(AndroidUtilities.dp(40), AndroidUtilities.dp(40));
         Drawable arrow = materialContext.getDrawable(R.drawable.ic_material_header_back).mutate();
-        arrow.setTint(onButton);
+        arrow.setColorFilter(onButton, android.graphics.PorterDuff.Mode.SRC_IN);
+        arrow = org.telegram.ui.ActionBar.BackDrawable.navigationIcon(arrow);
         LayerDrawable back = new LayerDrawable(new Drawable[]{circle, arrow});
         back.setLayerSize(0, AndroidUtilities.dp(40), AndroidUtilities.dp(40));
         back.setLayerSize(1, AndroidUtilities.dp(24), AndroidUtilities.dp(24));
