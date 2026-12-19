@@ -56,6 +56,7 @@ public final class IosPredictiveBack {
         private float progress;
         private boolean attached = false;
         private boolean invoked = false;
+        private boolean deferredStart;
         private boolean finishCancel = false;
         private AnimatorSet runningAnim = null;
         private ViewOutlineProvider savedOutlineProvider = null;
@@ -76,11 +77,18 @@ public final class IosPredictiveBack {
         public void onBackStarted(BackEvent backEvent) {
             finishPreviousAnimation();
             invoked = false;
-            layout.onBackStarted(backEvent.getTouchX(), backEvent.getTouchY());
+            // A Back key can send a zero-coordinate start followed by invoke
+            // without a gesture. Preparing now would resume the previous page,
+            // tear it down in undoStockPrep, then resume it again via plainBack.
+            int edge = backEvent.getSwipeEdge();
+            deferredStart = (edge != BackEvent.EDGE_LEFT && edge != BackEvent.EDGE_RIGHT)
+                    || (backEvent.getTouchX() == 0f && backEvent.getTouchY() == 0f);
+            if (!deferredStart) layout.onBackStarted(backEvent.getTouchX(), backEvent.getTouchY());
         }
 
         @Override
         public void finishPreviousAnimation() {
+            deferredStart = false;
             if (runningAnim != null) {
                 runningAnim.removeAllListeners();
                 runningAnim.cancel();
@@ -99,10 +107,14 @@ public final class IosPredictiveBack {
             if (invoked) {
                 return;
             }
+            float rawP = backEvent.getProgress();
+            if (deferredStart && rawP > 0f) {
+                deferredStart = false;
+                layout.onBackStarted(backEvent.getTouchX(), backEvent.getTouchY());
+            }
             if (!layout.predictiveInput) {
                 return;
             }
-            float rawP = backEvent.getProgress();
             if (!attached) {
                 if (rawP <= 0f) {
                     return;
@@ -136,6 +148,7 @@ public final class IosPredictiveBack {
 
         @Override
         public void onBackCancelled() {
+            deferredStart = false;
             invoked = false;
             if (!attached) {
                 undoStockPrep();
@@ -150,6 +163,7 @@ public final class IosPredictiveBack {
 
         @Override
         public void onBackInvoked() {
+            deferredStart = false;
             invoked = true;
             if (!attached) {
                 undoStockPrep();
@@ -316,6 +330,7 @@ public final class IosPredictiveBack {
         }
 
         public void cancelAndCleanup() {
+            deferredStart = false;
             if (runningAnim != null) {
                 runningAnim.removeAllListeners();
                 runningAnim.cancel();

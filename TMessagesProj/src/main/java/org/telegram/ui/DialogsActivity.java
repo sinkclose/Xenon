@@ -7755,18 +7755,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             blurredView.setVisibility(View.GONE);
             blurredView.setBackground(null);
         }
-        if (viewPages != null) {
-            for (int a = 0; a < viewPages.length; a++) {
-                viewPages[a].dialogsAdapter.notifyDataSetChanged();
-            }
-        }
         if (resortAfterTopicsPending) {
             resortAfterTopicsPending = false;
             getMessagesController().sortDialogs(null);
-            if (viewPages != null) {
-                for (int a = 0; a < viewPages.length; a++) {
-                    viewPages[a].dialogsAdapter.notifyDataSetChanged();
-                }
+        }
+        if (viewPages != null) {
+            for (ViewPage page : viewPages) {
+                page.dialogsAdapter.notifyDataSetChanged();
             }
         }
         updateUnreadOnlyBanner(false);
@@ -7936,7 +7931,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (searchIsShowed) {
             AndroidUtilities.requestAdjustResize(getParentActivity(), classGuid);
         }
-        updateVisibleRows(0, false);
+        // The full adapter refresh above already rebinds every dialog. Keep
+        // search in sync without queuing a second list diff during the slide.
+        updateVisibleRows(0, false, true);
         updateProxyButton(false, true);
         updateStoriesVisibility(false);
         checkSuggestClearDatabase();
@@ -12385,10 +12382,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void updateVisibleRows(int mask, boolean animated) {
+        updateVisibleRows(mask, animated, false);
+    }
+
+    private void updateVisibleRows(int mask, boolean animated, boolean searchOnly) {
         if ((dialogsListFrozen && (mask & MessagesController.UPDATE_MASK_REORDER) == 0) || isPaused) {
             return;
         }
-        for (int c = 0; c < 3; c++) {
+        for (int c = searchOnly ? 2 : 0; c < 3; c++) {
             RecyclerListView list;
             ViewPage viewPage = null;
             if (c == 2) {
