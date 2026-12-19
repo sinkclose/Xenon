@@ -31216,6 +31216,9 @@ if (feedIntegration != null) {
     public void onTransitionAnimationStart(boolean isOpen, boolean backward) {
         super.onTransitionAnimationStart(isOpen, backward);
         setTriangleBackdropTransition(true);
+        // Ordinary push/pop animations move the whole chat just like swipe-back.
+        // Prepare the first frame, then keep the local fade until navigation ends.
+        setFadeBlurNavigationGesture(true);
         requestChatFadePreparation();
         if (!isOpen) closeMessagePopupForTransition();
         startMs = System.currentTimeMillis();
@@ -31262,6 +31265,7 @@ if (feedIntegration != null) {
     public void onTransitionAnimationEnd(boolean isOpen, boolean backward) {
         super.onTransitionAnimationEnd(isOpen, backward);
         setTriangleBackdropTransition(false);
+        setFadeBlurNavigationGesture(false);
         if (isOpen) {
             if (backward) {
                 if (showPinBulletin && pinBulletin != null) {

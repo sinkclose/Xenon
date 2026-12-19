@@ -20,6 +20,25 @@ public final class NativeTabLens {
     private final RenderNode idle = new RenderNode("Tab resting blur");
     private RuntimeShader shader;
     private float blurDensity;
+    private RenderNode restingLens;
+    private float restingDensity;
+    private boolean restingDark;
+
+    // At zero lift the shader only tints the blurred plane and composites
+    // the unwarped icons. Keep the same bodyColor coefficients in byte units.
+    private static ColorMatrixColorFilter restingTint(boolean dark) {
+        return new ColorMatrixColorFilter(dark ? new float[] {
+            1.1298f, -.2361f, -.0237f, 0, -.07f * 255,
+            -.0701f, .964f, -.0238f, 0, -.07f * 255,
+            -.0702f, -.236f, 1.1762f, 0, -.07f * 255,
+            0, 0, 0, 1, 0
+        } : new float[] {
+            1.1851f, -.0502f, -.005f, 0, -.2f * 255,
+            -.0149f, 1.1499f, -.0051f, 0, -.2f * 255,
+            -.0149f, -.05f, 1.1949f, 0, -.2f * 255,
+            0, 0, 0, 1, 0
+        });
+    }
     private boolean failed;
 
     private static void record(RenderNode node, int w, int h, Layer layer) {
@@ -31,6 +50,7 @@ public final class NativeTabLens {
     public boolean draw(Canvas canvas, RectF bounds, Path clip, float lift,
                         Layer background, Layer foreground) {
         if (failed || bounds.isEmpty()) return false;
+        final boolean atRest = lift == 0f && NekoConfig.ios27LiquidGlass;
         if (shader == null) {
             try {
                 shader = new RuntimeShader(SOURCE);
@@ -44,6 +64,32 @@ public final class NativeTabLens {
         int w = (int) Math.ceil(bounds.width()) + 2 * pad;
         int h = (int) Math.ceil(bounds.height()) + 2 * pad;
         float x = bounds.centerX() - w * .5f, y = bounds.centerY() - h * .5f;
+        if (atRest) {
+            boolean dark = Theme.isCurrentThemeDark();
+            if (restingLens == null || restingDensity != density || restingDark != dark) {
+                if (restingLens == null) restingLens = new RenderNode("Resting control lens");
+                restingDensity = density;
+                restingDark = dark;
+                restingLens.setRenderEffect(RenderEffect.createColorFilterEffect(restingTint(dark),
+                        RenderEffect.createBlurEffect(2 * density, 2 * density, Shader.TileMode.CLAMP)));
+            }
+            record(restingLens, w, h, c -> {
+                c.translate(-x, -y);
+                background.draw(c);
+            });
+            int checkpoint = canvas.save();
+            try {
+                canvas.clipPath(clip);
+                canvas.save();
+                canvas.translate(x, y);
+                canvas.drawRenderNode(restingLens);
+                canvas.restore();
+                foreground.draw(canvas);
+            } finally {
+                canvas.restoreToCount(checkpoint);
+            }
+            return true;
+        }
         float resting = ControlLensMotion.restingWeight(lift);
         boolean blur = resting > 0f;
         record(surface, w, h, c -> {

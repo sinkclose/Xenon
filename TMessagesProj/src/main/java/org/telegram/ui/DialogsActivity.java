@@ -791,7 +791,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             progressiveFadeController.setDialogsBlurAllowed(true);
             progressiveFadeController.setUniformBlurAllowed(material);
             progressiveFadeController.setDimEnabled(false);
-            progressiveFadeController.setOpaqueFade(true);
             progressiveFadeController.setFadeHeightTop(dp(material ? 32 : 48), false);
             progressiveFadeController.setFadeViewVisibility(blur ? View.VISIBLE : View.GONE);
             if (!blur) progressiveFadeController.stopContinuousUpdates();
@@ -1272,7 +1271,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         @Override
         protected void dispatchDraw(Canvas canvas) {
-            glassEngine.invalidate();
+            // The header can redraw without any change to the rows behind the tabs.
+            // Row attachment and scrolling already have dedicated GlassEngine hooks.
+            if (ProgressiveFadeBlurController.glassFadeDirty(progressiveFadeController, dialogsTopDimOverlay)) {
+                glassEngine.invalidate();
+            }
             // Centered title follows the toggle live with a 300ms ease-out,
             // no re-enter needed.
             syncCenterTitle(true);
@@ -4983,7 +4986,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     if (contentView != null) {
                         contentView.updateBlurContent();
                     }
-                    if (progressiveFadeController != null) progressiveFadeController.requestCapture();
                     viewPage.dialogsItemAnimator.onListScroll(-dy);
                     int firstVisiblePosition = -1;
                     int lastVisiblePosition = -1;
@@ -6249,6 +6251,22 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         checkUi_forwardCommentFieldVisible();
         checkUi_searchFieldStyle();
 
+        glassEngine.setCaptureSignatureWriter(out -> {
+            out.add(searchViewPager);
+            out.add(dialogsTopDimOverlay);
+            out.add(slideFragmentProgress);
+            if (viewPages == null) return;
+            for (ViewPage page : viewPages) {
+                out.add(page);
+                if (page == null || page.getVisibility() != View.VISIBLE || page.listView == null) continue;
+                out.add(page.listView);
+                out.add(page.animationSupportListView);
+                // Item animations can move a row across a capture boundary without scrolling.
+                for (int i = 0; i < page.listView.getChildCount(); i++) {
+                    out.add(page.listView.getChildAt(i));
+                }
+            }
+        });
         glassEngine.setGlassInvalidationListener(this::invalidateBlurCaptures);
 
         ViewCompat.setOnApplyWindowInsetsListener(fragmentView, this::onApplyWindowInsets);

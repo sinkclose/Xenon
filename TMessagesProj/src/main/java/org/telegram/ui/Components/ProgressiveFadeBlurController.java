@@ -83,6 +83,14 @@ public class ProgressiveFadeBlurController {
     private long lastCaptureSettings = Long.MIN_VALUE;
     private long drawTraversal;
     private long lastCapturedTraversal = -1;
+    // Dialogs records the page itself with ViewGroup.drawChild. Descendant
+    // display lists stay live in HWUI; only the wrapper's geometry needs recording.
+    private int recordedWidth, recordedHeight;
+
+    private boolean usesLivePages() {
+        return dialogsBlurAllowed && captureOnDraw && contentCapture != null;
+    }
+
     private final ViewTreeObserver.OnPreDrawListener drawCountListener = new ViewTreeObserver.OnPreDrawListener() {
         @Override
         public boolean onPreDraw() {
@@ -91,6 +99,13 @@ public class ProgressiveFadeBlurController {
                 // HWUI can refresh child display lists without calling the
                 // parent's dispatchDraw. Preserve changes before that draw
                 // clears the dirty flags, then capture after the traversal.
+                if (usesLivePages()) {
+                    if (recordedHeight > 0 && source.needUpdateDisplayList(recordedWidth, recordedHeight)) {
+                        capturePending = true;
+                    }
+                    if (capturePending || captureTransform() != lastCaptureTransform) invalidate();
+                    return true;
+                }
                 boolean contentDirty = captureView.isDirty();
                 for (int i = 0; i < additionalCaptureViews.size(); i++) {
                     contentDirty |= additionalCaptureViews.get(i).isDirty();
@@ -367,6 +382,7 @@ public class ProgressiveFadeBlurController {
             return;
         }
         continuousUpdating = true;
+        capturePending = true;
         // Real draw passes request captures. Never invalidate the parent every
         // vsync: that kept idle lists and their blur filters rendering forever.
         scheduleUpdate(1);
@@ -446,9 +462,10 @@ public class ProgressiveFadeBlurController {
         // Pre-draw and the host's dispatchDraw can both request this source.
         // Dirty flags can remain set between them: do not record the same scene twice.
         if (capturedInCurrentTraversal(transform, settings)) return;
-        final boolean activeEdgeEffects = hasActiveEdgeEffects();
-        boolean contentDirty = captureView.isDirty();
-        for (int i = 0; i < additionalCaptureViews.size(); i++) {
+        final boolean live = usesLivePages();
+        final boolean activeEdgeEffects = !live && hasActiveEdgeEffects();
+        boolean contentDirty = !live && captureView.isDirty();
+        for (int i = 0; !live && i < additionalCaptureViews.size(); i++) {
             contentDirty |= additionalCaptureViews.get(i).isDirty();
         }
         if (!capturePending && settings == lastCaptureSettings && !contentDirty
@@ -506,8 +523,12 @@ public class ProgressiveFadeBlurController {
             } finally {
                 source.endRecording();
             }
+            recordedWidth = fw;
+            recordedHeight = captureHeight;
         } catch (Exception e) {
             FileLog.e(e);
+            capturePending = true;
+            return;
         }
         fadeView.setDim(dimEnabled && NekoConfig.blurredFadeDimming ? NekoConfig.blurredFadeDimStrength * 255 / 100 : 0);
         // Root traversal counts are not content generations: unrelated controls
@@ -589,6 +610,8 @@ public class ProgressiveFadeBlurController {
 
     private static long viewTransform(View view) {
         long hash = System.identityHashCode(view);
+        hash = hash * 31 + view.getVisibility();
+        hash = hash * 31 + Float.floatToIntBits(view.getAlpha());
         hash = hash * 31 + view.getLeft();
         hash = hash * 31 + view.getTop();
         hash = hash * 31 + view.getWidth();
