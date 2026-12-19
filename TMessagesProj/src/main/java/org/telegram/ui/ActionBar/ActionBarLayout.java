@@ -1448,6 +1448,8 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         final int restoreCount = canvas.save();
         if (!isTransitionAnimationInProgress() && !inPreviewMode) {
             canvas.clipRect(clipLeft, 0, clipRight, getHeight());
+        } else if (Build.VERSION.SDK_INT >= 31 && canvas.isHardwareAccelerated() && NekoConfig.ios27LiquidGlass) {
+            clipBehindChat(canvas, child);
         }
         if ((inPreviewMode || transitionAnimationPreviewMode) && child == containerView) {
             drawPreviewDrawables(canvas, containerView);
@@ -2246,6 +2248,47 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             fragment.detachSheets();
         }
         containerViewBack.setVisibility(View.INVISIBLE);
+    }
+
+    private final Rect slideClip = new Rect();
+    private final Outline slideOutline = new Outline();
+
+    private static boolean coversSlide(View view, int width, int height, Rect clip) {
+        return view != null && view.getVisibility() == VISIBLE && view.getAlpha() == 1f
+                && view.getY() == 0f && view.getWidth() >= width && view.getHeight() >= height
+                && view.getScaleX() == 1f && view.getScaleY() == 1f
+                && view.getRotation() == 0f && view.getRotationX() == 0f && view.getRotationY() == 0f
+                && view.getAnimation() == null && !view.getClipBounds(clip);
+    }
+
+    // The regular iOS transition translates both pages and invalidates this
+    // parent on each step. Clip only the rear page, before recording it into
+    // the shared navigation backdrop. Keep the whole rounded corner visible.
+    private void clipBehindChat(Canvas canvas, View child) {
+        boolean opening = onOpenAnimationEndRunnable != null;
+        if (!transitionAnimationInProgress || currentAnimation != null || isSheet || isLayersLayout || inPreviewMode
+                || transitionAnimationPreviewMode || m3PredictiveActive || predictiveBackInProgress
+                || opening == (onCloseAnimationEndRunnable != null)
+                || (opening ? NekoConfig.openAnimationStyle : NekoConfig.closeAnimationStyle) != NekoConfig.ANIMATION_STYLE_IOS
+                || child != (opening ? containerViewBack : containerView)) return;
+        BaseFragment page = opening ? newFragment : oldFragment;
+        if (!(page instanceof ChatActivity)) return;
+        View front = opening ? containerView : containerViewBack;
+        org.telegram.ui.Components.SizeNotifierFrameLayout chat = ((ChatActivity) page).getContentView();
+        int w = getWidth(), h = getHeight();
+        if (!coversSlide(front, w, h, slideClip) || front.getX() < 0f || front.getX() >= w
+                || !coversSlide(chat, w, h, slideClip) || chat.getParent() != front
+                || chat.getX() != 0f || chat.getClipToOutline() || !chat.hasCoveringWallpaper(slideClip)) return;
+        float radius = 0f;
+        if (front.getClipToOutline()) {
+            if (front.getOutlineProvider() == null) return;
+            slideOutline.setEmpty();
+            front.getOutlineProvider().getOutline(front, slideOutline);
+            if (!slideOutline.getRect(slideClip) || !slideClip.contains(0, 0, w, h)) return;
+            radius = slideOutline.getRadius();
+        }
+        int right = (int) Math.ceil(front.getX() + radius) + 2;
+        if (right < w) canvas.clipRect(0, 0, right, h);
     }
 
     private void setupRoundedCorners(View view) {

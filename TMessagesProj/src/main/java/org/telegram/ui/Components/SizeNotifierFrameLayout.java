@@ -639,6 +639,25 @@ public class SizeNotifierFrameLayout extends FrameLayout implements Theme.Colora
         }
     }
 
+    /** Only full, stationary chat wallpapers may hide the page behind a slide. */
+    public boolean hasCoveringWallpaper(Rect clip) {
+        if (backgroundDrawable == null || skipBackgroundDrawing || oldBackgroundDrawable != null
+                || backgroundMotion || backgroundTranslationY != 0 || bottomClip != 0
+                || isActionBarVisible() || isStatusBarVisible() || Theme.isAnimatingColor()
+                || backgroundView == null || backgroundView.getVisibility() != VISIBLE
+                || backgroundView.getAlpha() != 1f || !backgroundView.getMatrix().isIdentity()
+                || backgroundView.getLeft() != 0 || backgroundView.getTop() != 0
+                || backgroundView.getWidth() < getWidth() || backgroundView.getHeight() < getHeight()
+                || backgroundView.getClipToOutline()
+                || (backgroundView.getClipBounds(clip) && !clip.contains(0, 0, getWidth(), getHeight()))) {
+            return false;
+        }
+        if (backgroundDrawable instanceof MotionBackgroundDrawable) {
+            return ((MotionBackgroundDrawable) backgroundDrawable).coversWallpaperBounds();
+        }
+        return backgroundDrawable.getOpacity() == android.graphics.PixelFormat.OPAQUE;
+    }
+
     public Drawable getBackgroundImage() {
         return backgroundDrawable;
     }

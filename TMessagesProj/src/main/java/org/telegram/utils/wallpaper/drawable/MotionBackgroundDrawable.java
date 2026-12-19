@@ -261,6 +261,11 @@ public class MotionBackgroundDrawable extends Drawable {
         return intensity;
     }
 
+    /** Full wallpaper draws include the gradient or a solid base under the pattern. */
+    public boolean coversWallpaperBounds() {
+        return alpha == 255 && roundRadius <= 0 && currentBitmap != null;
+    }
+
     public boolean hasPattern() {
         return patternBitmap != null;
     }
