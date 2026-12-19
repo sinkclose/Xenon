@@ -204,6 +204,10 @@ public class ChatActivityFadeView extends View implements Theme.Colorable {
         }
     }
 
+    public int getTopCaptureEdge() {
+        return ios27Dimming ? Math.max(fadeZoneTop, ios27Bottom) : fadeZoneTop;
+    }
+
     public int getFadeZoneTop() {
         return fadeZoneTop;
     }

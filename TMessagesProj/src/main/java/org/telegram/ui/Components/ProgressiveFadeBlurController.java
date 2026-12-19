@@ -482,19 +482,27 @@ public class ProgressiveFadeBlurController {
         }
         final int pixelation = Math.max(2, NekoConfig.blurredFadePixelation);
         source.setPixelation(pixelation);
-        final float topFraction = progressiveTopFraction(fh);
+        final boolean progressive = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && NekoConfig.progressiveFadeBlurEnabled();
+        final float radius = strengthProgress * AndroidUtilities.dpf2(progressive
+                ? NekoConfig.progressiveFadeBlurMaxRadius : NekoConfig.blurredFadeBlurStrength);
+        // Keep the original ramp for profiles extending to the full viewport.
+        final int edge = Math.max(ios27Dimming ? ios27Bottom : fadeZoneTop, progressive ? progressiveBlurZoneTop : 0);
+        final int captureHeight = fadeZoneBottom > 0 || (progressive && progressiveTopFraction(fh) >= 1f)
+                ? fh : GlassSourceRenderNode.headerCaptureHeight(fh, edge, radius, pixelation);
+        final float topFraction = progressiveTopFraction(captureHeight);
         final float bottomFraction = fadeZoneBottom > 0 ? Math.min(1f, fadeZoneBottom / (float) fh) : 0f;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && NekoConfig.progressiveFadeBlurEnabled()) {
-            source.setProgressiveBlur(strengthProgress * AndroidUtilities.dpf2(NekoConfig.progressiveFadeBlurMaxRadius) / pixelation, Math.max(1, Math.round(fw / (float) pixelation)), Math.max(1, Math.round(fh / (float) pixelation)), topFraction, bottomFraction, NekoConfig.progressiveFadeBlurSamples);
+        if (progressive) {
+            source.setProgressiveBlur(radius / pixelation, Math.max(1, Math.round(fw / (float) pixelation)),
+                    Math.max(1, Math.round(captureHeight / (float) pixelation)), topFraction, bottomFraction, NekoConfig.progressiveFadeBlurSamples);
         } else {
-            source.setPlainBlur(strengthProgress * AndroidUtilities.dpf2(NekoConfig.blurredFadeBlurStrength) / pixelation);
+            source.setPlainBlur(radius / pixelation);
         }
         try {
-            Canvas c = source.beginRecording(fw, fh);
+            Canvas c = source.beginRecording(fw, captureHeight);
             try {
                 c.drawColor(color);
                 if (backgroundCapture != null) backgroundCapture.accept(c);
-                captureContent(c, fw, fh);
+                captureContent(c, fw, captureHeight);
             } finally {
                 source.endRecording();
             }

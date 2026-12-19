@@ -52,11 +52,20 @@ float rayDisplacement(float sd, float depth, float amount) {
 
 // MENU_FIELD
 
+// Refraction needs a wide input margin, but only the body, its AA fringe
+// and the outside stroke produce output. Menus use a separate union field.
+float3 roundedLensField(float2 local, float2 extent, float r) {
+    float2 outside = abs(local) - extent;
+    float margin = 2.0 + pixelScale;
+    if (max(outside.x, outside.y) > margin) return float3(margin + 1.0, 1.0, 0.0);
+    return nativeGlassRoundedField(local, extent, float2(r), 0.0);
+}
+
 float3 glassField(float2 coord) {
     float2 local = coord - center;
     float2 extent = size * 0.5;
     float r = radiusAt(local, radius);
-    return nativeGlassRoundedField(local, extent, float2(r), 0.0); // MENU_DISTANCE
+    return roundedLensField(local, extent, r); // MENU_DISTANCE
 }
 
 // BLUR_PLANE

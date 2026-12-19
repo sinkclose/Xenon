@@ -101,6 +101,15 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
                 || renderNode.getWidth() != captureSize(width) || renderNode.getHeight() != captureSize(height);
     }
 
+    // A header samples only the top strip. Include the blur kernel and bilinear
+    // neighbours, then bucket the height to avoid reallocating on every scroll pixel.
+    public static int headerCaptureHeight(int viewport, int edge, float radius, int pixelation) {
+        if (edge <= 0 || edge >= viewport) return viewport;
+        int required = edge + (int) Math.ceil(3f * radius) + 2 * pixelation;
+        int bucket = 32 * pixelation;
+        return Math.min(viewport, ((required + bucket - 1) / bucket) * bucket);
+    }
+
     public RecordingCanvas beginRecording(int width, int height) {
         if (inRecording) {
             throw new IllegalStateException();

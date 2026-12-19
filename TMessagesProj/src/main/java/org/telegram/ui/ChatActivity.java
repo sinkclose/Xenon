@@ -53661,11 +53661,19 @@ if (feedIntegration != null) {
         // Re-recording animated captions here also rebuilds the hardware layer
         // on every gesture frame. Keep the last local snapshot until settling.
         // A missing snapshot or changed viewport still gets a fresh capture.
-        if (shouldReuseNavigationFadeSnapshot(fw, fh)) {
+        final boolean progressive = progressiveChatFadeApplied;
+        final int pixelation = Math.max(progressive ? 2 : 1, NekoConfig.blurredFadePixelation);
+        final int top = chatActivityFadeView.getFadeZoneTop() - dp(CHAT_FADE_FALLOFF_DP);
+        final float radius = progressive ? AndroidUtilities.dpf2(NekoConfig.progressiveFadeBlurMaxRadius) / pixelation
+                : AndroidUtilities.dpf2(NekoConfig.blurredFadeBlurStrength);
+        // The bottom edge has its own wallpaper factory. Only the header samples this node.
+        final int captureHeight = progressive && top <= 0 ? fh : GlassSourceRenderNode.headerCaptureHeight(
+                fh, chatActivityFadeView.getTopCaptureEdge(), radius * pixelation, pixelation);
+        if (shouldReuseNavigationFadeSnapshot(fw, fh) && !fadeBlurSource.needUpdateDisplayList(fw, captureHeight)) {
             return;
         }
         lastFadeBlurUpdateTime = SystemClock.uptimeMillis();
-        fadeBlurCaptureRect.set(0, 0, fw, fh);
+        fadeBlurCaptureRect.set(0, 0, fw, captureHeight);
         int wallpaperColor = getThemedColor(Theme.key_chat_wallpaper);
         if (Color.alpha(wallpaperColor) < 255) {
             wallpaperColor = ColorUtils.setAlphaComponent(wallpaperColor, 255);
@@ -53673,17 +53681,14 @@ if (feedIntegration != null) {
         // The fade snapshot re-resolves its wallpaper from the sources bound in
         // onUpdateBackgroundDrawable (kept fresh by the wallpaper load event),
         // so no per-capture source refresh is needed here.
-        final boolean progressive = progressiveChatFadeApplied;
-        final int pixelation = Math.max(progressive ? 2 : 1, NekoConfig.blurredFadePixelation);
         fadeBlurSource.setPixelation(pixelation);
         if (progressive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            final int top = chatActivityFadeView.getFadeZoneTop() - dp(CHAT_FADE_FALLOFF_DP);
-            float topFraction = top > 0 ? Math.min(1f, top / (float) fh) : 1f;
-            fadeBlurSource.setProgressiveBlur(AndroidUtilities.dpf2(NekoConfig.progressiveFadeBlurMaxRadius) / pixelation,
-                    Math.max(1, Math.round(fw / (float) pixelation)), Math.max(1, Math.round(fh / (float) pixelation)),
+            float topFraction = top > 0 ? Math.min(1f, top / (float) captureHeight) : 1f;
+            fadeBlurSource.setProgressiveBlur(radius,
+                    Math.max(1, Math.round(fw / (float) pixelation)), Math.max(1, Math.round(captureHeight / (float) pixelation)),
                     topFraction, 0f, NekoConfig.progressiveFadeBlurSamples);
         } else {
-            fadeBlurSource.setBlur(AndroidUtilities.dpf2(NekoConfig.blurredFadeBlurStrength));
+            fadeBlurSource.setPlainBlur(radius);
         }
         // Capture the actual chat background separately, preserving patterns and
         // custom drawables that the wallpaper bitmap provider cannot reproduce.
@@ -53716,7 +53721,7 @@ if (feedIntegration != null) {
             // invalidation alone would keep their previous wallpaper layer.
             fadeBlurSource.invalidateDisplayListForDrawables();
         }
-        Canvas c = fadeBlurSource.beginRecording(fw, fh);
+        Canvas c = fadeBlurSource.beginRecording(fw, captureHeight);
         final float sidebarOffset = getTopicsPanelPush();
         try {
             if (!isChatFadeDimmingEnabled()) {

@@ -26,7 +26,7 @@ public final class GlassShaderCache {
     private static final Pool<RuntimeShader> advanced = shaderPool(R.raw.liquid_glass_shader_advanced, 12);
     private static final Pool<RuntimeShader> ios27 = shaderPool(() -> ios27Source(Build.VERSION.SDK_INT < 36), 12);
     private static final Pool<RuntimeShader> ios27Menu = shaderPool(() -> menuSource(ios27Source(false))
-            .replace("return nativeGlassRoundedField(local, extent, float2(r), 0.0); // MENU_DISTANCE",
+            .replace("return roundedLensField(local, extent, r); // MENU_DISTANCE",
                     "return liquidFieldGradient(coord);"), 2);
     private static final Pool<RuntimeShader> ios26Menu = shaderPool(() -> menuSource(AndroidUtilities.readRes(R.raw.glasmio_menu_26)), 2);
     private static final Pool<RuntimeShader> menuPortal = shaderPool(R.raw.glasmio_menu_portal, 4);
