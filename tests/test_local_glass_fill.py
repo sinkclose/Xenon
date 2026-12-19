@@ -48,7 +48,11 @@ public class LocalBlur {
         self.assertIn('sampleBackdrop(p + delta) + sampleBackdrop(p - delta)', pair)
         kernel = method(source, 'half4 localGlassFill(')
         points = re.findall(r'axis \* (-?[\d.]+) ([+-]) normalAxis \* ([\d.]+)', kernel)
-        self.assertEqual(len(points), 12)
-        self.assertIn('1.0 / 24.0', kernel)
+        self.assertEqual(len(points), 10)
+        self.assertIn('1.0 / 20.0', kernel)
+        xy = [(float(x), float(sign + y)) for x, sign, y in points]
+        for axis in zip(*xy):
+            self.assertAlmostEqual(sum(v*v for v in axis) / len(xy), 1, delta=.002)
+        self.assertAlmostEqual(sum(x*y for x, y in xy) / len(xy), 0, delta=.002)
         mean_squared_radius = sum(float(x)**2 + float(y)**2 for x, _, y in points) / len(points)
         self.assertAlmostEqual(mean_squared_radius / 2, 1, places=5)

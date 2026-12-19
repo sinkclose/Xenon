@@ -13,19 +13,17 @@ half4 localGlassFill(float2 centerPoint, float2 pixel) {
     float2 axis = float2(cos(angle), sin(angle)) * localBlurSigma;
     float2 normalAxis = float2(-axis.y, axis.x);
     half4 total = half4(0.0);
-    total += fillPair(centerPoint, axis * 0.296014 + normalAxis * 0.000000);
-    total += fillPair(centerPoint, axis * -0.190005 + normalAxis * 0.488694);
-    total += fillPair(centerPoint, axis * -0.511386 - normalAxis * 0.468472);
-    total += fillPair(centerPoint, axis * 0.755632 - normalAxis * 0.372828);
-    total += fillPair(centerPoint, axis * 0.086001 + normalAxis * 0.979938);
-    total += fillPair(centerPoint, axis * -1.078743 - normalAxis * 0.314028);
-    total += fillPair(centerPoint, axis * 0.771121 - normalAxis * 1.005791);
-    total += fillPair(centerPoint, axis * 0.737781 + normalAxis * 1.214527);
-    total += fillPair(centerPoint, axis * -1.568392 + normalAxis * 0.277427);
-    total += fillPair(centerPoint, axis * 0.349522 - normalAxis * 1.762784);
-    total += fillPair(centerPoint, axis * 1.745838 + normalAxis * 1.110559);
-    total += fillPair(centerPoint, axis * -2.061730 + normalAxis * 1.514087);
-    return total * half(1.0 / 24.0);
+    total += fillPair(centerPoint, axis * 0.28874307 + normalAxis * 0.12843542);
+    total += fillPair(centerPoint, axis * -0.16116739 + normalAxis * 0.56726401);
+    total += fillPair(centerPoint, axis * -0.63303711 - normalAxis * 0.73377147);
+    total += fillPair(centerPoint, axis * 0.74492668 - normalAxis * 0.31606289);
+    total += fillPair(centerPoint, axis * 0.07586813 + normalAxis * 1.20643778);
+    total += fillPair(centerPoint, axis * -1.19484954 - normalAxis * 0.27376385);
+    total += fillPair(centerPoint, axis * 1.05581922 - normalAxis * 1.00386962);
+    total += fillPair(centerPoint, axis * 1.37614882 + normalAxis * 1.49982306);
+    total += fillPair(centerPoint, axis * -2.06674071 + normalAxis * 0.32318619);
+    total += fillPair(centerPoint, axis * 0.45435162 - normalAxis * 2.03628955);
+    return total * half(1.0 / 20.0);
 }
 
 half4 sampleBlurredBackdrop(float2 coord) {

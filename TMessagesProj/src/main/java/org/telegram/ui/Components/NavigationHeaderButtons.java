@@ -695,11 +695,6 @@ public final class NavigationHeaderButtons {
         for (int i = 0; i < 2; i++) { groups[i].geometry(i); present |= surfaceAlpha[i] > .001f; }
         if (activeChatTitle != null) activeChatTitle.record();
         boolean needsBackdrop = SharedConfig.chatBlurEnabled() && (present && !nativeChatControls || !chatTitles.isEmpty());
-        // During a slide the screen, title and buttons all replay the same two
-        // moving pages. Composite once before the optics sample them again.
-        boolean composite = needsBackdrop && NekoConfig.ios27LiquidGlass && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS)
-                && (host.isTransitionAnimationInProgress() || host.predictiveBackInProgress);
-        if (content.getUseCompositingLayer() != composite) content.setUseCompositingLayer(composite, null);
         destination.drawRenderNode(content);
         if (needsBackdrop) {
             float bottom = Math.max(bounds[0].bottom, bounds[1].bottom);
@@ -728,6 +723,11 @@ public final class NavigationHeaderButtons {
                 recordedBackdropColor = backdropColor;
             }
         }
+        // Only the header band is shared between the moving title and controls.
+        // Leave the full-screen page tree on the normal window draw path.
+        source.setHeaderCompositing(needsBackdrop && NekoConfig.ios27LiquidGlass
+                && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS)
+                && (host.isTransitionAnimationInProgress() || host.predictiveBackInProgress));
         if (present && !nativeChatControls) {
             if (Build.VERSION.SDK_INT >= 33 && NekoConfig.liquidChatElements
                     && union == null) {
@@ -822,6 +822,7 @@ public final class NavigationHeaderButtons {
     public void release() {
         if (!enabled) return;
         enabled = false;
+        source.setHeaderCompositing(false);
         owners.remove(host);
         for(Group group:groups) if(group.menuSource!=null) group.menuSource.release();
         cancelTouch();

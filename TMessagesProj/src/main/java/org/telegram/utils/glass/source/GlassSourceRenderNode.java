@@ -129,6 +129,13 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
         }
     }
 
+    /** Call after recording so the layer follows the actual header bounds, even after resize. */
+    public void setHeaderCompositing(boolean enabled) {
+        if (fullSizeSharpPlane && sharpNode != null && sharpNode.getUseCompositingLayer() != enabled) {
+            sharpNode.setUseCompositingLayer(enabled, null);
+        }
+    }
+
     public RecordingCanvas beginRecording(int width, int height) {
         if (inRecording) {
             throw new IllegalStateException();

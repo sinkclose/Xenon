@@ -52,7 +52,7 @@ public class HeaderGeometry {
     def test_header_filter_preserves_sharp_plane(self):
         node = (ROOT / 'org/telegram/utils/glass/source/GlassSourceRenderNode.java').read_text()
         methods = '\n'.join(method(node, name) for name in (
-            'public void setHeaderBlur(', 'public void setPixelation(', 'private int captureSize(',
+            'public void setHeaderCompositing(', 'public void setHeaderBlur(', 'public void setPixelation(', 'private int captureSize(',
             'public RecordingCanvas beginRecording(', 'public void endRecording()'))
         methods = methods.replace('org.telegram.messenger.', '').replace('zxc.iconic.xenon.', '')
         run_java(self, 'HeaderPlanes', """
@@ -71,7 +71,10 @@ public class HeaderPlanes {
         void drawRenderNode(RenderNode r){}
     }
     static class RenderNode {
-        int w,h; float x,y;
+        int w,h,changes; float x,y;
+        boolean layer;
+        boolean getUseCompositingLayer(){return layer;}
+        void setUseCompositingLayer(boolean v,Object paint){layer=v;changes++;}
         RecordingCanvas canvas;
         RenderNode(String name){}
         void setPosition(int l,int t,int w,int h){this.w=w;this.h=h;}
@@ -98,6 +101,12 @@ public class HeaderPlanes {
             p.setHeaderBlur(true);
             int k=r>=16?4:r>=8?2:1;
             p.beginRecording(1264,663); p.endRecording();
+            int before=p.sharpNode.changes;
+            p.setHeaderCompositing(true);
+            p.setHeaderCompositing(true);
+            check(p.sharpNode.layer && !p.renderNode.layer && p.sharpNode.changes==before+1);
+            p.setHeaderCompositing(false);
+            check(!p.sharpNode.layer);
             check(p.sharpNode.w==1264 && p.sharpNode.h==663 && p.sharpNode.canvas.y==1);
             check(p.renderNode.w==1264/k && p.renderNode.h==Math.round(663f/k));
             check(Math.abs(p.renderNode.y*p.renderNode.canvas.y-1)<.00001 && p.radius==r/(float)k);

@@ -135,7 +135,13 @@ public final class ControlLensMotion {
     }
 
     public static float backdropOpacity() {
-        if (NekoConfig.ios27LiquidGlass) return NekoConfig.getIos27GlassBlurOpacity();
+        if (NekoConfig.ios27LiquidGlass) {
+            // This pass is clipped OUTSIDE the track. The track already filters
+            // its own fill, and the resting lens applies its own 2dp blur.
+            if (android.os.Build.VERSION.SDK_INT >= 33
+                    && org.telegram.ui.Components.blur3.GlassShaderCache.localBlurSigma() > 0f) return 0f;
+            return NekoConfig.getIos27GlassBlurOpacity();
+        }
         return NekoConfig.isAdvancedGlassEnabled() ? NekoConfig.getGlassAlphaPercent() / 100f : 1f;
     }
 
