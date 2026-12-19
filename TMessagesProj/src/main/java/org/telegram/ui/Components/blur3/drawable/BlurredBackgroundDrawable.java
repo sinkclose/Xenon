@@ -1423,6 +1423,16 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                         : usesIos27Glass() ? dp(zxc.iconic.xenon.NekoConfig.getIos27GlassSamplePaddingDp(
                             Math.min(b.width(), b.height()) / org.telegram.messenger.AndroidUtilities.density)) : 0);
             }
+            if (padding > requestedLiquidGlassSamplePadding && shaderOwnsEdge()
+                    && !boundProps.hasArrow() && zxc.iconic.xenon.NekoConfig.ios27GlassRefraction <= .7f) {
+                final float sigma = GlassShaderCache.localBlurSigma();
+                if (sigma > 0f) {
+                    final RectF body = boundProps.body;
+                    int reach = Ios27GlassMaterial.localFillPadding(Math.min(body.width(), body.height()),
+                            org.telegram.messenger.AndroidUtilities.density, sigma);
+                    padding = Math.max(requestedLiquidGlassSamplePadding, Math.min(padding, reach));
+                }
+            }
             if (samplePadding != padding) {
                 samplePadding = padding;
                 invalidated = true;

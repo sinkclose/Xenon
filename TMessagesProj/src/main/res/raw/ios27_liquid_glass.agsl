@@ -140,22 +140,21 @@ half4 renderGlass(float2 coord) {
     float3 field = glassField(coord);
     float coverage = opticalShapeCoverage(field);
     float extent = min(size.x, size.y);
-    if (clearControl > 0.5) {
-        if (field.x > 2.0) return half4(0.0);
-        half4 c = opticalColor(coord, field);
-        half3 rgb = c.a > 0.0001 ? c.rgb / c.a : half3(0.0);
-        rgb = applyOpticalRim(rgb, field, lightAngle, lightIntensity, lightFalloff, solidGlare);
-        return half4(rgb * c.a, c.a);
-    }
-    float key = opticalSideStroke(field, coverage, darkMode, lightIntensity);
-    if (coverage <= 0.0) {
+    bool clear = clearControl > 0.5;
+    if (clear && field.x > 2.0) return half4(0.0);
+    float key = clear ? 0.0 : opticalSideStroke(field, coverage, darkMode, lightIntensity);
+    if (!clear && coverage <= 0.0) {
         return completeOpticalSideStroke(half4(0.0), coord, key, darkMode, extent);
     }
+    // Keep a single call site for the inlined refraction and fill kernel.
     half4 c = opticalColor(coord, field);
     half3 rgb = c.a > 0.0001 ? c.rgb / c.a : half3(0.0);
-    rgb = opticalFace(rgb, darkMode, extent);
-    rgb = rgb * half(1.0 - glassTint.a) + half3(glassTint.rgb);
+    if (!clear) {
+        rgb = opticalFace(rgb, darkMode, extent);
+        rgb = rgb * half(1.0 - glassTint.a) + half3(glassTint.rgb);
+    }
     rgb = applyOpticalRim(rgb, field, lightAngle, lightIntensity, lightFalloff, solidGlare);
+    if (clear) return half4(rgb * c.a, c.a);
     half4 body = half4(rgb * c.a, c.a) * half(coverage);
     return completeOpticalSideStroke(body, coord, key, darkMode, extent);
 }

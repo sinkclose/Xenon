@@ -18,6 +18,17 @@ public final class Ios27GlassMaterial {
         return width + 2 + (width + 1) / 2;
     }
 
+    /**
+     * For one rounded lens at up to nominal refraction the inner ray moves
+     * toward the center by at most half the short side. Only the outer ray
+     * and the rotating fill kernel can leave the body. Allow for AA and
+     * bilinear filtering. The general capture remains available to unions.
+     */
+    public static int localFillPadding(float shortSide, float density, float sigma) {
+        float outer = Math.max(16f * density, shortSide * .25f);
+        return (int) Math.ceil(Math.max(outer, 2.1f * sigma) + 3f);
+    }
+
     /** Signed inner displacement, inner depth, outer displacement and outer depth, in pixels. */
     public static void renderLens(float width, float height, float density, float strength, boolean clearControl,
                                   float[] out, int offset) {
