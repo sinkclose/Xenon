@@ -77,6 +77,7 @@ import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.utils.ViewOutlineProviderImpl;
 import org.telegram.ui.ChatActivity;
+import org.telegram.ui.DialogsActivity;
 import org.telegram.ui.Components.AnimatedFloat;
 import org.telegram.ui.Components.BackButtonMenu;
 import org.telegram.ui.EmptyBaseFragment;
@@ -2250,6 +2251,31 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         containerViewBack.setVisibility(View.INVISIBLE);
     }
 
+    private View slideRows;
+
+    // Translations move the two containers, not the rows. Let HWUI reuse
+    // the row pixels across animation frames and in the fade capture.
+    // Descendant invalidations still update the layer during the slide.
+    private void beginSlideRows(boolean open) {
+        endSlideRows();
+        if (isSheet || isLayersLayout || !NekoConfig.ios27LiquidGlass
+                || !isHardwareAccelerated() || !SharedConfig.chatBlurEnabled()
+                || !((open ? newFragment : oldFragment) instanceof ChatActivity)) return;
+        BaseFragment rear = open ? oldFragment : newFragment;
+        if (rear instanceof MainTabsActivity) rear = ((MainTabsActivity) rear).getCurrentVisibleFragment();
+        if (!(rear instanceof DialogsActivity)) return;
+        View rows = ((DialogsActivity) rear).getStationaryRowsForChatSlide();
+        if (rows == null || rows.getLayerType() != LAYER_TYPE_NONE || !rows.isShown()) return;
+        slideRows = rows;
+        rows.setLayerType(LAYER_TYPE_HARDWARE, null);
+    }
+
+    private void endSlideRows() {
+        if (slideRows == null) return;
+        if (slideRows.getLayerType() == LAYER_TYPE_HARDWARE) slideRows.setLayerType(LAYER_TYPE_NONE, null);
+        slideRows = null;
+    }
+
     private final Rect slideClip = new Rect();
     private final Outline slideOutline = new Outline();
 
@@ -2352,6 +2378,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                 NavigationTransition.apply(containerView, containerViewBack, style, open, 0f);
                 if (open ? altOpen : altClose) {
                     setupRoundedCorners(open ? containerView : containerViewBack);
+                    beginSlideRows(open);
                 }
             }
         }
@@ -3483,6 +3510,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
     }
 
     public void removeAllFragments() {
+        endSlideRows();
         for (int a = 0; a < fragmentsStack.size(); a++) {
             removeFragmentFromStackInternal(fragmentsStack.get(a), false);
             a--;
@@ -3834,6 +3862,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
 
     private void onCloseAnimationEnd() {
         if (transitionAnimationInProgress && onCloseAnimationEndRunnable != null) {
+            endSlideRows();
             if (currentAnimation != null) {
                 AnimatorSet animatorSet = currentAnimation;
                 currentAnimation = null;
@@ -3872,6 +3901,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
 
     private void onOpenAnimationEnd() {
         if (transitionAnimationInProgress && onOpenAnimationEndRunnable != null) {
+            endSlideRows();
             transitionAnimationInProgress = false;
             layoutToIgnore = null;
             transitionAnimationPreviewMode = false;
@@ -4071,6 +4101,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
 
     @Override
     protected void onDetachedFromWindow() {
+        endSlideRows();
         pageSnow.attach(null);
         super.onDetachedFromWindow();
         attached = false;

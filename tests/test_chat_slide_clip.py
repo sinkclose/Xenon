@@ -6,6 +6,67 @@ from test_glass_chat_refresh import run_java
 
 
 class ChatSlideClipTest(unittest.TestCase):
+    def test_share_only_idle_rows_and_release_owned_layer(self):
+        src = (ROOT / 'org/telegram/ui/ActionBar/ActionBarLayout.java').read_text()
+        dialogs = (ROOT / 'org/telegram/ui/DialogsActivity.java').read_text()
+        code = method(src, 'private void beginSlideRows(') + method(src, 'private void endSlideRows(')
+        rows = method(dialogs, 'public View getStationaryRowsForChatSlide(')
+        run_java(self, 'SlideRows', """
+public class SlideRows {
+    static final int LAYER_TYPE_NONE=0, LAYER_TYPE_HARDWARE=2;
+    static class NekoConfig { static boolean ios27LiquidGlass=true; }
+    static class SharedConfig { static boolean chatBlurEnabled(){return true;} }
+    static class View {
+        int type,changes;
+        boolean isShown(){return true;}
+        int getLayerType(){return type;}
+        void setLayerType(int next,Object paint){type=next;changes++;}
+    }
+    static class RecyclerView extends View { static final int SCROLL_STATE_IDLE=0; }
+    static class DialogsRecyclerView extends RecyclerView {
+        int scroll;
+        int getScrollState(){return scroll;}
+        boolean isAnimating(){return false;}
+    }
+    static class ViewPage {
+        DialogsRecyclerView listView=new DialogsRecyclerView();
+        Object animationSupportListView;
+    }
+    static class BaseFragment {}
+    static class ChatActivity extends BaseFragment {}
+    static class MainTabsActivity extends BaseFragment {
+        DialogsActivity dialogs=new DialogsActivity();
+        BaseFragment getCurrentVisibleFragment(){return dialogs;}
+    }
+    static class DialogsActivity extends BaseFragment {
+        ViewPage[] viewPages={new ViewPage()};
+        boolean searching,searchIsShowed,tabsAnimationInProgress,isSlideBackTransition;
+        float getRightSlidingProgress(){return 0f;}
+        ROWS
+    }
+    BaseFragment newFragment,oldFragment;
+    boolean isSheet,isLayersLayout;
+    boolean isHardwareAccelerated(){return true;}
+    View slideRows;
+    METHODS
+    static void check(boolean ok){if(!ok)throw new AssertionError();}
+    void test(boolean open){
+        MainTabsActivity tabs=new MainTabsActivity();
+        oldFragment=open?tabs:new ChatActivity();
+        newFragment=open?new ChatActivity():tabs;
+        DialogsRecyclerView list=tabs.dialogs.viewPages[0].listView;
+        list.scroll=1;beginSlideRows(open);check(slideRows==null);
+        list.scroll=0;list.type=2;beginSlideRows(open);endSlideRows();check(list.changes==0);
+        list.type=0;beginSlideRows(open);check(slideRows==list && list.type==2);
+        endSlideRows();endSlideRows();check(list.type==0 && list.changes==2 && slideRows==null);
+        tabs.dialogs.searching=true;beginSlideRows(open);check(slideRows==null);
+        tabs.dialogs.searching=false;beginSlideRows(open);list.type=1;endSlideRows();check(list.type==1);
+        beginSlideRows(!open);check(slideRows==null);
+    }
+    public static void main(String[] args){new SlideRows().test(true);new SlideRows().test(false);}
+}
+""".replace('ROWS', rows).replace('METHODS', code))
+
     def test_slide_occlusion(self):
         src = (ROOT / 'org/telegram/ui/ActionBar/ActionBarLayout.java').read_text()
         code = method(src, 'private static boolean coversSlide(') + method(src, 'private void clipBehindChat(')

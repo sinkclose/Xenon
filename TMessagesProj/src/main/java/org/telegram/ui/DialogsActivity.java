@@ -11234,6 +11234,16 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
+    /** The rows are shared by the visible page and its blurred header. */
+    public View getStationaryRowsForChatSlide() {
+        if (viewPages == null || viewPages.length == 0 || viewPages[0] == null
+                || searching || searchIsShowed || tabsAnimationInProgress || isSlideBackTransition
+                || getRightSlidingProgress() > 0f || viewPages[0].animationSupportListView != null) return null;
+        DialogsRecyclerView list = viewPages[0].listView;
+        return list != null && list.getScrollState() == RecyclerView.SCROLL_STATE_IDLE
+                && !list.isAnimating() ? list : null;
+    }
+
     protected RecyclerListView getListView() {
         return viewPages[0].listView;
     }
