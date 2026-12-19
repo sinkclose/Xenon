@@ -392,6 +392,17 @@ half4 applyUnionPress(half4 color, float2 coordinate, float coverage) {
 
 half4 main(float2 p) {
     if (p.x >= resolution.x || p.y >= resolution.y) return half4(0.0);
+    // Widely separated navigation controls share a rectangular layer. Beyond
+    // three shadow radii the iOS 27 shadow contributes less than 0.12/255.
+    // A smooth union can reduce the smaller distance by at most merge/4.
+    if (SHAPE_COUNT == 2 && ios27 > 0.5 && opacity[0] > 0.0 && opacity[1] > 0.0
+            && shapeScales[0].x == 1.0 && shapeScales[0].y == 1.0
+            && shapeScales[1].x == 1.0 && shapeScales[1].y == 1.0) {
+        float guard = 3.0 * shadowRadius + 0.25 * merges[8] + 1.0;
+        float gapStart = min(shapes[0].x + shapes[0].z, shapes[1].x + shapes[1].z);
+        float gapEnd = max(shapes[0].x - shapes[0].z, shapes[1].x - shapes[1].z);
+        if (p.x > gapStart + guard && p.x < gapEnd - guard) return half4(0.0);
+    }
     Surface s = surface(p);
     float3 field = float3(s.d, s.normal);
     float coverage = ios27 > 0.5 ? opticalShapeCoverage(field) : 1.0 - smoothstep(-0.75, 0.75, s.d);
