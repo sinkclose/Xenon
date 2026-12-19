@@ -205,6 +205,7 @@ class GlasmioPopupRenderer {
             if (ios27) {
                 Ios27GlassMaterial.renderLens(b.width(), b.height(), AndroidUtilities.density,
                         NekoConfig.ios27GlassRefraction, false, ios27Lens, 0);
+                optics.setFloatUniform("localBlurSigma", 0f);
                 optics.setFloatUniform("backdropBlur", blurPlane ? 1f : 0f);
                 optics.setFloatUniform("blurFillWeight", NekoConfig.getIos27BlurFillWeight());
                 optics.setFloatUniform("blurMix", NekoConfig.ios27GlassAlpha == 0 ? -1f : blurOpacity);

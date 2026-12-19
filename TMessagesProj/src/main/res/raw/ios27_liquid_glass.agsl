@@ -25,13 +25,6 @@ half4 sampleBackdrop(float2 coord) {
     return img.eval(clamp(coord, float2(0.5), resolution - float2(0.5)));
 }
 
-// NOTE: blur is no longer done inside the shader.
-// RenderEffect.createBlurEffect() on the source RenderNode provides a proper
-// hardware-accelerated separable Gaussian before the shader ever sees the
-// pixels. This removes the broken-glass artifact that multi-tap in-shader
-// sampling produced and eliminates the per-pixel texture-read explosion that
-// was caused by calling the blur helper inside the chromatic-dispersion loop.
-
 float radiusAt(float2 coord, float4 radii) {
     if (coord.x >= 0.0) {
         if (coord.y <= 0.0) return radii.y;
@@ -121,7 +114,9 @@ half4 opticalColor(float2 coord, float3 field) {
     float spread = chromaticAberration * local.x * local.y;
     float halfExtent = min(halfSize.x, halfSize.y);
     half4 c = sampleRay(coord + inner, inner * spread, opticalBlurWeight(sd, innerDistance, halfExtent));
-    if (backdropBlur > 0.5) c = mixOpticalFill(c, sampleBlurredBackdrop(coord + inner * (1.0 - blurFillWeight)), darkMode);
+    if (localBlurSigma > 0.0) {
+        c = mixOpticalFill(c, localGlassFill(coord + inner * (1.0 - blurFillWeight), coord), darkMode);
+    } else if (backdropBlur > 0.5) c = mixOpticalFill(c, sampleBlurredBackdrop(coord + inner * (1.0 - blurFillWeight)), darkMode);
     if (lensParams.z > 0.0 && sd > -pixelScale) {
         float outerDistance = rayDisplacement(sd, lensParams.w, lensParams.z);
         float2 outer = field.yz * outerDistance;

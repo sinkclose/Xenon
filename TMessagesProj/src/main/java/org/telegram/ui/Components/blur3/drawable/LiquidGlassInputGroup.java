@@ -202,7 +202,9 @@ public final class LiquidGlassInputGroup {
         updateArrayUniforms();
         updateScalar("refractive", refractive ? 1f : 0f);
         updateScalar("touchActive", touchActive ? 1f : 0f);
-        boolean blurPlane = ios27 && NekoConfig.ios27GlassBlur > 0;
+        float localSigma = ios27 ? GlassShaderCache.localBlurSigma() : 0f;
+        boolean blurPlane = ios27 && NekoConfig.ios27GlassBlur > 0 && localSigma == 0f;
+        updateScalar("localBlurSigma", localSigma);
         updateScalar("backdropBlur", blurPlane ? 1f : 0f);
         updateScalar("blurFillWeight", NekoConfig.getIos27BlurFillWeight());
         updateScalar("blurMix", NekoConfig.ios27GlassAlpha == 0 ? -1f : NekoConfig.getIos27GlassBlurOpacity());
@@ -243,7 +245,8 @@ public final class LiquidGlassInputGroup {
         float sourceY = center.getSourceOffsetY() - (sourceOrigins == null ? 0f : sourceOrigins[sourceIndex * 2 + 1]);
         float blurOpacity = blurPlane || !refractive || !NekoConfig.isAdvancedGlassEnabled()
                 ? 1f : NekoConfig.getGlassAlphaPercent() / 100f;
-        recordBackdrop(source, x + sourceX, y + sourceY, width, height, blurPlane, blurOpacity);
+        // Zero opacity records just the sharp scene, including its live child nodes.
+        recordBackdrop(source, x + sourceX, y + sourceY, width, height, blurPlane, localSigma > 0f ? 0f : blurOpacity);
         applyEffectIfChanged();
         int save = canvas.save();
         try {

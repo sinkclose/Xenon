@@ -33,6 +33,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.blur3.Blur3HashImpl;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.Ios27GlassMaterial;
+import org.telegram.ui.Components.blur3.GlassShaderCache;
 import org.telegram.ui.Components.blur3.LiquidGlassEffect;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProviderThemed;
@@ -1468,8 +1469,9 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             final int width = b.width() + p * 2;
             final int height = b.height() + p * 2;
 
-            // the iOS 27 lens gets the sharp source and a half-sized blurred copy next to it
-            final boolean blurPlane = shaderOwnsEdge() && zxc.iconic.xenon.NekoConfig.ios27GlassBlur > 0;
+            final boolean blur = shaderOwnsEdge() && zxc.iconic.xenon.NekoConfig.ios27GlassBlur > 0;
+            final float localSigma = blur ? GlassShaderCache.localBlurSigma() : 0f;
+            final boolean blurPlane = blur && localSigma == 0f;
 
             // the lens works in the pixels of the source, on their grid, as a progressive blur does
             final int downsample = getLensDownsample();
@@ -1511,7 +1513,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 } else {
                     liquidGlassEffect.clearArrow();
                 }
-                liquidGlassEffect.setIos27BlurPlane(blurPlane ? width : 0);
+                liquidGlassEffect.setIos27BlurPlane(blurPlane ? width : 0, localSigma);
                 updatePress();
                 liquidGlassEffect.update(
                     body.width(), body.height(),
@@ -1537,7 +1539,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 c.save();
                 c.clipRect(0, 0, width, height);
                 transformSourceCanvas(c, p);
-                if (blurPlane) {
+                if (blur) {
                     source.drawUnblurred(c, sL, sT, sR, sB);
                 } else if (blurOpacity != 1f) {
                     source.drawWithBlurOpacity(c, sL, sT, sR, sB, blurOpacity);

@@ -124,6 +124,16 @@ public final class GlassShaderCache {
         return flatRim.acquire(ready);
     }
 
+    // The automatic, non-dispersive lens can filter the diffuse fill once
+    // per visible pixel. Wider or multi-ray lenses retain the Gaussian plane.
+    public static float localBlurSigma() {
+        if (zxc.iconic.xenon.NekoConfig.ios27GlassAlpha != 0
+                || zxc.iconic.xenon.NekoConfig.ios27GlassDispersion != 0f
+                || zxc.iconic.xenon.NekoConfig.ios27GlassBlur > 5) return 0f;
+        return DownscaleScrollableNoiseSuppressor.convertRadiusToSigma(
+                AndroidUtilities.dpf2(zxc.iconic.xenon.NekoConfig.getIos27GlassBlurRadiusDp()));
+    }
+
     public static String withIos27Optics(String source) {
         return withRoundedField(source).replace("// BLUR_PLANE",
                 AndroidUtilities.readRes(R.raw.liquid_glass_blur27));

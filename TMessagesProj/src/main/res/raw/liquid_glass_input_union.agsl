@@ -435,7 +435,9 @@ half4 main(float2 p) {
             ? dispersion * clamp(dispersionSpread(p, s), -1.0, 1.0) : 0.0;
     float halfExtent = backdropBlur > 0.5 ? surfaceDepth(s) : 0.0;
     half4 color = sampleRay(p + displacement, displacement * spread, opticalBlurWeight(s.d, innerDistance, halfExtent));
-    if (backdropBlur > 0.5) color = mixOpticalFill(color, sampleBlurredBackdrop(p + displacement * (1.0 - blurFillWeight)), darkMode);
+    if (localBlurSigma > 0.0) {
+        color = mixOpticalFill(color, localGlassFill(p + displacement * (1.0 - blurFillWeight), p), darkMode);
+    } else if (backdropBlur > 0.5) color = mixOpticalFill(color, sampleBlurredBackdrop(p + displacement * (1.0 - blurFillWeight)), darkMode);
     if (ios27 > 0.5 && s.d > -pixelScale && lens.z > 0.0) {
         float outerDistance = rayDisplacement(s.d, lens.w, lens.z);
         float2 outer = grad * outerDistance;

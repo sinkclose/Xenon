@@ -1,3 +1,33 @@
+uniform float localBlurSigma;
+
+// Keep the kernel outside sampleRay: only the diffuse fill needs filtering.
+// Opposite samples preserve the centroid. A fixed per-pixel rotation breaks
+// up repeated contours without changing the pattern between frames.
+half4 fillPair(float2 p, float2 delta) {
+    return sampleBackdrop(p + delta) + sampleBackdrop(p - delta);
+}
+
+half4 localGlassFill(float2 centerPoint, float2 pixel) {
+    float turn = fract(52.9829189 * fract(dot(floor(pixel), float2(0.06711056, 0.00583715))));
+    float angle = 3.14159265 * turn;
+    float2 axis = float2(cos(angle), sin(angle)) * localBlurSigma;
+    float2 normalAxis = float2(-axis.y, axis.x);
+    half4 total = half4(0.0);
+    total += fillPair(centerPoint, axis * 0.296014 + normalAxis * 0.000000);
+    total += fillPair(centerPoint, axis * -0.190005 + normalAxis * 0.488694);
+    total += fillPair(centerPoint, axis * -0.511386 - normalAxis * 0.468472);
+    total += fillPair(centerPoint, axis * 0.755632 - normalAxis * 0.372828);
+    total += fillPair(centerPoint, axis * 0.086001 + normalAxis * 0.979938);
+    total += fillPair(centerPoint, axis * -1.078743 - normalAxis * 0.314028);
+    total += fillPair(centerPoint, axis * 0.771121 - normalAxis * 1.005791);
+    total += fillPair(centerPoint, axis * 0.737781 + normalAxis * 1.214527);
+    total += fillPair(centerPoint, axis * -1.568392 + normalAxis * 0.277427);
+    total += fillPair(centerPoint, axis * 0.349522 - normalAxis * 1.762784);
+    total += fillPair(centerPoint, axis * 1.745838 + normalAxis * 1.110559);
+    total += fillPair(centerPoint, axis * -2.061730 + normalAxis * 1.514087);
+    return total * half(1.0 / 24.0);
+}
+
 half4 sampleBlurredBackdrop(float2 coord) {
     float2 filtered = clamp(coord * 0.5, float2(0.5), ceil(resolution * 0.5) - float2(0.5));
     return img.eval(filtered + float2(resolution.x + 2.0, 0.0));

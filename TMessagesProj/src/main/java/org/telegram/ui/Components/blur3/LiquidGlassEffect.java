@@ -48,8 +48,11 @@ public class LiquidGlassEffect {
     }
     private int backdropWidth;
 
-    public void setIos27BlurPlane(int logicalWidth) {
-        if (backdropWidth != logicalWidth) {
+    private float localBlurSigma;
+
+    public void setIos27BlurPlane(int logicalWidth, float sigma) {
+        if (backdropWidth != logicalWidth || localBlurSigma != sigma) {
+            localBlurSigma = sigma;
             backdropWidth = logicalWidth;
             uniformsInvalidated = true;
             refractionUniformsInitialized = false;
@@ -336,6 +339,7 @@ public class LiquidGlassEffect {
                     if (ios27) {
                         Ios27GlassMaterial.renderLens(sX * 2f, sY * 2f, AndroidUtilities.density,
                                 refractionSetting, clearControl, ios27Lens, 0);
+                        shader.setFloatUniform("localBlurSigma", localBlurSigma);
                         shader.setFloatUniform("backdropBlur", backdropWidth > 0 ? 1f : 0f);
                         int alphaPercent = zxc.iconic.xenon.NekoConfig.ios27GlassAlpha;
                         shader.setFloatUniform("blurFillWeight", zxc.iconic.xenon.NekoConfig.getIos27BlurFillWeight());
