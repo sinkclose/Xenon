@@ -127,7 +127,7 @@ public class MediaActionDrawable extends Drawable {
                 * 360f / (1000L * WAVY_WAVE_COUNT);
 
         float targetAmplitude = downloadProgress < 0.01f
-                || (animatedDownloadProgress > 0.1f && animatedDownloadProgress < 0.95f) ? 1f : 0f;
+                || (animatedDownloadProgress > 0.1f && animatedDownloadProgress < 0.87f) ? 1f : 0f;
         if (targetAmplitude != amplitudeAnimationTarget) {
             amplitudeAnimationStart = wavyAmplitudeSmooth;
             amplitudeAnimationTarget = targetAmplitude;
@@ -136,7 +136,7 @@ public class MediaActionDrawable extends Drawable {
         float amplitudeFraction = Math.min(1f, (now - amplitudeAnimationStartTime) / 500f);
         float amplitudeEasing = amplitudeAnimationTarget > amplitudeAnimationStart
                 ? materialEasing(amplitudeFraction, 0.2f, 0f, 0f, 1f)
-                : materialEasing(amplitudeFraction, 0.3f, 0f, 0.8f, 0.15f);
+                : 1f - materialEasing(1f - amplitudeFraction, 0.2f, 0f, 0f, 1f);
         wavyAmplitudeSmooth = amplitudeAnimationStart
                 + (amplitudeAnimationTarget - amplitudeAnimationStart) * amplitudeEasing;
 
