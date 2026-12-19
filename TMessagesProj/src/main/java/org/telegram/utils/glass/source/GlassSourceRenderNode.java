@@ -29,6 +29,7 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
     private final GlassSource fallbackSource;
     private final RenderNode renderNode;
     private RenderNode sharpNode;
+    private boolean fullSizeSharpPlane;
     private RenderNodeWithHash renderNodeWithHash;
 
     private DownscaleScrollableNoiseSuppressor scrollableNoiseSuppressor;
@@ -110,6 +111,24 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
         return Math.min(viewport, ((required + bucket - 1) / bucket) * bucket);
     }
 
+    // Header lenses need a sharp plane for refraction, but their diffuse
+    // plane can be filtered at a lower resolution. Configure before recording.
+    @RequiresApi(Build.VERSION_CODES.S)
+    public void setHeaderBlur(boolean liquid) {
+        fullSizeSharpPlane = true;
+        if (liquid && zxc.iconic.xenon.NekoConfig.ios27LiquidGlass
+                && org.telegram.messenger.SharedConfig.chatBlurEnabled()) {
+            float radius = org.telegram.messenger.AndroidUtilities.dpf2(zxc.iconic.xenon.NekoConfig.getGlassBlurRadiusDp());
+            int scale = radius >= 16f ? 4 : radius >= 8f ? 2 : 1;
+            setPixelation(scale);
+            setPlainBlur(scale == 1 ? radius : DownscaleScrollableNoiseSuppressor.downscaleRadius(radius, scale));
+        } else {
+            setPixelation(1);
+            if (liquid) setGlassBlur(org.telegram.messenger.AndroidUtilities.dp(8));
+            else setElementBlur();
+        }
+    }
+
     public RecordingCanvas beginRecording(int width, int height) {
         if (inRecording) {
             throw new IllegalStateException();
@@ -123,15 +142,17 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
         if (sharpNode == null) {
             sharpNode = new RenderNode("SharpGlassCapture");
         }
-        sharpNode.setPosition(0, 0, captureWidth, captureHeight);
-        recordingCanvas = sharpNode.beginRecording(captureWidth, captureHeight);
+        int sharpWidth = fullSizeSharpPlane ? width : captureWidth;
+        int sharpHeight = fullSizeSharpPlane ? height : captureHeight;
+        sharpNode.setPosition(0, 0, sharpWidth, sharpHeight);
+        recordingCanvas = sharpNode.beginRecording(sharpWidth, sharpHeight);
         if (captureWidth != width || captureHeight != height) {
             // Shaders work in capture pixels; callers still draw and sample in screen coordinates.
             renderNode.setPivotX(0);
             renderNode.setPivotY(0);
             renderNode.setScaleX(width / (float) captureWidth);
             renderNode.setScaleY(height / (float) captureHeight);
-            recordingCanvas.scale(captureWidth / (float) width, captureHeight / (float) height);
+            if (!fullSizeSharpPlane) recordingCanvas.scale(captureWidth / (float) width, captureHeight / (float) height);
         } else {
             renderNode.setScaleX(1f);
             renderNode.setScaleY(1f);
@@ -147,6 +168,7 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
         try {
             sharpNode.endRecording();
             final RecordingCanvas filtered = renderNode.beginRecording();
+            if (fullSizeSharpPlane) filtered.scale(1f / renderNode.getScaleX(), 1f / renderNode.getScaleY());
             filtered.drawRenderNode(sharpNode);
             renderNode.endRecording();
         } finally {
@@ -196,7 +218,7 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
         } else if (unblurred && renderNodeWithHash != null) {
             renderNodeWithHash.drawUnfiltered(canvas);
         } else if (unblurred && sharpNode != null && sharpNode.hasDisplayList()) {
-            canvas.scale(renderNode.getScaleX(), renderNode.getScaleY());
+            if (!fullSizeSharpPlane) canvas.scale(renderNode.getScaleX(), renderNode.getScaleY());
             canvas.drawRenderNode(sharpNode);
         } else {
             canvas.drawRenderNode(renderNode);

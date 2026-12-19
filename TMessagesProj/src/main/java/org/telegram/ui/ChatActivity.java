@@ -19853,6 +19853,9 @@ if (feedIntegration != null) {
         if (triangleBackdropTransition == transitioning) return;
         triangleBackdropTransition = transitioning;
         if (contentView == null) return;
+        // Snow is a live child of both blur planes. Hold its last frame too.
+        // The background invalidation below restarts scheduling after the slide.
+        if (transitioning) contentView.cancelSnowFrame();
         // Keep the wallpaper frame shared by the glass filters stable while
         // navigation moves the whole screen. Reset its clock to avoid catch-up.
         contentView.triangleWallpaperRenderer.suspend();
@@ -19979,7 +19982,7 @@ if (feedIntegration != null) {
         private boolean canAnimateSnow(View host) {
             return host != null && isAttachedToWindow() && host.isShown()
                     && host.getWindowVisibility() == VISIBLE && !ChatActivity.this.paused
-                    && !photoViewerBackdropVisible;
+                    && !photoViewerBackdropVisible && !triangleBackdropTransition;
         }
 
         private void scheduleSnowFrame() {
@@ -20233,11 +20236,7 @@ if (feedIntegration != null) {
                 return;
             }
             if (pinnedGlassNode == null) pinnedGlassNode = new GlassSourceRenderNode(navbarContentSourceWallpaper);
-            if (LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) && !NonIslandHelper.chatHeader()) {
-                pinnedGlassNode.setGlassBlur(dp(8));
-            } else {
-                pinnedGlassNode.setElementBlur();
-            }
+            pinnedGlassNode.setHeaderBlur(LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) && !NonIslandHelper.chatHeader());
             pinnedGlassRect.set(0, start, width, end);
             if (pinnedGlassDirty || !pinnedGlassCaptureBounds.equals(pinnedGlassRect)
                     || pinnedGlassNode.needUpdateDisplayList(width, end - start)) {

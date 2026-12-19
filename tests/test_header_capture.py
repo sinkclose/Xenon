@@ -48,3 +48,63 @@ public class HeaderGeometry {
         menu = shader.replace(target, replacement)
         self.assertIn('return liquidFieldGradient(coord);', method(menu, 'float3 glassField('))
         self.assertNotIn('roundedLensField(', method(menu, 'float3 glassField('))
+
+    def test_header_filter_preserves_sharp_plane(self):
+        node = (ROOT / 'org/telegram/utils/glass/source/GlassSourceRenderNode.java').read_text()
+        methods = '\n'.join(method(node, name) for name in (
+            'public void setHeaderBlur(', 'public void setPixelation(', 'private int captureSize(',
+            'public RecordingCanvas beginRecording(', 'public void endRecording()'))
+        methods = methods.replace('org.telegram.messenger.', '').replace('zxc.iconic.xenon.', '')
+        run_java(self, 'HeaderPlanes', """
+public class HeaderPlanes {
+    static class NekoConfig {
+        static boolean ios27LiquidGlass=true;
+        static float radius;
+        static float getGlassBlurRadiusDp(){return radius;}
+    }
+    static class AndroidUtilities {static float dpf2(float v){return v;} static int dp(int v){return v;}}
+    static class SharedConfig {static boolean chatBlurEnabled(){return true;}}
+    static class DownscaleScrollableNoiseSuppressor {static float downscaleRadius(float r,float s){return r/s;}}
+    static class RecordingCanvas {
+        float x=1,y=1;
+        void scale(float a,float b){x*=a;y*=b;}
+        void drawRenderNode(RenderNode r){}
+    }
+    static class RenderNode {
+        int w,h; float x,y;
+        RecordingCanvas canvas;
+        RenderNode(String name){}
+        void setPosition(int l,int t,int w,int h){this.w=w;this.h=h;}
+        void setPivotX(float v){} void setPivotY(float v){}
+        void setScaleX(float v){x=v;} void setScaleY(float v){y=v;}
+        float getScaleX(){return x;} float getScaleY(){return y;}
+        RecordingCanvas beginRecording(){return canvas=new RecordingCanvas();}
+        RecordingCanvas beginRecording(int w,int h){return beginRecording();}
+        void endRecording(){}
+    }
+    RenderNode renderNode=new RenderNode("blur"),sharpNode;
+    boolean inRecording,fullSizeSharpPlane;
+    float pixelationScale=1, radius;
+    RecordingCanvas recordingCanvas;
+    void setPlainBlur(float v){radius=v;}
+    void setGlassBlur(float v){radius=-1;}
+    void setElementBlur(){radius=-2;}
+    METHODS
+    static void check(boolean ok){if(!ok) throw new AssertionError();}
+    public static void main(String[] args){
+        HeaderPlanes p=new HeaderPlanes();
+        for(int r:new int[]{43,10,0,20}){
+            NekoConfig.radius=r;
+            p.setHeaderBlur(true);
+            int k=r>=16?4:r>=8?2:1;
+            p.beginRecording(1264,663); p.endRecording();
+            check(p.sharpNode.w==1264 && p.sharpNode.h==663 && p.sharpNode.canvas.y==1);
+            check(p.renderNode.w==1264/k && p.renderNode.h==Math.round(663f/k));
+            check(Math.abs(p.renderNode.y*p.renderNode.canvas.y-1)<.00001 && p.radius==r/(float)k);
+        }
+        p.setHeaderBlur(false);check(p.pixelationScale==1 && p.radius==-2);
+        NekoConfig.ios27LiquidGlass=false;
+        p.setHeaderBlur(true);check(p.radius==-1);
+    }
+}
+""".replace('METHODS',methods))

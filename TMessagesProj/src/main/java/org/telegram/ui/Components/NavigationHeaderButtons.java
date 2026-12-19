@@ -690,12 +690,18 @@ public final class NavigationHeaderButtons {
         if (!recording) return;
         recording = false;
         content.endRecording();
-        destination.drawRenderNode(content);
         boolean moving = groups[0].advance(frameDelta, animate) | groups[1].advance(frameDelta, animate);
         boolean present = false;
         for (int i = 0; i < 2; i++) { groups[i].geometry(i); present |= surfaceAlpha[i] > .001f; }
         if (activeChatTitle != null) activeChatTitle.record();
-        if (SharedConfig.chatBlurEnabled() && (present && !nativeChatControls || !chatTitles.isEmpty())) {
+        boolean needsBackdrop = SharedConfig.chatBlurEnabled() && (present && !nativeChatControls || !chatTitles.isEmpty());
+        // During a slide the screen, title and buttons all replay the same two
+        // moving pages. Composite once before the optics sample them again.
+        boolean composite = needsBackdrop && NekoConfig.ios27LiquidGlass && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS)
+                && (host.isTransitionAnimationInProgress() || host.predictiveBackInProgress);
+        if (content.getUseCompositingLayer() != composite) content.setUseCompositingLayer(composite, null);
+        destination.drawRenderNode(content);
+        if (needsBackdrop) {
             float bottom = Math.max(bounds[0].bottom, bounds[1].bottom);
             for (ChatTitle title : chatTitles) {
                 title.childBounds.set(title.titleBounds);
@@ -708,8 +714,9 @@ public final class NavigationHeaderButtons {
             int quantum = Math.max(1, AndroidUtilities.dp(64));
             int backdropHeight = Math.min(host.getHeight(), (int) Math.ceil((bottom + guard) / quantum) * quantum);
             int backdropColor = Theme.getColor(Theme.key_windowBackgroundGray);
-            if (recordedBackdropColor != backdropColor || source.retainedDrawCommandsKey() < 0
-                    || source.needUpdateDisplayList(host.getWidth(), backdropHeight)) {
+            source.setHeaderBlur(LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS));
+            // The wrapper only records the solid base and the stable content node.
+            if (recordedBackdropColor != backdropColor || source.needUpdateDisplayList(host.getWidth(), backdropHeight)) {
                 Canvas backdrop = source.beginRecording(host.getWidth(), backdropHeight);
                 try {
                     backdrop.drawColor(backdropColor);
@@ -720,8 +727,6 @@ public final class NavigationHeaderButtons {
                 }
                 recordedBackdropColor = backdropColor;
             }
-            if (LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS)) source.setGlassBlur(AndroidUtilities.dp(8));
-            else source.setElementBlur();
         }
         if (present && !nativeChatControls) {
             if (Build.VERSION.SDK_INT >= 33 && NekoConfig.liquidChatElements
