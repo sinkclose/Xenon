@@ -285,6 +285,7 @@ import org.telegram.ui.Components.ScaleStateListAnimator;
 import org.telegram.ui.Components.ScamDrawable;
 import org.telegram.ui.Components.ShareAlert;
 import org.telegram.ui.Components.SharedMediaLayout;
+import org.telegram.ui.Components.ProfileTouchTrace;
 import org.telegram.ui.Components.SizeNotifierFrameLayout;
 import org.telegram.ui.Components.StarRatingView;
 import org.telegram.ui.Components.StickerEmptyView;
@@ -3388,13 +3389,23 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
             @Override
             public boolean dispatchTouchEvent(MotionEvent ev) {
+                if (ProfileTouchTrace.active()) {
+                    ProfileTouchTrace.begin(ev);
+                    ProfileTouchTrace.stage(ev, "profile");
+                    if (ev.getActionMasked() == MotionEvent.ACTION_DOWN && listView != null) {
+                        ProfileTouchTrace.mark("outer=" + listView.getScrollState() + (mediaHeaderVisible ? "/pinned" : "/open"));
+                    }
+                }
                 if (pinchToZoomHelper.isInOverlayMode()) {
+                    ProfileTouchTrace.stage(ev, "overlay");
                     return pinchToZoomHelper.onTouchEvent(ev);
                 }
                 if (sharedMediaLayout != null && sharedMediaLayout.isInFastScroll(ev) && sharedMediaLayout.isPinnedToTop()) {
+                    ProfileTouchTrace.stage(ev, "fast");
                     return sharedMediaLayout.dispatchFastScrollEvent(ev);
                 }
                 if (sharedMediaLayout != null && sharedMediaLayout.checkPinchToZoom(ev)) {
+                    ProfileTouchTrace.stage(ev, "zoom");
                     return true;
                 }
                 return super.dispatchTouchEvent(ev);
@@ -4549,7 +4560,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (sharedMediaLayout != null && sharedMediaLayout.isDragMode()) {
                     return false;
                 }
-                return super.onInterceptTouchEvent(e);
+                boolean intercepted = super.onInterceptTouchEvent(e);
+                ProfileTouchTrace.stage(e, "list");
+                if (intercepted) ProfileTouchTrace.mark("listIntercept");
+                return intercepted;
             }
 
             @Override

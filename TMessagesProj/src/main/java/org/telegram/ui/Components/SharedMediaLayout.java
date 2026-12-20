@@ -2753,6 +2753,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 @Override
                 protected void onLayout(boolean changed, int l, int t, int r, int b) {
                     super.onLayout(changed, l, t, r, b);
+                    if (viewType == VIEW_TYPE_PROFILE_ACTIVITY) ProfileTouchTrace.layout();
                     mediaPage.insetAnchorPending = false;
                     checkLoadMoreScroll(mediaPage, mediaPage.listView, layoutManager);
                     if (mediaPage.selectedType == 0) {
@@ -2763,6 +2764,12 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 float lastY, startY;
                 @Override
                 public boolean dispatchTouchEvent(MotionEvent event) {
+                    if (viewType == VIEW_TYPE_PROFILE_ACTIVITY && ProfileTouchTrace.active()) {
+                        ProfileTouchTrace.stage(event, "items");
+                        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                            ProfileTouchTrace.mark("inner=" + getScrollState());
+                        }
+                    }
                     if (profileActivity != null && profileActivity.isInPreviewMode()) {
                         lastY = event.getY();
                         if (event.getAction() == MotionEvent.ACTION_UP) {
@@ -2990,6 +2997,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 }
             });
             mediaPages[a].listView.setOnItemClickListener((view, position, x, y) -> {
+                if (viewType == VIEW_TYPE_PROFILE_ACTIVITY) ProfileTouchTrace.mark("itemClick");
                 if (mediaPage.selectedType == TAB_GROUPUSERS) {
                     if (view instanceof UserCell) {
                         TLRPC.ChatParticipant participant;
@@ -4267,6 +4275,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         scrollSlidingTextTabStrip.setDelegate(new ScrollSlidingTextTabStrip.ScrollSlidingTabStripDelegate() {
             @Override
             public void onPageSelected(int id, boolean forward) {
+                if (viewType == VIEW_TYPE_PROFILE_ACTIVITY) ProfileTouchTrace.mark("select");
                 if (mediaPages[0].selectedType == id) {
                     return;
                 }
@@ -4286,6 +4295,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
             @Override
             public void onSamePageSelected() {
+                if (viewType == VIEW_TYPE_PROFILE_ACTIVITY) ProfileTouchTrace.mark("same");
                 scrollToTop();
             }
 
@@ -5711,6 +5721,15 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
     @Override
     public boolean onInterceptTouchEvent(MotionEvent ev) {
+        if (viewType == VIEW_TYPE_PROFILE_ACTIVITY && ProfileTouchTrace.active()) {
+            ProfileTouchTrace.stage(ev, "media");
+            if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                ProfileTouchTrace.mark(isBelowMediaTabs(ev.getY()) ? "below" : "above");
+                if (startedTracking) ProfileTouchTrace.mark("swiping");
+                if (scrollSlidingTextTabStrip.isAnimatingIndicator()) ProfileTouchTrace.mark("animating");
+                if (tabsAnimationInProgress) ProfileTouchTrace.mark("settling");
+            }
+        }
         // Commit the previous selection before dispatching a fresh tap to the new page.
         if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
             scrollSlidingTextTabStrip.finishIndicatorAnimation();
@@ -5718,7 +5737,9 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 tabsAnimation.end();
             }
         }
-        return checkTabsAnimationInProgress() || scrollSlidingTextTabStrip.isAnimatingIndicator() || onTouchEvent(ev);
+        boolean intercept = checkTabsAnimationInProgress() || scrollSlidingTextTabStrip.isAnimatingIndicator() || onTouchEvent(ev);
+        if (intercept && viewType == VIEW_TYPE_PROFILE_ACTIVITY) ProfileTouchTrace.mark("mediaIntercept");
+        return intercept;
     }
 
     public boolean isCurrentTabFirst() {
@@ -6984,6 +7005,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
                 scrollSlidingTextTabStrip.recordIndicatorParams();
             }
+            if (viewType == VIEW_TYPE_PROFILE_ACTIVITY) ProfileTouchTrace.mark("rebuild");
             SparseArray<View> idToView = scrollSlidingTextTabStrip.removeTabs();
             if (changed > 3) {
                 idToView = null;
@@ -11605,6 +11627,15 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
         public ScrollSlidingTextTabStripInner(Context context, Theme.ResourcesProvider resourcesProvider) {
             super(context, resourcesProvider);
+        }
+
+        @Override
+        public boolean dispatchTouchEvent(MotionEvent event) {
+            if (viewType == VIEW_TYPE_PROFILE_ACTIVITY && ProfileTouchTrace.active()) {
+                ProfileTouchTrace.stage(event, "tabs");
+                if (event.getActionMasked() == MotionEvent.ACTION_DOWN && !isEnabled()) ProfileTouchTrace.mark("disabled");
+            }
+            return super.dispatchTouchEvent(event);
         }
 
         @Override

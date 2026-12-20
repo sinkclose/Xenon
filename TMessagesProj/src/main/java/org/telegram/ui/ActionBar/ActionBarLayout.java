@@ -93,6 +93,7 @@ import org.telegram.ui.Components.GroupCallPip;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.ProfileActivity;
+import org.telegram.ui.Components.ProfileTouchTrace;
 import org.telegram.ui.Stories.StoryViewer;
 
 import java.util.ArrayList;
@@ -4148,6 +4149,13 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
     private boolean tabsEvents;
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (ProfileTouchTrace.active() && getLastFragment() instanceof ProfileActivity) {
+            ProfileTouchTrace.begin(ev);
+            ProfileTouchTrace.stage(ev, "nav");
+            if (ev.getActionMasked() == MotionEvent.ACTION_DOWN && (animationInProgress || transitionAnimationInProgress)) {
+                ProfileTouchTrace.mark("transition");
+            }
+        }
         final boolean tabs = ev.getY() > getHeight() - getBottomTabsHeight(true) - systemAndDisplayInsets.bottom;
 
         BaseFragment.AttachedSheet lastSheet = null;
