@@ -310,11 +310,10 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             }
             if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
                 View view = (View) getParent();
-                // float x = ev.getX() - view.getX() - getX() - mediaPages[0].getX();
-                float y = ev.getY() - view.getY() - getY() - mediaPages[0].getY();
-                if (y > pagesTabsTop) {
-                    maybePinchToZoomTouchMode = true;
-                }
+                maybePinchToZoomTouchMode2 = false;
+                float y = ev.getY() - view.getY() - getY();
+                maybePinchToZoomTouchMode = scrollSlidingTextTabStrip.getParent() == this
+                        ? isBelowMediaTabs(y) : y - mediaPages[0].getY() > pagesTabsTop;
             }
 
         } else if (ev.getActionMasked() == MotionEvent.ACTION_MOVE && (isInPinchToZoomTouchMode || maybePinchToZoomTouchMode2)) {
@@ -5703,6 +5702,23 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         return false;
     }
 
+    private boolean isBelowMediaTabs(float y) {
+        if (scrollSlidingTextTabStrip.getParent() != this) {
+            return y >= pagesTabsTop + dp(48 + 42);
+        }
+        // Both coordinates are local to SharedMediaLayout, independent of page overscan.
+        return y >= scrollSlidingTextTabStrip.getY() + scrollSlidingTextTabStrip.getHeight();
+    }
+
+    private void beginMediaSwipe(MotionEvent event) {
+        // A scrolling child can disallow interception through UP. Never reuse that DOWN.
+        velocityTracker.clear();
+        maybeStartTracking = isBelowMediaTabs(event.getY());
+        startedTrackingPointerId = event.getPointerId(0);
+        startedTrackingX = (int) event.getX();
+        startedTrackingY = (int) event.getY();
+    }
+
     @Override
     public boolean onInterceptTouchEvent(MotionEvent ev) {
         return checkTabsAnimationInProgress() || scrollSlidingTextTabStrip.isAnimatingIndicator() || onTouchEvent(ev);
@@ -5737,19 +5753,16 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 if (velocityTracker == null) {
                     velocityTracker = VelocityTracker.obtain();
                 }
+                if (ev.getActionMasked() == MotionEvent.ACTION_DOWN && !startedTracking) {
+                    beginMediaSwipe(ev);
+                }
                 velocityTracker.addMovement(ev);
 
                 if (fwdRestrictedHint != null) {
                     fwdRestrictedHint.hide();
                 }
             }
-            if (ev != null && ev.getAction() == MotionEvent.ACTION_DOWN && !startedTracking && !maybeStartTracking && ev.getY() >= pagesTabsTop + dp(48 + 42)) {
-                startedTrackingPointerId = ev.getPointerId(0);
-                maybeStartTracking = true;
-                startedTrackingX = (int) ev.getX();
-                startedTrackingY = (int) ev.getY();
-                velocityTracker.clear();
-            } else if (ev != null && ev.getAction() == MotionEvent.ACTION_MOVE && ev.getPointerId(0) == startedTrackingPointerId) {
+            if (ev != null && ev.getAction() == MotionEvent.ACTION_MOVE && ev.getPointerId(0) == startedTrackingPointerId) {
                 int dx = (int) (ev.getX() - startedTrackingX);
                 int dy = Math.abs((int) ev.getY() - startedTrackingY);
                 if (startedTracking && (animatingForward && dx > 0 || !animatingForward && dx < 0)) {
@@ -5814,7 +5827,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         if (ev != null && ev.getAction() != MotionEvent.ACTION_CANCEL) {
             velX = velocityTracker.getXVelocity();
             velY = velocityTracker.getYVelocity();
-            if (!startedTracking) {
+            if (maybeStartTracking && !startedTracking) {
                 if (Math.abs(velX) >= 3000 && Math.abs(velX) > Math.abs(velY)) {
                     prepareForMoving(ev, velX < 0);
                 }

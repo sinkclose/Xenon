@@ -5726,6 +5726,17 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
 
             @Override
+            public boolean dispatchTouchEvent(MotionEvent event) {
+                // The avatar overlay fills the screen even when only the title is visible.
+                if (event.getActionMasked() == MotionEvent.ACTION_DOWN && mediaHeaderVisible
+                        && sharedMediaLayout != null && sharedMediaLayout.getParent() == listView
+                        && event.getY() + getY() >= listView.getY()) {
+                    return false;
+                }
+                return super.dispatchTouchEvent(event);
+            }
+
+            @Override
             public boolean onInterceptTouchEvent(MotionEvent ev) {
                 return (customAvatarProgress == 0 && canvasButton != null && canvasButton.checkTouchEvent(ev)) || super.onInterceptTouchEvent(ev);
             }
