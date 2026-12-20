@@ -3408,7 +3408,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     ProfileTouchTrace.stage(ev, "zoom");
                     return true;
                 }
-                return super.dispatchTouchEvent(ev);
+                if (sharedMediaLayout == null) return super.dispatchTouchEvent(ev);
+                final var touch = sharedMediaLayout.profileMediaTouch;
+                touch.observeRoot(ev);
+                boolean handled = super.dispatchTouchEvent(ev);
+                return touch.finishRoot(ev) || handled;
             }
 
             private boolean ignoreLayout;
@@ -4553,6 +4557,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (fragmentView != null) {
                     fragmentView.invalidate();
                 }
+            }
+
+            @Override
+            public boolean dispatchTouchEvent(MotionEvent event) {
+                ProfileTouchTrace.stage(event, "out");
+                return super.dispatchTouchEvent(event);
             }
 
             @Override

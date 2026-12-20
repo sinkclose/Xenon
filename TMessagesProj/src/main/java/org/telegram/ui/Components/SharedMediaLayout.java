@@ -1647,6 +1647,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
     private BaseFragment profileActivity;
 
+    public final ProfileMediaTouch profileMediaTouch;
     private int startedTrackingPointerId;
     private boolean startedTracking;
     private boolean maybeStartTracking;
@@ -1807,6 +1808,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
         ViewConfiguration configuration = ViewConfiguration.get(context);
         maximumVelocity = configuration.getScaledMaximumFlingVelocity();
+        profileMediaTouch = new ProfileMediaTouch(configuration.getScaledTouchSlop());
 
         searching = false;
         searchingReaction = null;
@@ -2783,7 +2785,11 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                         }
                         return true;
                     }
-                    return super.dispatchTouchEvent(event);
+                    boolean handled = super.dispatchTouchEvent(event);
+                    if (viewType == VIEW_TYPE_PROFILE_ACTIVITY) {
+                        profileMediaTouch.observeReceiver(this, event, handled);
+                    }
+                    return handled;
                 }
 
                 @Override
@@ -11635,7 +11641,12 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 ProfileTouchTrace.stage(event, "tabs");
                 if (event.getActionMasked() == MotionEvent.ACTION_DOWN && !isEnabled()) ProfileTouchTrace.mark("disabled");
             }
-            return super.dispatchTouchEvent(event);
+            boolean handled = super.dispatchTouchEvent(event);
+            if (viewType == VIEW_TYPE_PROFILE_ACTIVITY) {
+                profileMediaTouch.observeReceiver(this, event, handled);
+                if (!handled && event.getActionMasked() == MotionEvent.ACTION_DOWN) ProfileTouchTrace.mark("rejected");
+            }
+            return handled;
         }
 
         @Override
