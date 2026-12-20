@@ -661,10 +661,24 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         float visibilityAlpha;
         float viewAlpha = 1f;
 
+        void finishFastScroll() {
+            boolean wasPressed = pressed;
+            isMoving = false;
+            pressed = false;
+            if (!wasPressed) return;
+            lastUpdateTime = System.currentTimeMillis();
+            invalidate();
+            Adapter adapter = getAdapter();
+            if (adapter instanceof FastScrollAdapter) {
+                ((FastScrollAdapter) adapter).onFinishFastScroll(RecyclerListView.this);
+            }
+            showFloatingDate();
+        }
+
         @Override
         public boolean onTouchEvent(MotionEvent event) {
             if (!isVisible) {
-                pressed = false;
+                finishFastScroll();
                 return false;
             }
             switch (event.getAction()) {
@@ -723,19 +737,12 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
                     adapter = getAdapter();
-                    if (pressed && !isMoving && System.currentTimeMillis() - startTime < 150) {
+                    if (event.getActionMasked() == MotionEvent.ACTION_UP && pressed && !isMoving && System.currentTimeMillis() - startTime < 150) {
                         if (adapter instanceof FastScrollAdapter) {
                             ((FastScrollAdapter)adapter).onFastScrollSingleTap();
                         }
                     }
-                    isMoving = false;
-                    pressed = false;
-                    lastUpdateTime = System.currentTimeMillis();
-                    invalidate();
-                    if (adapter instanceof FastScrollAdapter) {
-                        ((FastScrollAdapter) adapter).onFinishFastScroll(RecyclerListView.this);
-                    }
-                    showFloatingDate();
+                    finishFastScroll();
                     return true;
             }
             return pressed;

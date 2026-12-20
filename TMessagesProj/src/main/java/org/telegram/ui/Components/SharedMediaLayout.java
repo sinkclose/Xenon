@@ -241,8 +241,16 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         MediaDataController.MEDIA_MUSIC
     };
 
-    public boolean isInFastScroll() {
-        return mediaPages[0] != null && mediaPages[0].listView.getFastScroll() != null && mediaPages[0].listView.getFastScroll().isPressed();
+    public boolean isInFastScroll(MotionEvent event) {
+        if (mediaPages[0] == null) return false;
+        RecyclerListView.FastScroll handle = mediaPages[0].listView.getFastScroll();
+        if (handle == null || !handle.isPressed()) return false;
+        // Only continuations belong to the handle. A lost UP must not capture the next tap.
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            handle.finishFastScroll();
+            return false;
+        }
+        return true;
     }
 
     public boolean dispatchFastScrollEvent(MotionEvent ev) {
@@ -514,6 +522,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
     public static class MediaPage extends FrameLayout {
         public long lastCheckScrollTime;
+        private boolean insetAnchorPending;
         public boolean fastScrollEnabled;
         public ObjectAnimator fastScrollAnimator;
         private DefaultItemAnimator itemAnimator;
@@ -2471,18 +2480,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                     if (mediaPages != null) {
                         for (MediaPage mp : mediaPages) {
                             if (mp != null && mp.listView != null) {
-                                final int paddingTopOld = mp.listView.getPaddingTop();
-                                mp.listView.setPadding(
-                                    mp.listView.getPaddingLeft(),
-                                    getPagePaddingTop(mp.selectedType),
-                                    mp.listView.getPaddingRight(),
-                                    mp.listView.hintPaddingBottom = getPagePaddingBottom(isStoriesView())
-                                );
-                                // already laid out items keep their position on padding change, so shift them along with tabs
-                                final int scroll = paddingTopOld - mp.listView.getPaddingTop();
-                                if (scroll != 0) {
-                                    AndroidUtilities.doOnLayout(mp.listView, () -> mp.listView.scrollBy(0, scroll));
-                                }
+                                updatePageInsets(mp);
                             }
                             if (mp != null && mp.progressView != null) {
                                 updateProgressViewLayout(mp);
@@ -2755,6 +2753,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 @Override
                 protected void onLayout(boolean changed, int l, int t, int r, int b) {
                     super.onLayout(changed, l, t, r, b);
+                    mediaPage.insetAnchorPending = false;
                     checkLoadMoreScroll(mediaPage, mediaPage.listView, layoutManager);
                     if (mediaPage.selectedType == 0) {
                         PhotoViewer.getInstance().checkCurrentImageVisibility();
@@ -3559,16 +3558,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 if (mediaPages != null) {
                     for (MediaPage page : mediaPages) {
                         if (page != null) {
-                            final int paddingTopOld = page.listView.getPaddingTop();
-                            page.listView.setPadding(
-                                page.listView.getPaddingLeft(),
-                                getPagePaddingTop(page.selectedType),
-                                page.listView.getPaddingRight(),
-                                page.listView.hintPaddingBottom = getPagePaddingBottom(isStoriesView())
-                            );
-                            final int paddingTopNew = page.listView.getPaddingTop();
-                            final int scroll = paddingTopOld - paddingTopNew;
-                            AndroidUtilities.doOnLayout(page.listView, () -> page.listView.scrollBy(0, scroll));
+                            updatePageInsets(page);
                         }
                     }
                 }
@@ -5721,6 +5711,13 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
     @Override
     public boolean onInterceptTouchEvent(MotionEvent ev) {
+        // Commit the previous selection before dispatching a fresh tap to the new page.
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            scrollSlidingTextTabStrip.finishIndicatorAnimation();
+            if (tabsAnimation != null && tabsAnimationInProgress) {
+                tabsAnimation.end();
+            }
+        }
         return checkTabsAnimationInProgress() || scrollSlidingTextTabStrip.isAnimatingIndicator() || onTouchEvent(ev);
     }
 
@@ -5927,8 +5924,8 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                     scrollSlidingTextTabStrip.setEnabled(true);
                 }
             });
-            tabsAnimation.start();
             tabsAnimationInProgress = true;
+            tabsAnimation.start();
             startedTracking = false;
             onSelectedTabChanged();
         } else {
@@ -6860,6 +6857,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
     }
 
     private long giftsLastHash;
+    private int lastMainTabId = -1;
     private boolean wasReordering;
     private int firstTab = -1;
     public void updateTabs(boolean animated) {
@@ -6882,13 +6880,21 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         if (wasReordering != scrollSlidingTextTabStrip.isReordering()) {
             changed++;
         }
-        if ((hasStories || hasBotPreviews) != scrollSlidingTextTabStrip.hasTab(TAB_STORIES)) {
+        final int mainTabId = main_tab == null ? -1 : getTabId(main_tab);
+        if (lastMainTabId != mainTabId) {
+            changed++;
+        }
+        // Search, bot previews and regular posts share a single tab ID. Comparing them
+        // separately removes the pressed tab on every media count refresh.
+        final boolean posts = isSearchingStories() || hasBotPreviews || (hasStories && !isArchivedOnlyStoriesView());
+        final boolean archive = !hasBotPreviews && hasStories && (isArchivedOnlyStoriesView() || isStoriesView());
+        if (posts != scrollSlidingTextTabStrip.hasTab(TAB_STORIES)) {
+            changed++;
+        }
+        if (archive != scrollSlidingTextTabStrip.hasTab(TAB_ARCHIVED_STORIES)) {
             changed++;
         }
         if (hasEditBotPreviews != scrollSlidingTextTabStrip.hasTab(TAB_BOT_PREVIEWS)) {
-            changed++;
-        }
-        if (isSearchingStories() != scrollSlidingTextTabStrip.hasTab(TAB_STORIES)) {
             changed++;
         }
         if (hasGifts != scrollSlidingTextTabStrip.hasTab(TAB_GIFTS)) {
@@ -6943,6 +6949,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             }
         }
         if (changed > 0) {
+            scrollSlidingTextTabStrip.finishIndicatorAnimation();
             if (animated && Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
                 final TransitionSet transitionSet = new TransitionSet();
                 transitionSet.setOrdering(TransitionSet.ORDERING_TOGETHER);
@@ -6983,22 +6990,16 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             }
             final ArrayList<Pair<Integer, CharSequence>> tabs = new ArrayList<>();
 
-            if (isSearchingStories()) {
-                tabs.add(new Pair(TAB_STORIES, getString(R.string.ProfileStories)));
-                scrollSlidingTextTabStrip.animationDuration = 420;
+            lastMainTabId = mainTabId;
+            if (posts) {
+                tabs.add(new Pair(TAB_STORIES, getString(hasBotPreviews && !isSearchingStories()
+                        ? R.string.ProfileBotPreviewTab : R.string.ProfileStories)));
             }
-            if (hasBotPreviews) {
-                tabs.add(new Pair(TAB_STORIES, getString(R.string.ProfileBotPreviewTab)));
-            } else if ((DialogObject.isUserDialog(dialog_id) || DialogObject.isChatDialog(dialog_id)) && !DialogObject.isEncryptedDialog(dialog_id) && (userInfo != null && userInfo.stories_pinned_available || info != null && info.stories_pinned_available || isStoriesView()) && includeStories()) {
-                if (isArchivedOnlyStoriesView()) {
-                    tabs.add(new Pair(TAB_ARCHIVED_STORIES, getString(R.string.ProfileArchivedStories)));
-                    scrollSlidingTextTabStrip.animationDuration = 420;
-                } else {
-                    tabs.add(new Pair(TAB_STORIES, getString(R.string.ProfileStories)));
-                    if (isStoriesView()) {
-                        tabs.add(new Pair(TAB_ARCHIVED_STORIES, getString(R.string.ProfileArchivedStories)));
-                    }
-                }
+            if (archive) {
+                tabs.add(new Pair(TAB_ARCHIVED_STORIES, getString(R.string.ProfileArchivedStories)));
+            }
+            if (isSearchingStories() || (isArchivedOnlyStoriesView() && archive)) {
+                scrollSlidingTextTabStrip.animationDuration = 420;
             }
             if (hasGifts) {
                 tabs.add(new Pair(TAB_GIFTS, TextUtils.concat(getString(R.string.ProfileGifts), giftsContainer.getLastEmojis(null))));
@@ -7072,10 +7073,9 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 }
             }
             if (main_tab != null) {
-                final int main_tab_id = getTabId(main_tab);
                 int index = -1;
                 for (int i = 0; i < tabs.size(); ++i) {
-                    if (tabs.get(i).first == main_tab_id) {
+                    if (tabs.get(i).first == mainTabId) {
                         index = i;
                         break;
                     }
@@ -7095,7 +7095,8 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             }
         }
         int id = getSelectedTab();
-        if (id >= 0) {
+        // During a tap transition the selected ID belongs to the incoming page.
+        if (id >= 0 && !scrollSlidingTextTabStrip.isAnimatingIndicator()) {
             mediaPages[0].selectedType = id;
         }
         wasReordering = scrollSlidingTextTabStrip.isReordering();
@@ -7133,6 +7134,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             mediaPages[a].listView.stopScroll();
         }
         int a = animated ? 1 : 0;
+        mediaPages[a].insetAnchorPending = false;
         FrameLayout.LayoutParams layoutParams = (LayoutParams) mediaPages[a].getLayoutParams();
         layoutParams.topMargin = dp(mediaPageTopMargin());
         // only the photos page goes past the sides by its -1dp margins, the page keeps them after it otherwise
@@ -12003,17 +12005,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             updatePageBackground(page);
             setPageOverscan(page.listView);
             setPageOverscan(page.animationSupportingListView);
-            final int paddingTopOld = page.listView.getPaddingTop();
-            page.listView.setPadding(
-                page.listView.getPaddingLeft(),
-                page.listView.hintPaddingTop = getPagePaddingTop(page.selectedType),
-                page.listView.getPaddingRight(),
-                page.listView.hintPaddingBottom = getPagePaddingBottom(isStoriesView())
-            );
-            final int scroll = paddingTopOld - page.listView.getPaddingTop();
-            if (scroll != 0) {
-                AndroidUtilities.doOnLayout(page.listView, () -> page.listView.scrollBy(0, scroll));
-            }
+            updatePageInsets(page);
             page.emptyView.setPadding(0, tabsTop, 0, paddingBottom);
             if (savedMessagesContainer != null && savedMessagesContainer.getParent() == page) {
                 setTopMargin(savedMessagesContainer, tabsTop + dp(48 + 8));
@@ -12265,10 +12257,37 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         return (int) (storiesContainer != null && (isStoryAlbumPageType(type) || type == TAB_STORIES) ? storiesContainer.getVisibilityFactor() * (NonIslandHelper.tabBars() ? 0 : dp(40)) : 0);
     }
 
+    private void updatePageInsets(MediaPage page) {
+        InternalListView list = page.listView;
+        int oldTop = list.getPaddingTop();
+        int top = list.hintPaddingTop = getPagePaddingTop(page.selectedType);
+        int bottom = list.hintPaddingBottom = getPagePaddingBottom(isStoriesView());
+        if (oldTop == top && list.getPaddingBottom() == bottom) return;
+
+        // Anchor the visible row once. Deferred scrollBy calls stack up on hidden pages
+        // and can move the first row behind the tabs when that page is shown again.
+        if (oldTop != top && !page.insetAnchorPending && list.getChildCount() > 0 && !list.hasPendingAdapterUpdates()) {
+            int position = page.layoutManager.findFirstVisibleItemPosition();
+            View anchor = position == RecyclerView.NO_POSITION ? null : page.layoutManager.findViewByPosition(position);
+            if (anchor != null) {
+                int offset = page.layoutManager.getDecoratedTop(anchor) - oldTop;
+                page.insetAnchorPending = true;
+                page.layoutManager.scrollToPositionWithOffset(position, offset);
+            }
+        }
+        list.setPadding(list.getPaddingLeft(), top, list.getPaddingRight(), bottom);
+    }
+
     private int getPagePaddingTop(int type) {
+        int tabsHeight = dp(NonIslandHelper.tabBars() ? 36 : 48);
+        if (scrollSlidingTextTabStrip != null && scrollSlidingTextTabStrip.getParent() == this) {
+            // Reserve the entire touch area, including styles with a taller strip.
+            tabsHeight = Math.max(tabsHeight, Math.round(scrollSlidingTextTabStrip.getLayoutParams().height
+                    + scrollSlidingTextTabStrip.getTranslationY()));
+        }
         return (
             pagesTabsTop + pagesOverscanTop +
-            dp((NonIslandHelper.tabBars() ? 36 : 48) + 6) +
+            tabsHeight + dp(6) +
             topLayoutPadding +
             getStoriesTabsPadding(type) +
             (type == TAB_ARCHIVED_STORIES ? (NonIslandHelper.tabBars() ? 0 : dp(64)) : 0)

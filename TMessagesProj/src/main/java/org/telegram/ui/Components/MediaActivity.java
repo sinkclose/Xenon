@@ -204,7 +204,7 @@ public class MediaActivity extends BaseFragment implements SharedMediaLayout.Sha
         final FrameLayout frameLayout = new FrameLayout(context) {
             @Override
             public boolean dispatchTouchEvent(MotionEvent ev) {
-                if (sharedMediaLayout != null && sharedMediaLayout.isInFastScroll()) {
+                if (sharedMediaLayout != null && sharedMediaLayout.isInFastScroll(ev)) {
                     return sharedMediaLayout.dispatchFastScrollEvent(ev);
                 }
                 if (sharedMediaLayout != null && sharedMediaLayout.checkPinchToZoom(ev)) {
