@@ -31286,8 +31286,13 @@ if (feedIntegration != null) {
                 getGlassEngine().invalidatePositions();
             }
             invalidateFadeBlur();
-            getNotificationCenter().onAnimationFinish(transitionAnimationIndex);
-            NotificationCenter.getGlobalInstance().onAnimationFinish(transitionAnimationGlobalIndex);
+            android.os.Trace.beginSection("Chat.releaseNotifications");
+            try {
+                getNotificationCenter().onAnimationFinish(transitionAnimationIndex);
+                NotificationCenter.getGlobalInstance().onAnimationFinish(transitionAnimationGlobalIndex);
+            } finally {
+                android.os.Trace.endSection();
+            }
 //            if (Build.VERSION.SDK_INT >= 21) {
 //                createChatAttachView();
 //            }

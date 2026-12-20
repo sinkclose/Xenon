@@ -12,7 +12,11 @@ class ChatTransitionWallpaperTest(unittest.TestCase):
 public class ChatTransitionWallpaperHarness {
  static class Renderer {int stops;void suspend(){stops++;}}
  static class View {int invalidations;void invalidate(){invalidations++;}}
- static class Content {Renderer triangleWallpaperRenderer=new Renderer();View backgroundView=new View();}
+ static class Content {
+  Renderer triangleWallpaperRenderer=new Renderer();View backgroundView=new View();
+  int cancelled;
+  void cancelSnowFrame(){cancelled++;}
+ }
  static class Base {void prepareFragmentToSlide(boolean top,boolean begin){}}
  static class Chat extends Base {
   boolean triangleBackdropTransition;Content contentView;
@@ -28,14 +32,14 @@ public class ChatTransitionWallpaperHarness {
   check(!chat.triangleBackdropTransition && chat.contentView.triangleWallpaperRenderer.stops==1);
   for(int gesture=0;gesture<100;gesture++){
    chat.prepareFragmentToSlide(true,true);
-   check(chat.triangleBackdropTransition);
+   check(chat.triangleBackdropTransition && chat.contentView.cancelled==gesture+1);
    int stops=chat.contentView.triangleWallpaperRenderer.stops;
    chat.prepareFragmentToSlide(true,true);check(chat.contentView.triangleWallpaperRenderer.stops==stops);
    // The navigation layout calls beginSlide=false for completion AND cancellation.
    chat.prepareFragmentToSlide(true,false);
    check(!chat.triangleBackdropTransition);
   }
-  check(chat.contentView.backgroundView.invalidations==201);
+  check(chat.contentView.backgroundView.invalidations==201 && chat.contentView.cancelled==100);
  }
 }
 '''.replace('SETTER', setter).replace('SLIDE', slide))

@@ -2346,6 +2346,28 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         }
     }
 
+    private void finishLayoutFrame(boolean open, boolean preview) {
+        // This runs in Choreographer's animation phase, before traversal. Submit
+        // the final chat position before detaching the previous screen and
+        // delivering queued updates that can trigger another message layout.
+        final Runnable end = onOpenAnimationEndRunnable;
+        if (open && !preview && newFragment instanceof ChatActivity && end != null
+                && transitionAnimationInProgress && isAttachedToWindow()) {
+            if (post(() -> {
+                // A forced finish or a new transition can supersede this callback.
+                if (transitionAnimationInProgress && onOpenAnimationEndRunnable == end) {
+                    android.os.Trace.beginSection("Chat.finishOpen");
+                    try {
+                        onAnimationEndCheck(false);
+                    } finally {
+                        android.os.Trace.endSection();
+                    }
+                }
+            })) return;
+        }
+        onAnimationEndCheck(false);
+    }
+
     private void startLayoutAnimation(final boolean open, final boolean first, final boolean preview) {
         boolean altOpen = NekoConfig.openAnimationStyle == NekoConfig.ANIMATION_STYLE_IOS;
         boolean altClose = NekoConfig.closeAnimationStyle == NekoConfig.ANIMATION_STYLE_IOS;
@@ -2504,7 +2526,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                 if (animationProgress < 1) {
                     startLayoutAnimation(open, false, preview);
                 } else {
-                    onAnimationEndCheck(false);
+                    finishLayoutFrame(open, preview);
                 }
             }
         });
@@ -2808,7 +2830,12 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                         containerView.setScaleX(1.0f);
                         containerView.setScaleY(1.0f);
                     } else {
-                        presentFragmentInternalRemoveOld(removeLast, currentFragment);
+                        android.os.Trace.beginSection("Navigation.detachPrevious");
+                        try {
+                            presentFragmentInternalRemoveOld(removeLast, currentFragment);
+                        } finally {
+                            android.os.Trace.endSection();
+                        }
                         containerView.setTranslationX(0);
                         if (NekoConfig.openAnimationStyle != NekoConfig.ANIMATION_STYLE_DEFAULT) {
                             containerViewBack.setTranslationX(0);

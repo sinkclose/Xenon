@@ -67,6 +67,57 @@ public class SlideRows {
 }
 """.replace('ROWS', rows).replace('METHODS', code))
 
+    def test_chat_finish_runs_once_after_the_last_traversal(self):
+        src = (ROOT / 'org/telegram/ui/ActionBar/ActionBarLayout.java').read_text()
+        code = method(src, 'private void finishLayoutFrame(')
+        run_java(self, 'FinishFrame', """
+public class FinishFrame {
+    static class ChatActivity {}
+    static class Trace {
+        static int depth;
+        static void beginSection(String name){depth++;}
+        static void endSection(){depth--;}
+    }
+    boolean transitionAnimationInProgress=true, attached=true, accept=true;
+    Object newFragment=new ChatActivity();
+    Runnable onOpenAnimationEndRunnable=()->{}, pending;
+    int finishes;
+    boolean isAttachedToWindow(){return attached;}
+    boolean post(Runnable work){if(!accept)return false;pending=work;return true;}
+    void onAnimationEndCheck(boolean forced){
+        transitionAnimationInProgress=false;
+        onOpenAnimationEndRunnable=null;
+        finishes++;
+    }
+    METHOD
+    static void check(boolean ok){if(!ok)throw new AssertionError();}
+    public static void main(String[] args){
+        FinishFrame normal=new FinishFrame();
+        normal.finishLayoutFrame(true,false);
+        check(normal.finishes==0 && normal.transitionAnimationInProgress);
+        normal.pending.run();normal.pending.run();
+        check(normal.finishes==1 && Trace.depth==0);
+        FinishFrame interrupted=new FinishFrame();
+        interrupted.finishLayoutFrame(true,false);
+        interrupted.onAnimationEndCheck(true);
+        interrupted.pending.run();
+        check(interrupted.finishes==1);
+        interrupted.transitionAnimationInProgress=true;
+        interrupted.onOpenAnimationEndRunnable=()->{};
+        interrupted.pending.run();
+        check(interrupted.finishes==1 && interrupted.transitionAnimationInProgress);
+        for(int i=0;i<5;i++){
+            FinishFrame f=new FinishFrame();
+            if(i==2)f.attached=false;
+            if(i==3)f.accept=false;
+            if(i==4)f.newFragment=new Object();
+            f.finishLayoutFrame(i!=0,i==1);
+            check(f.finishes==1 && f.pending==null);
+        }
+    }
+}
+""".replace('METHOD', code.replace('android.os.Trace.', 'Trace.')))
+
     def test_slide_occlusion(self):
         src = (ROOT / 'org/telegram/ui/ActionBar/ActionBarLayout.java').read_text()
         code = method(src, 'private static boolean coversSlide(') + method(src, 'private void clipBehindChat(')
