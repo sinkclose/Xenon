@@ -347,8 +347,14 @@ public class GlassEngine {
 
     private long contentGenerationId;
     private long lastContentGenerationId;
+    private long fullCaptureGeneration;
     private boolean contentDirtyAll;
     private final RectF contentDirty = new RectF();
+
+    /** Bounded content changes are versioned separately by each capture strip. */
+    public long getFullCaptureGeneration() {
+        return fullCaptureGeneration;
+    }
 
     /**
      * What is behind the glass changed, without a scroll or a geometry change. Only the glass
@@ -505,8 +511,6 @@ public class GlassEngine {
             lastContentGenerationId = contentGenerationId;
             flags |= FLAG_INVALIDATED_CONTENT;
         }
-        applyContentDirty();
-
         if (lastScrollEdgesGenerationId != scrollEdgesGenerationId) {
             lastScrollEdgesGenerationId = scrollEdgesGenerationId;
             flags |= FLAG_INVALIDATED_SCROLL_EDGES;
@@ -516,6 +520,11 @@ public class GlassEngine {
             lastScrollGenerationId = scrollGenerationId;
             flags |= FLAG_INVALIDATED_SCROLL;
         }
+
+        if (flags != 0 && (flags != FLAG_INVALIDATED_CONTENT || contentDirtyAll)) {
+            fullCaptureGeneration++;
+        }
+        applyContentDirty();
 
         if (flags != 0 || hasInvalidatedDrawables) {
             if (flags != 0) {

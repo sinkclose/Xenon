@@ -7,6 +7,7 @@ import android.graphics.RectF;
 import android.graphics.RuntimeShader;
 import android.graphics.Shader;
 import android.util.Half;
+import org.telegram.messenger.AndroidUtilities;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
@@ -24,7 +25,7 @@ public final class GlasmioMenuField {
     private float originX, originY, step = 1;
     private int width = 1, height = 1;
     private final RectF exterior = new RectF();
-    private final float[] key = new float[14], previous = new float[14];
+    private final float[] key = new float[19], previous = new float[19];
     private boolean valid;
     private int generation;
 
@@ -32,16 +33,19 @@ public final class GlasmioMenuField {
     private boolean useNative = true;
 
     @androidx.annotation.Keep
-    private native boolean buildNative(float[] geometry, float x, float y, float spacing,
-                                       int columns, int rows, float[] weights, int radius, float[] result);
-    @androidx.annotation.Keep
-    private native boolean packNative(float[] values, int columns, int rows, int rowBytes, ByteBuffer target);
+    private native boolean renderNative(float[] geometry, float x, float y, float spacing,
+                                        float[] weights, int radius, Bitmap bitmap);
 
     public void update(GlasmioMenuMotion f, float offsetX, float offsetY) {
         RectF p=f.bounds,s=f.sourceLobe;
         key[0]=p.left-offsetX; key[1]=p.top-offsetY; key[2]=p.width(); key[3]=p.height(); key[4]=f.radiusX; key[5]=f.radiusY;
         key[6]=s.left-offsetX; key[7]=s.top-offsetY; key[8]=s.width(); key[9]=s.height(); key[10]=key[11]=f.sourceRadius;
         key[12]=f.smoothing; key[13]=f.separate?0:1;
+        // Native construction reads the first 14 values. Preserve the exact shader
+        // centers too: subtracting the viewport before averaging can round differently.
+        key[14]=p.centerX()-offsetX; key[15]=p.centerY()-offsetY;
+        key[16]=s.centerX()-offsetX; key[17]=s.centerY()-offsetY;
+        key[18]=AndroidUtilities.density;
         if (valid && java.util.Arrays.equals(key,previous)) return;
         System.arraycopy(key,0,previous,0,key.length); valid=true; generation++;
         float aspect=Math.max(f.radiusX,f.radiusY)/Math.max(.01f,Math.min(f.radiusX,f.radiusY));
@@ -66,29 +70,30 @@ public final class GlasmioMenuField {
         originX=exterior.left-step; originY=exterior.top-step;
         width=Math.max(2,(int)Math.ceil(exterior.width()/step)+1)+2;
         height=Math.max(2,(int)Math.ceil(exterior.height()/step)+1)+2;
-        if (rgba.length < width * height * 4) rgba = new float[width * height * 4];
+        // Earlier display lists may still sample the previous bitmap on RenderThread.
+        Bitmap bitmap=Bitmap.createBitmap(width,height,Bitmap.Config.RGBA_F16,false,ColorSpace.get(ColorSpace.Named.LINEAR_EXTENDED_SRGB));
+        bitmap.setPremultiplied(false);
         boolean built = false;
         if (useNative) {
             try {
-                built = buildNative(key, originX, originY, step, width, height, weights, radius, rgba);
+                built = renderNative(key, originX, originY, step, weights, radius, bitmap);
             } catch (UnsatisfiedLinkError ignored) {
                 useNative = false;
             }
         }
-        if (!built) buildInJava(radius, sigma);
-        Bitmap bitmap=Bitmap.createBitmap(width,height,Bitmap.Config.RGBA_F16,false,ColorSpace.get(ColorSpace.Named.LINEAR_EXTENDED_SRGB));
-        bitmap.setPremultiplied(false);
-        if(upload==null || upload.capacity()<bitmap.getByteCount()) upload=ByteBuffer.allocateDirect(bitmap.getByteCount()).order(ByteOrder.nativeOrder());
-        upload.clear();
-        if (!useNative || !packNative(rgba, width, height, bitmap.getRowBytes(), upload)) {
+        if (!built) {
+            if (rgba.length < width * height * 4) rgba = new float[width * height * 4];
+            buildInJava(radius, sigma);
+            if(upload==null || upload.capacity()<bitmap.getByteCount()) upload=ByteBuffer.allocateDirect(bitmap.getByteCount()).order(ByteOrder.nativeOrder());
+            upload.clear();
             for (int row = 0; row < height; row++) {
                 upload.position(row * bitmap.getRowBytes());
                 for (int i = row * width * 4; i < (row + 1) * width * 4; i++) {
                     upload.putShort(Half.toHalf(rgba[i]));
                 }
             }
+            upload.rewind(); bitmap.copyPixelsFromBuffer(upload);
         }
-        upload.rewind(); bitmap.copyPixelsFromBuffer(upload);
         texture=new BitmapShader(bitmap,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP);
         texture.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
     }
@@ -131,7 +136,34 @@ public final class GlasmioMenuField {
         }
     }
 
+    // Bound output, never the source atlas. The rounded polynomial is <= .126,
+    // so even its full reciprocal correction costs < .23 radii. The union can
+    // extend by smoothing/4; leave room for the portal's 5px fringe and the rim.
+    public void bindOutputBounds(RuntimeShader shader) {
+        float major = Math.max(.001f, Math.max(key[4], key[5]));
+        float minor = Math.max(.001f, Math.min(key[4], key[5]));
+        float guard = .25f * Math.max(major, key[10]) + (8f + key[18] + key[12] * .25f) * (major / minor);
+        float left = Math.min(key[0], key[6]) - guard, top = Math.min(key[1], key[7]) - guard;
+        float right = Math.max(key[0] + key[2], key[6] + key[8]) + guard;
+        float bottom = Math.max(key[1] + key[3], key[7] + key[9]) + guard;
+        if (texture != null) {
+            left = Math.min(left, originX - 2);
+            top = Math.min(top, originY - 2);
+            right = Math.max(right, originX + width * step + 2);
+            bottom = Math.max(bottom, originY + height * step + 2);
+        }
+        shader.setFloatUniform("fieldBounds", left, top, right, bottom);
+    }
+
     public void bind(RuntimeShader shader) {
+        shader.setFloatUniform("center",key[14],key[15]);
+        shader.setFloatUniform("halfSize",key[2]/2,key[3]/2);
+        shader.setFloatUniform("menuRadii",key[4],key[5]);
+        shader.setFloatUniform("secondaryEnabled",key[13]);
+        shader.setFloatUniform("secondaryCenter",key[16],key[17]);
+        shader.setFloatUniform("secondaryHalfSize",key[8]/2,key[9]/2);
+        shader.setFloatUniform("secondaryRadii",key[10],key[11]);
+        shader.setFloatUniform("smoothing",key[12]);
         shader.setInputBuffer("smoothedField",texture!=null?texture:empty);
         shader.setFloatUniform("smoothedFieldEnabled",texture!=null?1:0);
         shader.setFloatUniform("fieldCoordinateScale",1/step,1/step);

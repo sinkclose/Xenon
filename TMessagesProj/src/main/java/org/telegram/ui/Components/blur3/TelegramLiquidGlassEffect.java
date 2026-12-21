@@ -30,8 +30,7 @@ final class TelegramLiquidGlassEffect {
 
     TelegramLiquidGlassEffect(RenderNode node) {
         this.node = node;
-        final String code = AndroidUtilities.readRes(R.raw.liquid_glass_shader);
-        shader = plainShader = new RuntimeShader(code);
+        shader = plainShader = GlassShaderCache.acquireTelegramLens();
         node.setRenderEffect(effect = RenderEffect.createRuntimeShaderEffect(shader, "img"));
     }
 

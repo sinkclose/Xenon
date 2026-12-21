@@ -23,6 +23,9 @@ public final class NativeTabLens {
     private RenderNode restingLens;
     private float restingDensity;
     private boolean restingDark;
+    private int planeWidth, planeHeight;
+    private float lensWidth, lensHeight, lensDensity, lensLift, glareAngle, glareStrength;
+    private boolean lensDark, solidGlare;
 
     // At zero lift the shader only tints the blurred plane and composites
     // the unwarped icons. Keep the same bodyColor coefficients in byte units.
@@ -101,7 +104,9 @@ public final class NativeTabLens {
                 blurDensity = density;
                 idle.setRenderEffect(RenderEffect.createBlurEffect(2 * density, 2 * density, Shader.TileMode.CLAMP));
             }
-            record(idle, w, h, c -> c.drawRenderNode(surface));
+            if (!idle.hasDisplayList() || idle.getWidth() != w || idle.getHeight() != h) {
+                record(idle, w, h, c -> c.drawRenderNode(surface));
+            }
         }
         record(atlas, w, h * (blur ? 3 : 2), c -> {
             c.drawRenderNode(surface);
@@ -115,20 +120,40 @@ public final class NativeTabLens {
             c.translate(-x, h - y);
             foreground.draw(c);
         });
-        shader.setFloatUniform("plane", w, h);
-        shader.setFloatUniform("size", bounds.width(), bounds.height());
-        boolean custom = NekoConfig.ios27LiquidGlass;
-        shader.setFloatUniform("glare", custom ? (float) Math.toRadians(NekoConfig.getGlassGlareAngle()) : 0f,
-                !custom ? 1f : NekoConfig.ios27GlassGlareMode == NekoConfig.GLASS_GLARE_DISABLE ? 0f : NekoConfig.getGlassGlare(),
-                custom && NekoConfig.ios27GlassGlareMode == NekoConfig.GLASS_GLARE_SOLID ? 1f : 0f);
-        shader.setFloatUniform("state", density, lift, resting, Theme.isCurrentThemeDark() ? 1f : 0f);
-        atlas.setRenderEffect(RenderEffect.createRuntimeShaderEffect(shader, "content"));
+        updateOptics(w, h, bounds.width(), bounds.height(), lift, resting);
         int save = canvas.save();
         canvas.clipPath(clip);
         canvas.translate(x, y);
         canvas.drawRenderNode(atlas);
         canvas.restoreToCount(save);
         return true;
+    }
+
+    private void updateOptics(int w, int h, float width, float height, float lift, float resting) {
+        boolean custom = NekoConfig.ios27LiquidGlass;
+        float angle = custom ? (float) Math.toRadians(NekoConfig.getGlassGlareAngle()) : 0f;
+        float strength = !custom ? 1f : NekoConfig.ios27GlassGlareMode == NekoConfig.GLASS_GLARE_DISABLE ? 0f : NekoConfig.getGlassGlare();
+        boolean solid = custom && NekoConfig.ios27GlassGlareMode == NekoConfig.GLASS_GLARE_SOLID;
+        boolean dark = Theme.isCurrentThemeDark();
+        // The atlas stays live. Position only affects its recording; resting is a function of lift.
+        if (planeWidth == w && planeHeight == h && lensWidth == width && lensHeight == height
+                && lensDensity == density && lensLift == lift && lensDark == dark
+                && glareAngle == angle && glareStrength == strength && solidGlare == solid) return;
+        shader.setFloatUniform("plane", w, h);
+        shader.setFloatUniform("size", width, height);
+        shader.setFloatUniform("glare", angle, strength, solid ? 1f : 0f);
+        shader.setFloatUniform("state", density, lift, resting, dark ? 1f : 0f);
+        atlas.setRenderEffect(RenderEffect.createRuntimeShaderEffect(shader, "content"));
+        planeWidth = w;
+        planeHeight = h;
+        lensWidth = width;
+        lensHeight = height;
+        lensDensity = density;
+        lensLift = lift;
+        lensDark = dark;
+        glareAngle = angle;
+        glareStrength = strength;
+        solidGlare = solid;
     }
 
     private static final String SOURCE = """
@@ -241,7 +266,7 @@ public final class NativeTabLens {
                 float alpha = 0.;
                 for (int band = 0; band < 7; ++band) {
                     float t = (3. - float(band)) / 3.;
-                    float4 s = scene(p + delta * t);
+                    float4 s = band == 3 ? result : scene(p + delta * t);
                     color += s.rgb / max(s.a,.000001) * float3(max(t,0.)*.5,(1.-abs(t))/3.,max(-t,0.)*.5);
                     alpha += s.a / 7.;
                 }

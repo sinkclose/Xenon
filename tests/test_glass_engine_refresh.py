@@ -60,7 +60,7 @@ public class ChatEngineInvalidationHarness {
     def test_capture_is_ready_before_draw_and_updates_stationary_glass(self):
         source = (ROOT / "org/telegram/utils/glass/GlassEngine.java").read_text(encoding="utf-8")
         methods = "\n".join(method(source, signature) for signature in (
-            "public void invalidateContent(", "private void applyContentDirty()",
+            "public void invalidateContent(", "private void applyContentDirty()", "public long getFullCaptureGeneration()",
             "private void onDraw()", "private void onPostDraw()", "private boolean computeDrawablePosition("))
         run_java(self, "GlassEngineFrameHarness", r'''
 import java.util.*;
@@ -124,7 +124,7 @@ public class GlassEngineFrameHarness {
             FLAG_INVALIDATED_POSITIONS=4, FLAG_INVALIDATED_OTHER=8, FLAG_INVALIDATED_THEMED=16, FLAG_INVALIDATED_LITE_MODE=32, FLAG_INVALIDATED_CONTENT=64;
         long lastGlassSettingsGenerationId, glassSettingsGenerationId, lastThemeGenerationId;
         long lastOtherGenerationId, otherGenerationId, lastScrollGenerationId, scrollGenerationId;
-        long contentGenerationId, lastContentGenerationId; boolean contentDirtyAll; RectF contentDirty=new RectF();
+        long contentGenerationId, lastContentGenerationId, fullCaptureGeneration; boolean contentDirtyAll; RectF contentDirty=new RectF();
         long lastScrollEdgesGenerationId, scrollEdgesGenerationId;
         int onDrawUpdateFlags, captures;
         boolean hasInvalidatedDrawables, externalCapturePositionInvalidated, positionsDirty=true;
@@ -149,11 +149,19 @@ public class GlassEngineFrameHarness {
         ViewPositionState far=new ViewPositionState(); e.viewPositionStates.add(far);
         state.captureBoundsRelativeRootWithOutset.set(0, 0, 100, 50); far.captureBoundsRelativeRootWithOutset.set(0, 500, 100, 550);
         e.onDraw(); int before=state.drawable.recordings, farBefore=far.drawable.recordings, captures=e.captures;
+        long generation=e.getFullCaptureGeneration();
         e.invalidateContent(new RectF(0, 10, 100, 20)); e.onDraw();
+        check(e.getFullCaptureGeneration()==generation);
         check(e.captures==captures+1 && state.drawable.recordings==before+1 && far.drawable.recordings==farBefore);
-        e.invalidateContent(null); e.onDraw();
+        e.invalidateContent(null); e.invalidateContent(new RectF(0, 10, 100, 20)); e.onDraw();
+        check(e.getFullCaptureGeneration()!=generation);
         check(e.captures==captures+2 && state.drawable.recordings==before+2 && far.drawable.recordings==farBefore+1);
         e.onDraw(); check(e.captures==captures+2 && state.drawable.recordings==before+2); // Cached again.
+        generation=e.getFullCaptureGeneration();
+        e.invalidateContent(new RectF(0, 10, 100, 20)); e.scrollGenerationId++; e.onDraw();
+        check(e.getFullCaptureGeneration()!=generation);
+        generation=e.getFullCaptureGeneration();
+        e.positionsDirty=true; e.onDraw(); check(e.getFullCaptureGeneration()!=generation);
         View popup=new View(); popup.x=740; popup.y=300;
         e.rootView.x=400; e.rootView.y=100;
         RectF r=new RectF(); check(e.computeDrawablePosition(popup, r));

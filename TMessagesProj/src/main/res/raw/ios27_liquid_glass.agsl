@@ -20,6 +20,10 @@ uniform float solidGlare;
 uniform float backdropBlur;
 uniform float blurFillWeight;
 uniform float blurMix;
+// Replaced by GlassShaderCache only for the corresponding immutable program.
+const bool LOCAL_LENS = false;
+const bool MENU_LENS = false;
+uniform float4 fieldBounds;
 
 half4 sampleBackdrop(float2 coord) {
     return img.eval(clamp(coord, float2(0.5), resolution - float2(0.5)));
@@ -113,17 +117,20 @@ half4 opticalColor(float2 coord, float3 field) {
     float2 local = clamp((coord - center) / max(halfSize, float2(1.0)), -1.0, 1.0);
     float spread = chromaticAberration * local.x * local.y;
     float halfExtent = min(halfSize.x, halfSize.y);
-    half4 c = sampleRay(coord + inner, inner * spread, opticalBlurWeight(sd, innerDistance, halfExtent));
-    if (localBlurSigma > 0.0) {
+    half4 c = LOCAL_LENS ? sampleBackdrop(coord + inner)
+        : sampleRay(coord + inner, inner * spread, opticalBlurWeight(sd, innerDistance, halfExtent));
+    if (!MENU_LENS && localBlurSigma > 0.0) {
         c = mixOpticalFill(c, localGlassFill(coord + inner * (1.0 - blurFillWeight), coord), darkMode);
-    } else if (backdropBlur > 0.5) c = mixOpticalFill(c, sampleBlurredBackdrop(coord + inner * (1.0 - blurFillWeight)), darkMode);
+    } else if (!LOCAL_LENS && backdropBlur > 0.5) c = mixOpticalFill(c, sampleBlurredBackdrop(coord + inner * (1.0 - blurFillWeight)), darkMode);
     if (lensParams.z > 0.0 && sd > -pixelScale) {
         float outerDistance = rayDisplacement(sd, lensParams.w, lensParams.z);
         float2 outer = field.yz * outerDistance;
         float weight = 0.6 * clamp(1.0 + sd / max(pixelScale, 0.001), 0.0, 1.0);
-        c = mix(c, sampleRay(coord + outer, outer * spread, opticalBlurWeight(sd, outerDistance, halfExtent)), half(weight));
+        half4 ray = LOCAL_LENS ? sampleBackdrop(coord + outer)
+            : sampleRay(coord + outer, outer * spread, opticalBlurWeight(sd, outerDistance, halfExtent));
+        c = mix(c, ray, half(weight));
     }
-    if (backdropBlur > 0.5 && blurMix >= 0.0 && blurMix < 1.0) {
+    if (!LOCAL_LENS && backdropBlur > 0.5 && blurMix >= 0.0 && blurMix < 1.0) {
         c = mix(sampleBackdrop(coord + inner), c, half(blurMix));
     }
     // Keep capture gaps from turning refraction into a second translucent image.
@@ -137,10 +144,12 @@ half4 opticalColor(float2 coord, float3 field) {
 
 half4 renderGlass(float2 coord) {
     if (coord.x >= resolution.x || coord.y >= resolution.y) return half4(0.0);
+    if (MENU_LENS && (coord.x < fieldBounds.x || coord.y < fieldBounds.y ||
+        coord.x > fieldBounds.z || coord.y > fieldBounds.w)) return half4(0.0);
     float3 field = glassField(coord);
     float coverage = opticalShapeCoverage(field);
     float extent = min(size.x, size.y);
-    bool clear = clearControl > 0.5;
+    bool clear = !LOCAL_LENS && !MENU_LENS && clearControl > 0.5;
     if (clear && field.x > 2.0) return half4(0.0);
     float key = clear ? 0.0 : opticalSideStroke(field, coverage, darkMode, lightIntensity);
     if (!clear && coverage <= 0.0) {

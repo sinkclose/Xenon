@@ -152,7 +152,6 @@ public class ChatActivitySideControlsButtonsLayout extends FrameLayout implement
                     if (groupMembers[i] == null) continue;
                     View surface = buttonHolders[i].button.getLiquidSurfaceView();
                     LiquidTouchEffect.updateBackground(groupMembers[i], groupEffects[i], surface.getX(), surface.getY());
-                    if (!groupMembers[i].hasDisplayList()) groupMembers[i].updateDisplayList();
                     for (int j = i + 1; j < BUTTONS_COUNT; j++) {
                         if (groupMembers[j] == null) continue;
                         float low = Math.min(restingBounds[i].centerY(), restingBounds[j].centerY());

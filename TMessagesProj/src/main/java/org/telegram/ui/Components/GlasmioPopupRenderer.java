@@ -28,6 +28,11 @@ class GlasmioPopupRenderer {
     private RuntimeShader materialMaskShader;
     private RuntimeShader highlight26, optics26;
     private RuntimeShader optics27;
+    private RuntimeShader appliedOptics;
+    private int opticsGeneration, opticsWidth, opticsHeight, opticsRevision, opticsTint;
+    private float opticsDensity, opticsRefraction, opticsDispersion, opticsTintStrength;
+    private boolean opticsDark, opticsBlurPlane;
+    private final PortalEffect foregroundEffect = new PortalEffect(), maskEffect = new PortalEffect();
     private final float[] ios27Lens = new float[4];
     private final Runnable onOpticsReady;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -42,6 +47,8 @@ class GlasmioPopupRenderer {
     private View capturedHost;
     private long capturedVersion = Long.MIN_VALUE;
     private float sampledBlur = Float.NaN, rowsBlur = Float.NaN;
+    private boolean recordedSharp, recordedFiltered, recordedBlurPlane, recordedOverlay;
+    private int recordedTint;
     private final RectF requiredViewport = new RectF();
 
     static boolean isCapturing() { return captureDepth > 0; }
@@ -98,16 +105,39 @@ class GlasmioPopupRenderer {
         }
         return true;
     }
-    private void bind(RuntimeShader shader,GlasmioMenuMotion f,float left,float top) {
-        field.bind(shader);
-        shader.setFloatUniform("center",f.bounds.centerX()-left,f.bounds.centerY()-top);
-        shader.setFloatUniform("halfSize",f.bounds.width()/2,f.bounds.height()/2);
-        shader.setFloatUniform("menuRadii",f.radiusX,f.radiusY);
-        shader.setFloatUniform("secondaryEnabled",f.separate?0f:1f);
-        shader.setFloatUniform("secondaryCenter",f.sourceLobe.centerX()-left,f.sourceLobe.centerY()-top);
-        shader.setFloatUniform("secondaryHalfSize",f.sourceLobe.width()/2,f.sourceLobe.height()/2);
-        shader.setFloatUniform("secondaryRadii",f.sourceRadius,f.sourceRadius);
-        shader.setFloatUniform("smoothing",f.smoothing);
+
+    // RenderEffects snapshot uniforms, not the RenderNode's live contents.
+    private final class PortalEffect {
+        private RenderEffect warp;
+        private int generation, x, y, width, height;
+        private boolean preserve;
+        private float depth, amount, blur;
+
+        void apply(RenderNode node, RuntimeShader shader, int left, int top, int w, int h,
+                   boolean coverage, float lensHeight, float lensAmount, float radius) {
+            boolean geometry = warp == null || generation != field.generation();
+            if (geometry) {
+                field.bind(shader);
+                field.bindOutputBounds(shader);
+                generation = field.generation();
+            }
+            if (geometry || x != left || y != top || width != w || height != h
+                    || preserve != coverage || depth != lensHeight || amount != lensAmount) {
+                shader.setFloatUniform("contentOrigin", (float) left, (float) top);
+                shader.setFloatUniform("drawingBounds", 0f, 0f, (float) w, (float) h);
+                shader.setFloatUniform("preserveCoverage", coverage ? 1f : 0f);
+                shader.setFloatUniform("height", lensHeight);
+                shader.setFloatUniform("amount", lensAmount);
+                warp = RenderEffect.createRuntimeShaderEffect(shader, "content");
+                x = left; y = top; width = w; height = h;
+                preserve = coverage; depth = lensHeight; amount = lensAmount;
+            } else if (blur == radius) {
+                return;
+            }
+            blur = radius;
+            node.setRenderEffect(radius > .01f ? RenderEffect.createChainEffect(warp,
+                    RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.DECAL)) : warp);
+        }
     }
     // A reaction strip shares the menu material and frozen preview background,
     // but its icons and opening animation belong to ReactionsContainerLayout.
@@ -167,76 +197,31 @@ class GlasmioPopupRenderer {
         float blurOpacity = ios27 ? NekoConfig.getIos27GlassBlurOpacity() : 1f;
         boolean blurPlane = optical && ios27 && blur > .01f;
         if (blur > .01f) prepareFilteredSample(w, h, blur, blurPlane ? 1f : blurOpacity);
-        materialSurface.setPosition(0, 0, blurPlane ? Ios27GlassMaterial.packedBackdropWidth(w) : w, h);
-        c = materialSurface.beginRecording();
-        if (blurEnabled || glassEnabled) {
-            if (blurPlane || blur <= .01f || blurOpacity < 1f) c.drawRenderNode(sampled);
-            if (blurPlane) {
-                int filtered = c.save();
-                c.translate(w + 2, 0);
-                c.scale(.5f, .5f);
-                c.drawRenderNode(filteredSample);
-                c.restoreToCount(filtered);
-            } else if (blur > .01f) {
-                c.drawRenderNode(filteredSample);
-            }
-        }
         float tintStrength = org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.tintStrength();
         if (glassEnabled) {
             tint = org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.resolveGlassTint(
                     tint, null, org.telegram.ui.ActionBar.Theme.isCurrentThemeDark());
         }
-        if (!glassEnabled || !ios27 || !optical) {
+        boolean overlay = !optical || !ios27;
+        if (overlay) {
             paint.setShader(null);
             paint.setColor(tint);
             paint.setAlpha(glassEnabled ? Math.round(android.graphics.Color.alpha(tint) * tintStrength) : blurEnabled ? 194 : 235);
-            c.drawRect(0, 0, w, h, paint);
         }
-        materialSurface.endRecording();
-        if (optical) {
-            bind(optics, f, left, top);
-            optics.setFloatUniform("resolution", (float) w, (float) h);
-            optics.setFloatUniform("size", b.width(), b.height());
-            optics.setFloatUniform("radius", f.radiusX, f.radiusX, f.radiusX, f.radiusX);
-            optics.setFloatUniform("refractionHeight", AndroidUtilities.dpf2(16) * NekoConfig.getGlassRefraction());
-            optics.setFloatUniform("refractionAmount", -AndroidUtilities.dpf2(32) * NekoConfig.getGlassRefraction());
-            optics.setFloatUniform("depthEffect", 0f);
-            optics.setFloatUniform("chromaticAberration", NekoConfig.getGlassDispersion());
-            if (ios27) {
-                Ios27GlassMaterial.renderLens(b.width(), b.height(), AndroidUtilities.density,
-                        NekoConfig.ios27GlassRefraction, false, ios27Lens, 0);
-                optics.setFloatUniform("localBlurSigma", 0f);
-                optics.setFloatUniform("backdropBlur", blurPlane ? 1f : 0f);
-                optics.setFloatUniform("blurFillWeight", NekoConfig.getIos27BlurFillWeight());
-                optics.setFloatUniform("blurMix", NekoConfig.ios27GlassAlpha == 0 ? -1f : blurOpacity);
-                optics.setFloatUniform("lensParams", ios27Lens);
-                optics.setFloatUniform("darkMode", org.telegram.ui.ActionBar.Theme.isCurrentThemeDark() ? 1f : 0f);
-                optics.setFloatUniform("pixelScale", AndroidUtilities.density);
-                optics.setFloatUniform("lightAngle", (float) Math.toRadians(NekoConfig.getGlassGlareAngle()));
-                optics.setFloatUniform("lightIntensity", NekoConfig.getIos27GlassLightIntensity());
-                optics.setFloatUniform("lightFalloff", NekoConfig.ios27GlassGlare);
-                optics.setFloatUniform("solidGlare", NekoConfig.ios27GlassGlareMode == NekoConfig.GLASS_GLARE_SOLID ? 1f : 0f);
-                optics.setFloatUniform("clearControl", 0f);
-                float alpha = android.graphics.Color.alpha(tint) / 255f * tintStrength;
-                optics.setFloatUniform("glassTint", android.graphics.Color.red(tint) / 255f * alpha,
-                        android.graphics.Color.green(tint) / 255f * alpha, android.graphics.Color.blue(tint) / 255f * alpha, alpha);
-            }
-        }
-        materialSurface.setRenderEffect(optical ? RenderEffect.createRuntimeShaderEffect(optics, "img") : null);
+        boolean sharp = blurEnabled && (blurPlane || blur <= .01f || blurOpacity < 1f);
+        recordMaterial(w, h, sharp, blurEnabled && blur > .01f, blurPlane, overlay);
+        updateOptics(optical ? optics : null, f, w, h, ios27, blurPlane, tint, tintStrength);
         // iOS 27 already supplies coverage. Without lens displacement the mask is an identity pass.
         boolean direct = optical && ios27 && (f.lensHeight == 0f || f.lensAmount == 0f);
         if (!direct) {
-            materialMask.setPosition(0, 0, w, h);
-            c = materialMask.beginRecording();
-            c.drawRenderNode(materialSurface);
-            materialMask.endRecording();
-            bind(materialMaskShader, f, left, top);
-            materialMaskShader.setFloatUniform("contentOrigin", 0f, 0f);
-            materialMaskShader.setFloatUniform("drawingBounds", 0f, 0f, (float) w, (float) h);
-            materialMaskShader.setFloatUniform("preserveCoverage", optical && ios27 ? 1f : 0f);
-            materialMaskShader.setFloatUniform("height", glassEnabled ? f.lensHeight : 0f);
-            materialMaskShader.setFloatUniform("amount", glassEnabled ? -f.lensAmount : 0f);
-            materialMask.setRenderEffect(RenderEffect.createRuntimeShaderEffect(materialMaskShader, "content"));
+            if (!materialMask.hasDisplayList() || materialMask.getWidth() != w || materialMask.getHeight() != h) {
+                materialMask.setPosition(0, 0, w, h);
+                c = materialMask.beginRecording();
+                c.drawRenderNode(materialSurface);
+                materialMask.endRecording();
+            }
+            maskEffect.apply(materialMask, materialMaskShader, 0, 0, w, h, optical && ios27,
+                    glassEnabled ? f.lensHeight : 0f, glassEnabled ? -f.lensAmount : 0f, 0f);
         }
         int materialSave = canvas.save();
         canvas.translate(left, top);
@@ -248,7 +233,7 @@ class GlasmioPopupRenderer {
             highlight26 = GlassShaderCache.acquireMenuHighlight26(onOpticsReady);
         }
         if (rimAlpha > 0 && highlight26 != null) {
-            bind(highlight26,f,left,top);
+            field.bind(highlight26);
             highlight26.setFloatUniform("lightAngle",(float)Math.toRadians(NekoConfig.getGlassGlareAngle()));
             highlight26.setFloatUniform("rim27", NekoConfig.ios27LiquidGlass ? 1f : 0f);
             highlight26.setFloatUniform("solidRim", NekoConfig.getGlassRimMode() == NekoConfig.GLASS_GLARE_SOLID ? 1f : 0f);
@@ -291,18 +276,72 @@ class GlasmioPopupRenderer {
         c.translate(contentX-target.centerX(),contentY-target.centerY());
         c.drawRenderNode(rows); c.restoreToCount(rowSave);
         portal.endRecording();
-        bind(portalShader,f,left,top);
-        portalShader.setFloatUniform("contentOrigin",(float) portalLeft,(float) portalTop);
-        portalShader.setFloatUniform("drawingBounds",0f,0f,(float)w,(float)h);
-        portalShader.setFloatUniform("preserveCoverage", 0f);
-        portalShader.setFloatUniform("height",glassEnabled ? f.lensHeight : 0f);
-        portalShader.setFloatUniform("amount",glassEnabled ? f.lensAmount : 0f);
-        RenderEffect warp=RenderEffect.createRuntimeShaderEffect(portalShader,"content");
-        portal.setRenderEffect(blurEnabled && f.portalBlur>.01f?RenderEffect.createChainEffect(warp,
-                RenderEffect.createBlurEffect(f.portalBlur,f.portalBlur,Shader.TileMode.DECAL)):warp);
+        foregroundEffect.apply(portal, portalShader, portalLeft, portalTop, w, h, false,
+                glassEnabled ? f.lensHeight : 0f, glassEnabled ? f.lensAmount : 0f, blurEnabled ? f.portalBlur : 0f);
         int save=canvas.save(); canvas.translate(left,top); canvas.drawRenderNode(portal); canvas.restoreToCount(save);
         canvas.restoreToCount(group);
     }
+    private void updateOptics(RuntimeShader optics, GlasmioMenuMotion f, int w, int h,
+                              boolean ios27, boolean blurPlane, int tint, float tintStrength) {
+        if (optics == null) {
+            if (appliedOptics != null) materialSurface.setRenderEffect(null);
+            appliedOptics = null;
+            return;
+        }
+        boolean changed = appliedOptics != optics;
+        boolean geometry = changed || opticsGeneration != field.generation();
+        boolean size = changed || opticsWidth != w || opticsHeight != h;
+        int revision = NekoConfig.getIos27GlassRevision();
+        boolean dark = org.telegram.ui.ActionBar.Theme.isCurrentThemeDark();
+        float density = AndroidUtilities.density;
+        float refraction = NekoConfig.getGlassRefraction(), dispersion = NekoConfig.getGlassDispersion();
+        boolean settings = changed || opticsDensity != density || opticsRefraction != refraction
+                || opticsDispersion != dispersion || (ios27 && (opticsRevision != revision || opticsDark != dark
+                || opticsBlurPlane != blurPlane || opticsTint != tint || opticsTintStrength != tintStrength));
+        if (!geometry && !size && !settings) return;
+        if (size) optics.setFloatUniform("resolution", (float) w, (float) h);
+        if (geometry) {
+            field.bind(optics);
+            if (ios27) field.bindOutputBounds(optics);
+            optics.setFloatUniform("size", f.bounds.width(), f.bounds.height());
+            if (!ios27) optics.setFloatUniform("radius", f.radiusX, f.radiusX, f.radiusX, f.radiusX);
+        }
+        if (ios27 && (geometry || settings)) {
+            Ios27GlassMaterial.renderLens(f.bounds.width(), f.bounds.height(), density, refraction, false, ios27Lens, 0);
+            optics.setFloatUniform("lensParams", ios27Lens);
+        }
+        if (settings) {
+            optics.setFloatUniform("chromaticAberration", dispersion);
+            if (!ios27) {
+                optics.setFloatUniform("refractionHeight", AndroidUtilities.dpf2(16) * refraction);
+                optics.setFloatUniform("refractionAmount", -AndroidUtilities.dpf2(32) * refraction);
+                optics.setFloatUniform("depthEffect", 0f);
+            } else {
+                optics.setFloatUniform("localBlurSigma", 0f);
+                optics.setFloatUniform("backdropBlur", blurPlane ? 1f : 0f);
+                optics.setFloatUniform("blurFillWeight", NekoConfig.getIos27BlurFillWeight());
+                optics.setFloatUniform("blurMix", NekoConfig.ios27GlassAlpha == 0 ? -1f : NekoConfig.getIos27GlassBlurOpacity());
+                optics.setFloatUniform("darkMode", dark ? 1f : 0f);
+                optics.setFloatUniform("pixelScale", density);
+                optics.setFloatUniform("lightAngle", (float) Math.toRadians(NekoConfig.getGlassGlareAngle()));
+                optics.setFloatUniform("lightIntensity", NekoConfig.getIos27GlassLightIntensity());
+                optics.setFloatUniform("lightFalloff", NekoConfig.ios27GlassGlare);
+                optics.setFloatUniform("solidGlare", NekoConfig.ios27GlassGlareMode == NekoConfig.GLASS_GLARE_SOLID ? 1f : 0f);
+                optics.setFloatUniform("clearControl", 0f);
+                float alpha = android.graphics.Color.alpha(tint) / 255f * tintStrength;
+                optics.setFloatUniform("glassTint", android.graphics.Color.red(tint) / 255f * alpha,
+                        android.graphics.Color.green(tint) / 255f * alpha, android.graphics.Color.blue(tint) / 255f * alpha, alpha);
+            }
+        }
+        materialSurface.setRenderEffect(RenderEffect.createRuntimeShaderEffect(optics, "img"));
+        appliedOptics = optics;
+        opticsGeneration = field.generation();
+        opticsWidth = w; opticsHeight = h;
+        opticsRevision = revision; opticsDark = dark; opticsBlurPlane = blurPlane;
+        opticsDensity = density; opticsRefraction = refraction; opticsDispersion = dispersion;
+        opticsTint = tint; opticsTintStrength = tintStrength;
+    }
+
     private void updateViewport(GlasmioMenuMotion frame, RectF target, float guard) {
         // Reserve the final menu on the first frame, rather than reallocating
         // every blur/material RenderNode as the opening spring grows.
@@ -318,6 +357,34 @@ class GlasmioPopupRenderer {
                 (float) Math.floor(viewport.top / quantum) * quantum,
                 (float) Math.ceil(viewport.right / quantum) * quantum,
                 (float) Math.ceil(viewport.bottom / quantum) * quantum);
+    }
+
+    private void recordMaterial(int w, int h, boolean sharp, boolean filtered, boolean blurPlane, boolean overlay) {
+        int width = blurPlane ? Ios27GlassMaterial.packedBackdropWidth(w) : w;
+        int tint = overlay ? paint.getColor() : 0;
+        // The child nodes and the optical effect stay live; only the optional overlay is baked in.
+        if (recordedSharp == sharp && recordedFiltered == filtered && recordedBlurPlane == blurPlane
+                && recordedOverlay == overlay && recordedTint == tint && materialSurface.hasDisplayList()
+                && materialSurface.getWidth() == width && materialSurface.getHeight() == h) return;
+        materialSurface.setPosition(0, 0, width, h);
+        Canvas c = materialSurface.beginRecording();
+        if (sharp) c.drawRenderNode(sampled);
+        if (blurPlane) {
+            int save = c.save();
+            c.translate(w + 2, 0);
+            c.scale(.5f, .5f);
+            c.drawRenderNode(filteredSample);
+            c.restoreToCount(save);
+        } else if (filtered) {
+            c.drawRenderNode(filteredSample);
+        }
+        if (overlay) c.drawRect(0, 0, w, h, paint);
+        materialSurface.endRecording();
+        recordedSharp = sharp;
+        recordedFiltered = filtered;
+        recordedBlurPlane = blurPlane;
+        recordedOverlay = overlay;
+        recordedTint = tint;
     }
 
     private void prepareFilteredSample(int width, int height, float blur, float opacity) {
@@ -336,6 +403,8 @@ class GlasmioPopupRenderer {
     }
 
     void release() {
+        appliedOptics = null;
+        foregroundEffect.warp = maskEffect.warp = null;
         for(RenderNode node:new RenderNode[]{backdrop,sampled,filteredSample,rows,portal,materialMask,materialSurface}) {
             node.setRenderEffect(null); node.discardDisplayList();
         }

@@ -186,6 +186,22 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
     }
 
     @Override
+    public long retainedDrawCommandsKey(boolean sharpOnly) {
+        if (inRecording || noClip || glassCaptureSourceCanvas != null || renderNodeWithHash != null) return -1;
+        if (scrollableNoiseSuppressor != null) {
+            if (!sharpOnly || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return -1;
+            long scene = scrollableNoiseSuppressor.retainedSharpSceneKey(scrollableNoiseSuppressorIndex);
+            if (scene < 0 || underSource == null) return scene;
+            long under = underSource.retainedDrawCommandsKey(true);
+            return under < 0 ? -1 : ((scene << 32) ^ under) & Long.MAX_VALUE;
+        }
+        // Header recordings always refer to the same two live nodes, without a baked scale.
+        if (underSource != null || !fullSizeSharpPlane || sharpNode == null
+                || !sharpNode.hasDisplayList() || !renderNode.hasDisplayList()) return -1;
+        return sharpNode.getUniqueId();
+    }
+
+    @Override
     public void draw(@NonNull Canvas canvas, float left, float top, float right, float bottom) {
         prepareToDraw();
         final boolean unblurred = isUnblurredCanvas(canvas);

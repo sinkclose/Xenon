@@ -11,6 +11,8 @@ from test_glass_blur import ROOT, method
 class GlassLiveCaptureTest(unittest.TestCase):
     def test_content_updates_without_geometry_changes(self):
         source = (ROOT / "org/telegram/ui/Components/blur3/DownscaleScrollableNoiseSuppressor.java").read_text()
+        chat = (ROOT / "org/telegram/ui/ChatActivity.java").read_text()
+        draw_list = method(chat, "private final IBlur3Capture mDrawList = ")
         capture_method = method(source, "public boolean invalidateResultRenderNodes(IBlur3Capture capture, int width, int height)")
         region_method = method(source, "public void invalidateSourceRegion(RectF dirty)")
         composition_method = method(source, "private boolean invalidateResultRenderNodes(int width, int height)")
@@ -20,7 +22,11 @@ public class GlassLiveCaptureHarness {
     static void check(boolean value, String message) {
         if (!value) throw new AssertionError(message);
     }
-    static class NekoConfig { static int blurStrength = 15; static boolean useAdvancedLiquidGlass = true, usePrismGlass; }
+    static class NekoConfig {
+        static int blurStrength = 15, glassBlurStrength = 15, ios27GlassBlur = 5;
+        static boolean useAdvancedLiquidGlass = true, ios27LiquidGlass;
+        static boolean isAdvancedGlassEnabled() { return ios27LiquidGlass || useAdvancedLiquidGlass; }
+    }
     static class Build { static class VERSION { static int SDK_INT = 33; } }
     static class Canvas {
         void save() {} void restore() {} void translate(float x, float y) {}
@@ -50,7 +56,7 @@ public class GlassLiveCaptureHarness {
         boolean materialChanged() { return materialBlurStrength != NekoConfig.blurStrength || materialAdvanced != NekoConfig.useAdvancedLiquidGlass; }
         void invalidate() { materialBlurStrength = NekoConfig.blurStrength; materialAdvanced = NekoConfig.useAdvancedLiquidGlass; materialUpdates++; filtersRecorded=true; }
     }
-    static class Builder {
+    static class IBlur3Hash {
         long hash; boolean unsupported;
         void start() { hash = 0; unsupported = false; }
         void add(long value) { hash = hash * 31 + value; }
@@ -60,20 +66,28 @@ public class GlassLiveCaptureHarness {
     }
     interface IBlur3Capture {
         void capture(Canvas canvas, RectF position);
-        default void captureCalculateHash(Builder builder, RectF position) { builder.unsupported = true; }
+        default void captureCalculateHash(IBlur3Hash builder, RectF position) { builder.unsupported = true; }
+    }
+    static class Chat {
+        int captures;
+        long generation, glassFadeGeneration;
+        Chat glassEngine = this;
+        long getFullCaptureGeneration() { return generation; }
+        void drawGlassBackdrop(Canvas canvas, RectF position) { captures++; }
+        CHAT_CAPTURE;
     }
     static class Capture implements IBlur3Capture {
         int captures, generation = 1;
         boolean hashed = true;
         public void capture(Canvas canvas, RectF position) { captures++; }
-        public void captureCalculateHash(Builder builder, RectF position) {
+        public void captureCalculateHash(IBlur3Hash builder, RectF position) {
             if (hashed) builder.add(generation); else builder.unsupported = true;
         }
     }
     static class Suppressor {
         int k, rectRenderNodesCount = 1, compositionChecks, recordingIndex;
         boolean isLiquidGlassEnabled = true, allowNoiseSuppress;
-        RectF tmpRectF = new RectF(); Builder builder = new Builder();
+        RectF tmpRectF = new RectF(); IBlur3Hash builder = new IBlur3Hash();
         List<SourcePart> rectRenderNodes = new ArrayList<>(List.of(new SourcePart()));
         RenderNode[] resultRenderNodes = {new RenderNode()}; long lastHash;
         RenderNode getRenderNode(int effect,int part) { return rectRenderNodes.get(part).renderNode; }
@@ -102,26 +116,25 @@ public class GlassLiveCaptureHarness {
         NekoConfig.blurStrength++;
         check(s.invalidateResultRenderNodes(capture, 100, 100), "Blur setting changes must notify");
         check(!s.invalidateResultRenderNodes(capture, 100, 100), "Unchanged settings must stay cached");
-        NekoConfig.usePrismGlass = true;
-        check(s.invalidateResultRenderNodes(capture, 100, 100), "Switch to Prism");
-        int captures = capture.captures;
+        NekoConfig.ios27LiquidGlass = true;
+        check(s.invalidateResultRenderNodes(capture, 100, 100), "Switch to iOS 27");
         for (int strength : new int[]{0, 1, 15, 100, 0}) {
-            NekoConfig.blurStrength = strength;
-            check(s.invalidateResultRenderNodes(capture, 100, 100), "Prism material change must notify");
-            check(capture.captures == captures, "Prism recaptured unchanged scene for material change");
-            check(!s.invalidateResultRenderNodes(capture, 100, 100), "Prism material must settle");
+            NekoConfig.ios27GlassBlur = strength;
+            check(s.invalidateResultRenderNodes(capture, 100, 100), "Glass material change must notify");
+            check(!s.invalidateResultRenderNodes(capture, 100, 100), "Glass material must settle");
         }
-        NekoConfig.useAdvancedLiquidGlass = false;
-        check(s.invalidateResultRenderNodes(capture, 100, 100), "Prism saturation change must notify");
-        check(capture.captures == captures, "Saturation change recaptured content");
+        int captures = capture.captures;
+        s.rectRenderNodes.get(0).materialBlurStrength = -1;
+        check(s.invalidateResultRenderNodes(capture, 100, 100), "Stale filter material must refresh");
+        check(capture.captures == captures, "Filter-only refresh recaptured unchanged pixels");
         capture.generation++;
-        check(s.invalidateResultRenderNodes(capture, 100, 100), "Prism must keep live content");
-        check(capture.captures == captures + 1, "Prism lost new source pixels");
+        check(s.invalidateResultRenderNodes(capture, 100, 100), "Glass must keep live content");
+        check(capture.captures == captures + 1, "Glass lost new source pixels");
         capture.hashed = false;
         for (int frame = 0; frame < 3; frame++) {
-            check(s.invalidateResultRenderNodes(capture, 100, 100), "Prism unhashed animation");
+            check(s.invalidateResultRenderNodes(capture, 100, 100), "Glass unhashed animation");
         }
-        check(capture.captures == captures + 4, "Prism froze unhashed animation");
+        check(capture.captures == captures + 4, "Glass froze unhashed animation");
         capture.hashed = true;
         check(s.invalidateResultRenderNodes(capture, 100, 100), "Restore scene caching");
         captures = capture.captures;
@@ -152,34 +165,40 @@ public class GlassLiveCaptureHarness {
         regions.rectRenderNodesCount = 2;
         regions.rectRenderNodes.get(1).position.top = 900;
         regions.rectRenderNodes.get(1).position.bottom = 1000;
-        Capture scene = new Capture();
-        check(regions.invalidateResultRenderNodes(scene, 100, 1000), "Initial regions");
+        Chat scene = new Chat();
+        check(regions.invalidateResultRenderNodes(scene.mDrawList, 100, 1000), "Initial regions");
         check(scene.captures == 2, "Both initial regions must capture");
         for (int frame = 0; frame < 20; frame++) {
             // Notifications in one frame coalesce into one recording.
             regions.invalidateSourceRegion(new RectF(0, 10, 100, 30));
             regions.invalidateSourceRegion(new RectF(0, 20, 100, 40));
-            check(regions.invalidateResultRenderNodes(scene, 100, 1000), "Local animation froze");
+            check(regions.invalidateResultRenderNodes(scene.mDrawList, 100, 1000), "Local animation froze");
             check(scene.captures == frame + 3, "Unchanged region was recaptured");
-            check(!regions.invalidateResultRenderNodes(scene, 100, 1000), "Local update did not settle");
+            check(!regions.invalidateResultRenderNodes(scene.mDrawList, 100, 1000), "Local update did not settle");
         }
         regions.invalidateSourceRegion(new RectF(0, 300, 100, 400));
-        check(!regions.invalidateResultRenderNodes(scene, 100, 1000), "Off-region animation recaptured glass");
+        check(!regions.invalidateResultRenderNodes(scene.mDrawList, 100, 1000), "Off-region animation recaptured glass");
         regions.invalidateSourceRegion(new RectF(0, 100, 100, 900));
-        check(!regions.invalidateResultRenderNodes(scene, 100, 1000), "Touching bounds must not overlap");
+        check(!regions.invalidateResultRenderNodes(scene.mDrawList, 100, 1000), "Touching bounds must not overlap");
         regions.invalidateSourceRegion(new RectF(0, 950, 100, 970));
-        check(regions.invalidateResultRenderNodes(scene, 100, 1000), "Bottom animation froze");
+        check(regions.invalidateResultRenderNodes(scene.mDrawList, 100, 1000), "Bottom animation froze");
         check(scene.captures == 23, "Bottom animation updated wrong regions");
         scene.generation++;
-        check(regions.invalidateResultRenderNodes(scene, 100, 1000), "Global scroll froze");
+        check(regions.invalidateResultRenderNodes(scene.mDrawList, 100, 1000), "Global scroll froze");
         check(scene.captures == 25, "Global scroll must recapture both regions");
         regions.rectRenderNodes.get(0).position.top = 300;
         regions.rectRenderNodes.get(0).position.bottom = 400;
-        check(regions.invalidateResultRenderNodes(scene, 100, 1000), "Moved capture reused stale pixels");
+        check(regions.invalidateResultRenderNodes(scene.mDrawList, 100, 1000), "Moved capture reused stale pixels");
         check(scene.captures == 26, "Moved capture must update independently");
+        scene.glassFadeGeneration++;
+        regions.invalidateResultRenderNodes(scene.mDrawList, 100, 1000);
+        check(scene.captures == 28, "The fade is part of the captured background");
+        regions.rectRenderNodes.get(1).renderNode.recorded=false;
+        regions.invalidateResultRenderNodes(scene.mDrawList, 100, 1000);
+        check(scene.captures == 29, "Only the discarded strip needs to recover");
     }
 }
-'''.replace("CAPTURE_METHOD", capture_method.replace("zxc.iconic.xenon.NekoConfig", "NekoConfig").replace("android.os.Build", "Build")).replace("REGION_METHOD", region_method).replace("COMPOSITION_METHOD", composition_method)
+'''.replace("CAPTURE_METHOD", capture_method.replace("zxc.iconic.xenon.NekoConfig", "NekoConfig").replace("android.os.Build", "Build")).replace("REGION_METHOD", region_method).replace("COMPOSITION_METHOD", composition_method).replace("CHAT_CAPTURE", draw_list)
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "GlassLiveCaptureHarness.java"
             path.write_text(harness)

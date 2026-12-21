@@ -255,6 +255,9 @@ public final class LiquidGlassInputGroup {
         } finally {
             canvas.restoreToCount(save);
         }
+        for (BlurredBackgroundDrawable member : members) {
+            if (member != null) member.onDrawnInGroup();
+        }
     }
 
     private void applyEffectIfChanged() {
@@ -300,7 +303,7 @@ public final class LiquidGlassInputGroup {
             }
             return;
         }
-        long sourceKey = source.retainedDrawCommandsKey();
+        long sourceKey = source.retainedDrawCommandsKey(!blurPlane && blurOpacity == 0f);
         if (sourceKey >= 0 && node.hasDisplayList() && recordedSource == source && recordedSourceKey == sourceKey
                 && recordedSourceLeft == left && recordedSourceTop == top
                 && recordedWidth == width && recordedHeight == height

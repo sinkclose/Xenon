@@ -107,7 +107,7 @@ half4 main(float2 coord) {
     color.g += yellow.g / 3.5;
     color.a += yellow.a / 7.0;
 
-    half4 green = sampleBackdrop(refractedCoord);
+    half4 green = baseColor;
     color.g += green.g / 3.5;
     color.a += green.a / 7.0;
 

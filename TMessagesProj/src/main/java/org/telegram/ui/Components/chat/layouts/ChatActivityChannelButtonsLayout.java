@@ -150,7 +150,6 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
             groupBounds[1].set(center.getPaddedBounds());
             if (centerEffect != null) centerEffect.mapBounds(groupBounds[1], groupBounds[1]);
             LiquidTouchEffect.updateBackground(center, centerEffect, 0f, 0f);
-            if (!center.hasDisplayList()) center.updateDisplayList();
             boolean paired = hasIosLeadingPair();
             if (paired) {
                 prepareIosLeadingSurface();
@@ -164,7 +163,6 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
                 groupBounds[slot].offset(originX, originY);
                 groupOrigins[slot * 2] = originX;
                 groupOrigins[slot * 2 + 1] = originY;
-                if (!iosLeadingSurface.hasDisplayList()) iosLeadingSurface.updateDisplayList();
             }
             for (int i = 0; i < BUTTONS_COUNT; i++) {
                 if (paired && (i == BUTTON_DIRECT || i == BUTTON_GIFT)) continue;
@@ -189,7 +187,6 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
                 groupOrigins[slot * 2] = originX;
                 groupOrigins[slot * 2 + 1] = originY;
                 LiquidTouchEffect.updateBackground(drawable, holder.liquid, button.getX(), button.getY());
-                if (!drawable.hasDisplayList()) drawable.updateDisplayList();
             }
             liquidGroup.draw(canvas, groupMembers, groupBounds, groupAlpha, groupEffects, groupOrigins);
             liquidGroupDrawn = true;

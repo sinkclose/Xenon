@@ -25,7 +25,10 @@ public final class GlassShaderCache {
     private static final Pool<RuntimeShader> standard = shaderPool(R.raw.liquid_glass_shader, 12);
     private static final Pool<RuntimeShader> advanced = shaderPool(R.raw.liquid_glass_shader_advanced, 12);
     private static final Pool<RuntimeShader> ios27 = shaderPool(() -> ios27Source(Build.VERSION.SDK_INT < 36), 12);
+    private static final Pool<RuntimeShader> ios27Local = shaderPool(() -> ios27Source(Build.VERSION.SDK_INT < 36)
+            .replace("const bool LOCAL_LENS = false;", "const bool LOCAL_LENS = true;"), 6);
     private static final Pool<RuntimeShader> ios27Menu = shaderPool(() -> menuSource(ios27Source(false))
+            .replace("const bool MENU_LENS = false;", "const bool MENU_LENS = true;")
             .replace("return roundedLensField(local, extent, r); // MENU_DISTANCE",
                     "return liquidFieldGradient(coord);"), 2);
     private static final Pool<RuntimeShader> ios26Menu = shaderPool(() -> menuSource(AndroidUtilities.readRes(R.raw.glasmio_menu_26)), 2);
@@ -55,6 +58,7 @@ public final class GlassShaderCache {
             if (refractionEnabled) {
                 if (Build.VERSION.SDK_INT >= 36) ios27PressOverlay.refill();
                 ios27Menu.refill();
+                if (localBlurSigma() > 0f) ios27Local.refill();
             }
         } else {
             highlight.refill();
@@ -84,8 +88,18 @@ public final class GlassShaderCache {
         return pool.acquire(onReady);
     }
 
+    static RuntimeShader acquireTelegramLens() {
+        // This lens needs a program on its first frame, even before prewarm has finished.
+        RuntimeShader shader = standard.acquire(null);
+        return shader != null ? shader : new RuntimeShader(standard.source());
+    }
+
     static RuntimeShader acquireIos26Refraction(Runnable onReady) {
         return advanced.acquire(onReady);
+    }
+
+    static RuntimeShader acquireLocalLens() {
+        return ios27Local.acquire(null);
     }
 
     static RuntimeShader acquireIos26Highlight(Runnable onReady) {

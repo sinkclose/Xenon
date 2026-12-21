@@ -1,6 +1,7 @@
 // Adapted from NEORUAA/Glasmio liquid_menu_sdf.cpp (Apache-2.0).
 // Revision 1a0652509071c36fedb35300abdfd12316cc3c54. Only the menu field and FP16 packer are used.
 #include <algorithm>
+#include <climits>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -13,6 +14,7 @@
 #include <emmintrin.h>
 #endif
 #if !defined(LIQUID_MENU_STANDALONE)
+#include <android/bitmap.h>
 #include <jni.h>
 #endif
 
@@ -233,7 +235,7 @@ template <typename V> struct FieldLanes {
     V cx, cy, radius, inverseX, inverseY, halfWidth, halfHeight;
     V expanded, curvatureX, curvatureY, baseRadius;
     M circular;
-    bool anyCircular, allCircular;
+    bool anyCircular, allCircular, uncurved = false;
 
     // std::min(a, b) is (b < a) ? b : a; std::max(a, b) is (a < b) ? b : a.
     static V minOf(V a, V b) { return L::select(L::lt(b, a), b, a); }
@@ -259,9 +261,15 @@ template <typename V> struct FieldLanes {
         const V ux = L::div(L::add(qx, expanded), expanded);
         const V uy = L::div(L::add(qy, expanded), expanded);
         const V zx = maxOf(ux, zero), zy = maxOf(uy, zero);
+        const V length = L::sqrt(L::add(L::mul(zx, zx), L::mul(zy, zy)));
+        // Across a straight section t is zero in all four lanes. Keep both
+        // rounded subtractions in the original order before packing to FP16.
+        if (uncurved && all4(L::le(minOf(zx, zy), zero))) {
+            const V continuous = L::sub(L::add(length, one), one);
+            return L::add(interior, L::mul(expanded, L::sub(continuous, one)));
+        }
         const V maximum = maxOf(zx, zy);
         const V t = L::select(L::gt(maximum, zero), L::div(minOf(zx, zy), maximum), zero);
-        const V length = L::sqrt(L::add(L::mul(zx, zx), L::mul(zy, zy)));
         V polynomial = L::mul(L::dup(-0.9260540008544922f), t);
         polynomial = L::mul(L::add(polynomial, L::dup(3.1560099124908447f)), t);
         polynomial = L::mul(L::sub(polynomial, L::dup(3.6412200927734375f)), t);
@@ -269,6 +277,7 @@ template <typename V> struct FieldLanes {
         polynomial = L::mul(L::mul(L::add(polynomial, L::dup(0.2685309946537018f)), t), t);
         const V continuous = L::sub(L::add(length, one),
             L::div(one, L::sub(one, L::mul(polynomial, minOf(length, one)))));
+        if (uncurved) return L::add(interior, L::mul(expanded, L::sub(continuous, one)));
         const V ax = maxOf(L::sub(L::mul(L::dup(kExpansion), ux), L::dup(kAdjustment)), zero);
         const V ay = maxOf(L::sub(L::mul(L::dup(kExpansion), uy), L::dup(kAdjustment)), zero);
         const V correction = L::add(L::sub(L::dup(0.3458344340324402f), continuous),
@@ -355,6 +364,7 @@ inline FieldLanes<Float4> fieldBroadcast(const RoundedField &a) {
     f.baseRadius = L::dup(a.baseRadius);
     f.circular = L::gt(L::dup(a.circular ? 1.0f : 0.0f), L::dup(0.0f));
     f.anyCircular = f.allCircular = a.circular;
+    f.uncurved = a.curvatureX == 0.0f && a.curvatureY == 0.0f;
     return f;
 }
 
@@ -445,14 +455,17 @@ inline float javaMax(float a, float b) {
     return a > b ? a : b;
 }
 } // namespace
-extern "C" void liquid_menu_sdf_build(const float *geometry, float originX, float originY, float step,
-                                      int width, int height, const float *weights, int radius, float *rgba) {
+extern "C" void liquid_menu_sdf_render(const float *geometry, float originX, float originY, float step,
+                                       int width, int height, const float *weights, int radius,
+                                       void *pixels, size_t stride) {
     const RoundedField incoming(geometry), outgoing(geometry + 6);
     const bool hasOutgoing = geometry[13] != 0.0f;
     const float smoothing = std::max(geometry[12], 0.0f);
     const int paddedWidth = width + 2 * radius, paddedHeight = height + 2 * radius;
-    const size_t rawSize = static_cast<size_t>(paddedWidth) * paddedHeight * 3;
-    const size_t horizontalSize = static_cast<size_t>(width) * paddedHeight * 3;
+    // Only the last kernel diameter of horizontal sums is needed by the vertical pass.
+    const int diameter = 2 * radius + 1;
+    const size_t rawSize = static_cast<size_t>(paddedWidth) * 3;
+    const size_t horizontalSize = static_cast<size_t>(width) * diameter * 3;
     if (scratch.raw.size() < rawSize)
         scratch.raw.resize(rawSize);
     if (scratch.horizontal.size() < horizontalSize)
@@ -472,21 +485,19 @@ extern "C" void liquid_menu_sdf_build(const float *geometry, float originX, floa
                 originX + (column + 2 - radius) * step,
                 originX + (column + 3 - radius) * step};
             sample4(incoming4, outgoing4, hasOutgoing, smoothing, load4(xs), Lanes<Float4>::dup(y),
-                    raw + (static_cast<size_t>(row) * paddedWidth + column) * 3);
+                    raw + column * 3);
         }
 #endif
         for (; column < paddedWidth; column++) {
             const Sample s =
                 sample(incoming, outgoing, hasOutgoing, smoothing, originX + (column - radius) * step, y);
-            const size_t output = (static_cast<size_t>(row) * paddedWidth + column) * 3;
+            const size_t output = column * 3;
             raw[output] = s.distance;
             raw[output + 1] = s.nx;
             raw[output + 2] = s.ny;
         }
-    }
-    for (int row = 0; row < paddedHeight; row++) {
-        const float *source = raw + (static_cast<size_t>(row) * paddedWidth + radius) * 3;
-        float *output = horizontal + static_cast<size_t>(row) * width * 3;
+        const float *source = raw + radius * 3;
+        float *output = horizontal + (row % diameter) * width * 3;
         int channel = 0;
 #if defined(__aarch64__) || defined(__SSE2__)
         // Four independent channel sums preserve every tap's Float32 operation order.
@@ -508,20 +519,22 @@ extern "C" void liquid_menu_sdf_build(const float *geometry, float originX, floa
                 value += (source[channel - offset * 3] + source[channel + offset * 3]) * weights[offset];
             output[channel] = value;
         }
-    }
-    for (int row = 0; row < height; row++) {
-        int column = 0;
+        if (row < diameter - 1) continue;
+        const int resultRow = row - 2 * radius;
+        const float *rows[33]; // radius <= 16; resolve the wrap once, outside the pixel loops.
+        for (int i = 0; i < diameter; ++i)
+            rows[i] = horizontal + ((resultRow + i) % diameter) * width * 3;
+        auto *dst = static_cast<uint8_t *>(pixels) + static_cast<size_t>(resultRow) * stride;
+        column = 0;
 #if defined(__SSE2__)
-        // After the horizontal pass the raw halo is dead. Reuse its first row for
-        // interleaved vertical sums, keeping SSE loads contiguous and taps in order.
-        const float *source = horizontal + static_cast<size_t>(row + radius) * width * 3;
-        int channel = 0;
+        source = rows[radius];
+        channel = 0;
         for (; channel + 4 <= width * 3; channel += 4) {
             using L = Lanes<Float4>;
             Float4 value = L::mul(load4(source + channel), L::dup(weights[0]));
             for (int offset = 1; offset <= radius; ++offset) {
-                const Float4 above = load4(source + channel - offset * width * 3);
-                const Float4 below = load4(source + channel + offset * width * 3);
+                const Float4 above = load4(rows[radius - offset] + channel);
+                const Float4 below = load4(rows[radius + offset] + channel);
                 value = L::add(value, L::mul(L::add(above, below), L::dup(weights[offset])));
             }
             store4(raw + channel, value);
@@ -529,31 +542,21 @@ extern "C" void liquid_menu_sdf_build(const float *geometry, float originX, floa
         for (; channel < width * 3; ++channel) {
             float value = source[channel] * weights[0];
             for (int offset = 1; offset <= radius; ++offset)
-                value += (source[channel - offset * width * 3] + source[channel + offset * width * 3]) * weights[offset];
+                value += (rows[radius - offset][channel] + rows[radius + offset][channel]) * weights[offset];
             raw[channel] = value;
-        }
-        for (; column < width; ++column) {
-            const float nx = raw[column * 3 + 1], ny = raw[column * 3 + 2];
-            const float length = std::sqrt(nx * nx + ny * ny);
-            const size_t output = (static_cast<size_t>(row) * width + column) * 4;
-            rgba[output] = raw[column * 3];
-            rgba[output + 1] = length > 0.000001f ? nx / length : 0.0f;
-            rgba[output + 2] = length > 0.000001f ? ny / length : 0.0f;
-            rgba[output + 3] = 1.0f;
         }
 #endif
 #if defined(__aarch64__)
         // Resolve four pixels together with exact square roots and division, not
         // reciprocal estimates. This matches the portable normal at every lane.
         for (; column + 4 <= width; column += 4) {
-            const size_t center = (static_cast<size_t>(row + radius) * width + column) * 3;
-            const float32x4x3_t values = vld3q_f32(horizontal + center);
+            const float32x4x3_t values = vld3q_f32(rows[radius] + column * 3);
             float32x4_t d = vmulq_n_f32(values.val[0], weights[0]);
             float32x4_t nx = vmulq_n_f32(values.val[1], weights[0]);
             float32x4_t ny = vmulq_n_f32(values.val[2], weights[0]);
             for (int offset = 1; offset <= radius; offset++) {
-                const float32x4x3_t above = vld3q_f32(horizontal + center - offset * width * 3);
-                const float32x4x3_t below = vld3q_f32(horizontal + center + offset * width * 3);
+                const float32x4x3_t above = vld3q_f32(rows[radius - offset] + column * 3);
+                const float32x4x3_t below = vld3q_f32(rows[radius + offset] + column * 3);
                 const float weight = weights[offset];
                 d = vaddq_f32(d, vmulq_n_f32(vaddq_f32(above.val[0], below.val[0]), weight));
                 nx = vaddq_f32(nx, vmulq_n_f32(vaddq_f32(above.val[1], below.val[1]), weight));
@@ -562,77 +565,59 @@ extern "C" void liquid_menu_sdf_build(const float *geometry, float originX, floa
             const float32x4_t length = vsqrtq_f32(vaddq_f32(vmulq_f32(nx, nx), vmulq_f32(ny, ny)));
             const uint32x4_t valid = vcgtq_f32(length, vdupq_n_f32(0.000001f));
             const float32x4_t safeLength = vbslq_f32(valid, length, vdupq_n_f32(1.0f));
-            const float32x4x4_t result = {{d, vbslq_f32(valid, vdivq_f32(nx, safeLength), vdupq_n_f32(0.0f)),
-                vbslq_f32(valid, vdivq_f32(ny, safeLength), vdupq_n_f32(0.0f)), vdupq_n_f32(1.0f)}};
-            vst4q_f32(rgba + (static_cast<size_t>(row) * width + column) * 4, result);
+            const float16x4x4_t result = {{vcvt_f16_f32(d),
+                vcvt_f16_f32(vbslq_f32(valid, vdivq_f32(nx, safeLength), vdupq_n_f32(0.0f))),
+                vcvt_f16_f32(vbslq_f32(valid, vdivq_f32(ny, safeLength), vdupq_n_f32(0.0f))),
+                vcvt_f16_f32(vdupq_n_f32(1.0f))}};
+            vst4_f16(reinterpret_cast<float16_t *>(dst) + column * 4, result);
         }
 #endif
         for (; column < width; column++) {
-            const size_t center = (static_cast<size_t>(row + radius) * width + column) * 3;
-            float d = horizontal[center] * weights[0], nx = horizontal[center + 1] * weights[0],
-                  ny = horizontal[center + 2] * weights[0];
-            for (int offset = 1; offset <= radius; offset++) {
-                const size_t above = center - offset * width * 3, below = center + offset * width * 3;
-                const float weight = weights[offset];
-                d += (horizontal[above] + horizontal[below]) * weight;
-                nx += (horizontal[above + 1] + horizontal[below + 1]) * weight;
-                ny += (horizontal[above + 2] + horizontal[below + 2]) * weight;
-            }
-            const float length = std::sqrt(nx * nx + ny * ny);
-            const size_t output = (static_cast<size_t>(row) * width + column) * 4;
-            rgba[output] = d;
-            rgba[output + 1] = length > 0.000001f ? nx / length : 0.0f;
-            rgba[output + 2] = length > 0.000001f ? ny / length : 0.0f;
-            rgba[output + 3] = 1.0f;
-        }
-    }
-}
-extern "C" void liquid_menu_sdf_pack(const float *rgba, int width, int height, int rowBytes, void *target) {
-    for (int row = 0; row < height; row++) {
-        const float *source = rgba + static_cast<size_t>(row) * width * 4;
-        auto *output = reinterpret_cast<uint16_t *>(static_cast<uint8_t *>(target) +
-                                                    static_cast<size_t>(row) * rowBytes);
-        for (int index = 0; index < width * 4; index += 4) {
-#if defined(__aarch64__)
-            vst1_u16(output + index, vreinterpret_u16_f16(vcvt_f16_f32(vld1q_f32(source + index))));
+#if defined(__SSE2__)
+            const float d = raw[column * 3], nx = raw[column * 3 + 1], ny = raw[column * 3 + 2];
 #else
-            auto *half = reinterpret_cast<_Float16 *>(output + index);
+            const float *center = rows[radius] + column * 3;
+            float d = center[0] * weights[0], nx = center[1] * weights[0], ny = center[2] * weights[0];
+            for (int offset = 1; offset <= radius; offset++) {
+                const float *above = rows[radius - offset] + column * 3;
+                const float *below = rows[radius + offset] + column * 3;
+                const float weight = weights[offset];
+                d += (above[0] + below[0]) * weight;
+                nx += (above[1] + below[1]) * weight;
+                ny += (above[2] + below[2]) * weight;
+            }
+#endif
+            const float length = std::sqrt(nx * nx + ny * ny);
+            const float result[] = {d, length > 0.000001f ? nx / length : 0.0f,
+                                    length > 0.000001f ? ny / length : 0.0f, 1.0f};
+#if defined(__aarch64__)
+            vst1_f16(reinterpret_cast<float16_t *>(dst) + column * 4, vcvt_f16_f32(vld1q_f32(result)));
+#else
+            auto *half = reinterpret_cast<_Float16 *>(dst) + column * 4;
             for (int channel = 0; channel < 4; channel++)
-                half[channel] = static_cast<_Float16>(source[index + channel]);
+                half[channel] = static_cast<_Float16>(result[channel]);
 #endif
         }
     }
 }
-extern "C" JNIEXPORT jboolean JNICALL Java_org_telegram_ui_Components_GlasmioMenuField_buildNative(
-    JNIEnv *env, jobject, jfloatArray geometry, jfloat originX, jfloat originY, jfloat step, jint width,
-    jint height, jfloatArray weights, jint radius, jfloatArray output) {
-    if (width < 2 || height < 2 || radius < 1 || radius > 16 || step <= 0 ||
+#if !defined(LIQUID_MENU_STANDALONE)
+extern "C" JNIEXPORT jboolean JNICALL Java_org_telegram_ui_Components_GlasmioMenuField_renderNative(
+    JNIEnv *env, jobject, jfloatArray geometry, jfloat originX, jfloat originY, jfloat step,
+    jfloatArray weights, jint radius, jobject bitmap) {
+    AndroidBitmapInfo info;
+    if (AndroidBitmap_getInfo(env, bitmap, &info) != ANDROID_BITMAP_RESULT_SUCCESS ||
+        info.format != ANDROID_BITMAP_FORMAT_RGBA_F16 || info.width < 2 || info.height < 2 ||
+        info.stride < static_cast<int64_t>(info.width) * 8 || radius < 1 || radius > 16 || step <= 0 ||
         env->GetArrayLength(geometry) < 14 || env->GetArrayLength(weights) <= radius ||
-        static_cast<int64_t>(width) * height * 4 > env->GetArrayLength(output))
+        info.width > INT_MAX / (33 * 3) || info.height > INT_MAX - 32)
         return JNI_FALSE;
     float g[14], w[17];
     env->GetFloatArrayRegion(geometry, 0, 14, g);
     env->GetFloatArrayRegion(weights, 0, radius + 1, w);
-    auto *rgba = static_cast<float *>(env->GetPrimitiveArrayCritical(output, nullptr));
-    if (!rgba)
+    void *pixels;
+    if (AndroidBitmap_lockPixels(env, bitmap, &pixels) != ANDROID_BITMAP_RESULT_SUCCESS)
         return JNI_FALSE;
-    liquid_menu_sdf_build(g, originX, originY, step, width, height, w, radius, rgba);
-    env->ReleasePrimitiveArrayCritical(output, rgba, 0);
-    return JNI_TRUE;
+    liquid_menu_sdf_render(g, originX, originY, step, info.width, info.height, w, radius, pixels, info.stride);
+    return AndroidBitmap_unlockPixels(env, bitmap) == ANDROID_BITMAP_RESULT_SUCCESS;
 }
-extern "C" JNIEXPORT jboolean JNICALL Java_org_telegram_ui_Components_GlasmioMenuField_packNative(
-    JNIEnv *env, jobject, jfloatArray source, jint width, jint height, jint rowBytes, jobject target) {
-    if (width < 1 || height < 1 || rowBytes < static_cast<int64_t>(width) * 8 ||
-        static_cast<int64_t>(width) * height * 4 > env->GetArrayLength(source) ||
-        static_cast<int64_t>(rowBytes) * height > env->GetDirectBufferCapacity(target))
-        return JNI_FALSE;
-    void *output = env->GetDirectBufferAddress(target);
-    if (!output)
-        return JNI_FALSE;
-    auto *rgba = static_cast<float *>(env->GetPrimitiveArrayCritical(source, nullptr));
-    if (!rgba)
-        return JNI_FALSE;
-    liquid_menu_sdf_pack(rgba, width, height, rowBytes, output);
-    env->ReleasePrimitiveArrayCritical(source, rgba, JNI_ABORT);
-    return JNI_TRUE;
-}
+#endif

@@ -75,7 +75,9 @@ public class TitleBlur {
         source = (ROOT / 'org/telegram/ui/Components/blur3/GlassShaderCache.java').read_text()
         imports = '\n'.join(re.findall(r'^import java\..*;', source, re.M))
         worker = source[source.index('private static final ThreadPoolExecutor worker ='):source.index('static void prewarm(')]
-        source = 'static final class GlassShaderCache {' + worker + method(source, 'private static final class Pool<T>') + '}'
+        source = ('static final class GlassShaderCache {' + worker + method(source, 'private static final class Pool<T>')
+                  + 'static final Pool<RuntimeShader> standard = new Pool<>(() -> "plain", RuntimeShader::new, 2);'
+                  + method(source, 'static RuntimeShader acquireTelegramLens(') + '}')
         harness = r'''
 IMPORTS
 public class CacheHarness {
@@ -119,6 +121,12 @@ public class CacheHarness {
             check(callbacks[0] == 1);
             RuntimeShader a = p.acquire(null), b = p.acquire(null);
             check(a != null && b != null && a != b); // mutable uniforms never shared
+            GlassShaderCache.Pool<RuntimeShader> standard = GlassShaderCache.standard;
+            standard.refill();
+            await(() -> { synchronized (standard) { return standard.ready.size() == 2; } });
+            a = GlassShaderCache.acquireTelegramLens();
+            b = GlassShaderCache.acquireTelegramLens();
+            check(a != b && a.code.equals("plain") && b.code.equals("plain"));
             GlassShaderCache.Pool<RuntimeShader> failed = new GlassShaderCache.Pool<>(() -> "bad", RuntimeShader::new, 1);
             check(failed.acquire(ready) == null);
             await(failed::hasFailed);

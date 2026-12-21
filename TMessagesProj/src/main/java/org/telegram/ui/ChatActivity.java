@@ -373,6 +373,7 @@ import zxc.iconic.xenon.forward.ForwardItem;
 import zxc.iconic.xenon.forward.ForwardPopupWrapper;
 import zxc.iconic.xenon.MessageDetailsActivity;
 import zxc.iconic.xenon.NekoConfig;
+import zxc.iconic.xenon.triangles.TriangleSettings;
 import zxc.iconic.xenon.telega.TelegaDetector;
 import zxc.iconic.xenon.helpers.CustomBadgeController;
 import zxc.iconic.xenon.helpers.MessageHelper;
@@ -486,11 +487,19 @@ public class ChatActivity extends BaseFragment implements
     private @NonNull BlurredBackgroundDrawableViewFactory navbarContentDrawableFactory;
 
     private final @NonNull GlassSourceWrapped navbarContentSourceWallpaperSharp;
+    private long glassWallpaperGeneration;
     private final GlassSource glassWallpaperSource = createGlassWallpaperSource(true);
     private final GlassSource elementWallpaperSource = createGlassWallpaperSource(false);
 
     private GlassSource createGlassWallpaperSource(boolean glass) {
         return new GlassSource() {
+            @Override
+            public long retainedDrawCommandsKey(boolean sharpOnly) {
+                if (!sharpOnly || contentView == null || parentChatActivity != null
+                        || !contentView.canRetainGlassWallpaper()) return -1;
+                return glassWallpaperGeneration;
+            }
+
             @Override
             public void draw(Canvas canvas, float left, float top, float right, float bottom) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && canvas.isHardwareAccelerated()
@@ -20155,7 +20164,6 @@ if (feedIntegration != null) {
                         if (effect != null) effect.mapBounds(bounds, bounds);
                         bounds.offset(host.getX(), host.getY());
                         LiquidTouchEffect.updateBackground(drawable, effect, 0f, 0f);
-                        if (!drawable.hasDisplayList()) drawable.updateDisplayList();
                     }
                     headerGlassGroup.draw(canvas, headerGlassMembers, headerGlassBounds, headerGlassAlpha,
                             headerGlassEffects, headerGlassOrigins);
@@ -20182,6 +20190,9 @@ if (feedIntegration != null) {
             }
             if (child == backgroundView) {
                 invalidateMergedVisibleBlurredPositionsAndSources(BLUR_INVALIDATE_FLAG_WALLPAPER);
+            } else if (child == chatActivityFadeView) {
+                // The fade is drawn into the strips, but its own redraw must not request another capture.
+                glassFadeGeneration++;
             } else if (child == chatListView) {
                 // The live row has already invalidated its own display list above.
                 if (deferNavigationGlassRefresh()) return;
@@ -20196,6 +20207,16 @@ if (feedIntegration != null) {
         }
 
         private final RectF glassWallpaperCaptureRect = new RectF();
+        private final Rect glassWallpaperClip = new Rect();
+
+        private boolean canRetainGlassWallpaper() {
+            if (hasAnimatedWallpaperOverlay() || TriangleSettings.get().flag(TriangleSettings.Flag.ENABLED)
+                    || !hasCoveringWallpaper(glassWallpaperClip)) return false;
+            Drawable wallpaper = getBackgroundImage();
+            return wallpaper instanceof MotionBackgroundDrawable && ((MotionBackgroundDrawable) wallpaper).isStatic()
+                    || wallpaper.getClass() == ColorDrawable.class || wallpaper.getClass() == BitmapDrawable.class;
+        }
+
         private final RectF pinnedGlassRect = new RectF();
         private final RectF pinnedGlassCaptureBounds = new RectF();
         private GlassSourceRenderNode pinnedGlassNode;
@@ -20580,7 +20601,18 @@ if (feedIntegration != null) {
         }
 
         private final IBlur3Capture mDrawListImpl = this::drawListImpl;
-        private final IBlur3Capture mDrawList = this::drawGlassBackdrop;
+        private long glassFadeGeneration;
+        private final IBlur3Capture mDrawList = new IBlur3Capture() {
+            @Override
+            public void capture(Canvas canvas, RectF position) {
+                drawGlassBackdrop(canvas, position);
+            }
+            @Override
+            public void captureCalculateHash(IBlur3Hash builder, RectF position) {
+                builder.add(glassEngine.getFullCaptureGeneration());
+                builder.add(glassFadeGeneration);
+            }
+        };
 
         // Fade recording calls drawList directly. Only the glass pass composites the finished fade.
         private void drawGlassBackdrop(Canvas canvas, RectF position) {
@@ -21055,6 +21087,7 @@ if (feedIntegration != null) {
         @Override
         protected void onSizeChanged(int w, int h, int oldw, int oldh) {
             super.onSizeChanged(w, h, oldw, oldh);
+            glassWallpaperGeneration++;
             Blur3Utils.checkBitmapSourceMatrixScale(scrimBlur3SourceBitmap, fragmentView);
             scrimBlur3Factory.invalidateAllLinkedViews();
         }
@@ -52970,6 +53003,7 @@ if (feedIntegration != null) {
      * they keep showing the previous wallpaper.
      */
     private void invalidateGlassSources() {
+        glassWallpaperGeneration++;
         if (contentView != null) {
             contentView.glassWallpaperDirty = true;
             contentView.pinnedGlassDirty = true;

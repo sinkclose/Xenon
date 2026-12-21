@@ -208,7 +208,6 @@ final class FloatingMediaBar extends FrameLayout {
             for (int i = 0; i < 3; i++) {
                 bounds[i].set(surfaces[i].getPaddedBounds());
                 if (springs[i] != null) springs[i].mapBounds(bounds[i], bounds[i]);
-                if (!surfaces[i].hasDisplayList()) surfaces[i].updateDisplayList();
                 opacity[i] = buttons[i].getVisibility() == VISIBLE ? 1f : 0f;
             }
             group.draw(canvas, surfaces, bounds, opacity, springs);

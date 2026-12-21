@@ -85,6 +85,13 @@ public class DownscaleScrollableNoiseSuppressor {
         }
     }
 
+    /** Only the liquid path in drawInline uses a persistent node instead of recording strip positions. */
+    public long retainedSharpSceneKey(int index) {
+        if (!isLiquidGlassEnabled || (index != DRAW_GLASS && index != DRAW_FROSTED_GLASS)) return -1;
+        RenderNode scene = resultRenderNodes[2];
+        return scene.hasDisplayList() ? scene.getUniqueId() : -1;
+    }
+
     public boolean hasLostDisplayLists;
     public void drawInline(Canvas canvas, int index) {
         if (index == DRAW_GLASS && !LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS)) index = DRAW_FROSTED_GLASS;

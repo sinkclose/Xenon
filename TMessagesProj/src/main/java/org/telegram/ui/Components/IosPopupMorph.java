@@ -388,9 +388,9 @@ public final class IosPopupMorph extends FrameLayout {
         menuSurface.getLocationOnScreen(surfaceLocation);
         float surfaceX=surfaceLocation[0]-windowLocation[0], surfaceY=surfaceLocation[1]-windowLocation[1];
         setMenuTarget(target, menuSurface, surfaceX, surfaceY);
-        RectF localSource=new RectF(source);
-        localSource.offset(-windowLocation[0],-windowLocation[1]);
         if (!motion.initialized) {
+            RectF localSource=new RectF(source);
+            localSource.offset(-windowLocation[0],-windowLocation[1]);
             if(morphFromAnchor) {
                 RectF through=new RectF(headerSource==null?throughSource:headerSource.through); through.offset(-windowLocation[0],-windowLocation[1]);
                 motion.initialize(localSource,target,AndroidUtilities.dp(34),AndroidUtilities.density,through);

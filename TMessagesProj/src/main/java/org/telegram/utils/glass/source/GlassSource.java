@@ -11,7 +11,8 @@ public interface GlassSource {
 
     default void prepareToDraw() {}
 
-    default long retainedDrawCommandsKey() {
+    /** Identifies replayable drawing commands, not pixels. Negative for a source that must draw inline. */
+    default long retainedDrawCommandsKey(boolean sharpOnly) {
         return -1;
     }
 

@@ -17,6 +17,7 @@ public class LiquidGlassEffect {
 
     private final RenderNode node;
     private RuntimeShader shader;
+    private RuntimeShader fullIos27Shader, localIos27Shader;
     private final boolean fixedRefraction;
     private final boolean advanced;
     private final boolean ios27;
@@ -180,6 +181,7 @@ public class LiquidGlassEffect {
             shader = localIos26 ? GlassShaderCache.acquireIos26Refraction(onShadersReady)
                     : GlassShaderCache.acquireRefraction(advanced, false, onShadersReady);
             if (shader != null) {
+                if (ios27) fullIos27Shader = shader;
                 refractionUniformsInitialized = false;
                 pressUniformsDirty = ios27 && pressProgress > 0f;
                 changed = true;
@@ -196,6 +198,18 @@ public class LiquidGlassEffect {
 
     public boolean hasRefractionShader() {
         return shader != null || telegram != null;
+    }
+
+    private void selectIos27Program(float dispersion) {
+        // Keep the general shader ready for a settings change, or while the optional one warms up.
+        boolean local = !clearControl && dispersion == 0f && localBlurSigma > 0f && backdropWidth == 0;
+        if (local && localIos27Shader == null) localIos27Shader = GlassShaderCache.acquireLocalLens();
+        RuntimeShader next = local && localIos27Shader != null ? localIos27Shader : fullIos27Shader;
+        if (shader != next) {
+            shader = next;
+            // A dormant shader can still have the previous press, even if the finger is now up.
+            pressUniformsDirty = android.os.Build.VERSION.SDK_INT < 36;
+        }
     }
 
     /** Only Telegram's lens works in the pixels of a downsampled source; the Xenon shaders need the screen's. */
@@ -322,21 +336,20 @@ public class LiquidGlassEffect {
 
             if (shader != null && (!refractionUniformsInitialized || refractionChanged)) {
                 if (advanced) {
-                    // The navigation capsule uses the settings slider's 50 value.
-                    final float fresnel = !ios27 && fixedRefraction ? 0.5f
-                            : Math.max(0.25f, refractionSetting);
-                    final float refractionHeight = ios27 ? AndroidUtilities.dpf2(30f) : AndroidUtilities.dp(16f) * fresnel * refractionScale;
-                    final float refractionAmount = ios27 ? AndroidUtilities.dpf2(30f) * .7f : -AndroidUtilities.dp(32f) * fresnel * refractionScale;
                     final float dispersion = Math.max(0.0f, Math.min(1.0f, dispersionSetting));
+                    if (ios27) selectIos27Program(dispersion);
 
                     shader.setFloatUniform("resolution", resX, resY);
                     shader.setFloatUniform("size", sX * 2f, sY * 2f);
                     shader.setFloatUniform("center", cX, cY);
                     shader.setFloatUniform("radius", rLT, rRT, rRB, rLB);
-                    shader.setFloatUniform("refractionHeight", refractionHeight);
-                    shader.setFloatUniform("refractionAmount", refractionAmount);
-                    shader.setFloatUniform("depthEffect", 0f);
-                    if (ios27) {
+                    if (!ios27) {
+                        // The navigation capsule uses the settings slider's 50 value.
+                        float fresnel = fixedRefraction ? 0.5f : Math.max(0.25f, refractionSetting);
+                        shader.setFloatUniform("refractionHeight", AndroidUtilities.dp(16f) * fresnel * refractionScale);
+                        shader.setFloatUniform("refractionAmount", -AndroidUtilities.dp(32f) * fresnel * refractionScale);
+                        shader.setFloatUniform("depthEffect", 0f);
+                    } else {
                         Ios27GlassMaterial.renderLens(sX * 2f, sY * 2f, AndroidUtilities.density,
                                 refractionSetting, clearControl, ios27Lens, 0);
                         shader.setFloatUniform("localBlurSigma", localBlurSigma);

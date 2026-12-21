@@ -492,23 +492,27 @@ public class ChatInputViewsContainer extends FrameLayout implements LiquidTouchD
             iosComposer.getIosInputSurfaceBounds(iosSurfaceBounds, originX, originY, tmpRect.top, tmpRect.bottom);
             float visibility = Math.min(iosComposerVisibility, iosComposer.getAlpha());
             applyIosSurfaceVisibility(visibility, tmpRect);
-            iosComposer.setIosInputEffects(liquidTouchAllowed() && visibility > 0f ? iosLiquidEffects : null, originX, originY);
-            boolean merged = drawIosGlassGroup(canvas, visibility);
+            LiquidTouchEffect[] effects = liquidTouchAllowed() ? iosLiquidEffects : null;
+            iosComposer.setIosInputEffects(visibility > 0f ? effects : null, originX, originY);
+            boolean merged = drawIosGlassGroup(canvas, visibility, effects);
             // The center glass is behind the detached buttons, including during expansion.
             for (int order = 0; order < 3; order++) {
                 int i = order == 0 ? 1 : order == 1 ? 0 : 2;
+                LiquidTouchEffect effect = effects == null ? null : effects[i];
+                if (merged && (effect == null || effect.getPressProgress() <= 0f)) continue;
                 RectF bounds = iosSurfaceBounds[i];
                 BlurredBackgroundDrawable drawable = i == 1 ? blurredBackgroundDrawable : iosSideDrawables[i == 0 ? 0 : 1];
-                drawable.setAlpha(blurredBackgroundDrawable.getAlpha());
-                drawable.setBounds(Math.round(bounds.left), Math.round(bounds.top), Math.round(bounds.right), Math.round(bounds.bottom));
-                LiquidTouchEffect effect = iosLiquidEffects == null ? null : iosLiquidEffects[i];
-                if (effect != null) effect.setBounds(bounds.left + dp(7), bounds.top + dp(7), bounds.right - dp(7), bounds.bottom - dp(7));
-                LiquidTouchEffect.updateBackground(drawable, liquidTouchAllowed() ? effect : null, 0f, 0f);
-                int save = effect != null && liquidTouchAllowed() ? effect.begin(canvas) : -1;
+                if (!merged) {
+                    drawable.setAlpha(blurredBackgroundDrawable.getAlpha());
+                    drawable.setBounds(Math.round(bounds.left), Math.round(bounds.top), Math.round(bounds.right), Math.round(bounds.bottom));
+                    if (effect != null) effect.setBounds(bounds.left + dp(7), bounds.top + dp(7), bounds.right - dp(7), bounds.bottom - dp(7));
+                    LiquidTouchEffect.updateBackground(drawable, effect, 0f, 0f);
+                }
+                int save = effect != null ? effect.begin(canvas) : -1;
                 float surfaceAlpha = i == 1 ? 1f : visibility * (i == 2 ? 1f - iosComposer.getIosInputProgress() : 1f);
                 int layer = surfaceAlpha < 1f ? canvas.saveLayerAlpha(bounds.left - dp(8), bounds.top - dp(8), bounds.right + dp(8), bounds.bottom + dp(8), Math.round(255 * surfaceAlpha)) : -1;
                 if (!merged) drawable.draw(canvas);
-                if (effect != null && liquidTouchAllowed()) {
+                if (effect != null) {
                     if (merged) effect.drawHeldLight(canvas, dp(INPUT_BUBBLE_RADIUS), 0);
                     else effect.drawHighlight(canvas, dp(INPUT_BUBBLE_RADIUS), 0);
                 }
@@ -557,9 +561,9 @@ public class ChatInputViewsContainer extends FrameLayout implements LiquidTouchD
     /** The union shader is skipped while the chat opens: the separate surfaces draw instead. */
     public boolean glassUnionPaused;
 
-    private boolean drawIosGlassGroup(Canvas canvas, float visibility) {
+    private boolean drawIosGlassGroup(Canvas canvas, float visibility, LiquidTouchEffect[] effects) {
         if (glassUnionPaused || Build.VERSION.SDK_INT < 33 || !canvas.isHardwareAccelerated() || iosGlassGroupFailed
-                || (!liquidTouchAllowed() && !LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS))) return false;
+                || (effects == null && !LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS))) return false;
         if (iosGlassGroup == null) {
             iosGlassGroup = LiquidGlassInputGroup.acquirePrepared(iosGroupMembers.length, onIosGlassGroupReady);
             if (iosGlassGroup == null) return false;
@@ -575,19 +579,14 @@ public class ChatInputViewsContainer extends FrameLayout implements LiquidTouchD
                 drawable.setAlpha(blurredBackgroundDrawable.getAlpha());
                 drawable.setBounds(Math.round(bounds.left), Math.round(bounds.top), Math.round(bounds.right), Math.round(bounds.bottom));
                 iosGroupBounds[i].set(drawable.getPaddedBounds());
-                LiquidTouchEffect effect = iosLiquidEffects == null || !liquidTouchAllowed() ? null : iosLiquidEffects[i];
+                LiquidTouchEffect effect = effects == null ? null : effects[i];
                 if (effect != null) {
                     effect.setBounds(bounds.left + dp(7), bounds.top + dp(7), bounds.right - dp(7), bounds.bottom - dp(7));
                     effect.mapBounds(iosGroupBounds[i], iosGroupBounds[i]);
                 }
-                LiquidTouchEffect.updateBackground(drawable, effect, 0f, 0f);
-                // Source capture discovers visible regions through the registered drawables.
-                // Keep them participating even though the union replaces their final draw.
-                if (!drawable.hasDisplayList()) drawable.updateDisplayList();
                 iosGroupAlpha[i] = i == 1 ? 1f : visibility * (i == 2 ? 1f - iosComposer.getIosInputProgress() : 1f);
             }
-            iosGlassGroup.draw(canvas, iosGroupMembers, iosGroupBounds, iosGroupAlpha,
-                    liquidTouchAllowed() ? iosLiquidEffects : null);
+            iosGlassGroup.draw(canvas, iosGroupMembers, iosGroupBounds, iosGroupAlpha, effects);
             return true;
         } catch (RuntimeException error) {
             // Unsupported driver/shader: retain the independent glass surfaces.

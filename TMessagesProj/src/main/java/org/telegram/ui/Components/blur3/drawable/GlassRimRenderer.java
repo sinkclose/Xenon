@@ -67,6 +67,10 @@ public final class GlassRimRenderer {
     private GlassRim flatRim;
     private android.graphics.RuntimeShader flatShader;
     private final Paint flatPaint = new Paint();
+    private float flatX, flatY, flatHalfWidth, flatHalfHeight;
+    private float flatTL, flatTR, flatBR, flatBL;
+    private float flatAngle, flatFalloff, flatDensity;
+    private boolean flatIos27, flatSolid;
 
     boolean drawFlatEdge(Canvas canvas, float left, float top, float right, float bottom,
                          float[] corners, float alpha, Runnable onReady) {
@@ -80,14 +84,39 @@ public final class GlassRimRenderer {
             flatPaint.setBlendMode(android.graphics.BlendMode.PLUS);
         }
         fitRadii(corners, right - left, bottom - top, radii);
-        flatShader.setFloatUniform("center", (left + right) * .5f, (top + bottom) * .5f);
-        flatShader.setFloatUniform("extent", (right - left) * .5f, (bottom - top) * .5f);
-        flatShader.setFloatUniform("radii", radii[0], radii[2], radii[4], radii[6]);
-        flatShader.setFloatUniform("rim27", NekoConfig.ios27LiquidGlass ? 1f : 0f);
-        flatShader.setFloatUniform("solidRim", NekoConfig.getGlassRimMode() == NekoConfig.GLASS_GLARE_SOLID ? 1f : 0f);
-        flatShader.setFloatUniform("lightAngle", (float) Math.toRadians(NekoConfig.getGlassGlareAngle()));
-        flatShader.setFloatUniform("lightFalloff", Math.max(.1f, NekoConfig.getGlassGlare()));
-        flatShader.setFloatUniform("pixelScale", org.telegram.messenger.AndroidUtilities.density);
+        float x = (left + right) * .5f, y = (top + bottom) * .5f;
+        float hw = (right - left) * .5f, hh = (bottom - top) * .5f;
+        if (flatX != x || flatY != y || flatHalfWidth != hw || flatHalfHeight != hh
+                || flatTL != radii[0] || flatTR != radii[2] || flatBR != radii[4] || flatBL != radii[6]) {
+            flatShader.setFloatUniform("center", x, y);
+            flatShader.setFloatUniform("extent", hw, hh);
+            flatShader.setFloatUniform("radii", radii[0], radii[2], radii[4], radii[6]);
+            flatX = x;
+            flatY = y;
+            flatHalfWidth = hw;
+            flatHalfHeight = hh;
+            flatTL = radii[0];
+            flatTR = radii[2];
+            flatBR = radii[4];
+            flatBL = radii[6];
+        }
+        boolean ios27 = NekoConfig.ios27LiquidGlass;
+        boolean solid = NekoConfig.getGlassRimMode() == NekoConfig.GLASS_GLARE_SOLID;
+        float angle = NekoConfig.getGlassGlareAngle();
+        float falloff = Math.max(.1f, NekoConfig.getGlassGlare());
+        float density = org.telegram.messenger.AndroidUtilities.density;
+        if (flatIos27 != ios27 || flatSolid != solid || flatAngle != angle || flatFalloff != falloff || flatDensity != density) {
+            flatShader.setFloatUniform("rim27", ios27 ? 1f : 0f);
+            flatShader.setFloatUniform("solidRim", solid ? 1f : 0f);
+            flatShader.setFloatUniform("lightAngle", (float) Math.toRadians(angle));
+            flatShader.setFloatUniform("lightFalloff", falloff);
+            flatShader.setFloatUniform("pixelScale", density);
+            flatIos27 = ios27;
+            flatSolid = solid;
+            flatAngle = angle;
+            flatFalloff = falloff;
+            flatDensity = density;
+        }
         flatPaint.setAlpha(Math.round(255f * alpha * strength));
         canvas.drawRect(left, top, right, bottom, flatPaint);
         return true;

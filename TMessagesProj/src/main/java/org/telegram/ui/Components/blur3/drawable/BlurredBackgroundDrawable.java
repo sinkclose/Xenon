@@ -932,6 +932,16 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     /* Display list (the render node implementation records, the others draw directly) */
 
+    private boolean drawnInGroup;
+
+    void onDrawnInGroup() {
+        if (!drawnInGroup) {
+            drawnInGroup = true;
+            // The first independent draw must rebuild even if its old nodes survived the union.
+            invalidateDisplayList();
+        }
+    }
+
     @Override
     public boolean shouldHaveDisplayList() {
         return resolveImpl() == renderNodeImpl && renderNodeImpl != null;
@@ -939,15 +949,17 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     @Override
     public void buildDisplayList() {
-        updateDisplayList();
+        if (!drawnInGroup) updateDisplayList();
     }
 
     @Override
     public boolean hasDisplayList() {
-        return resolveImpl() != renderNodeImpl || renderNodeImpl == null || renderNodeImpl.hasDisplayList();
+        // Keep contributing bounds to the engine without requiring an unused individual recording.
+        return drawnInGroup || resolveImpl() != renderNodeImpl || renderNodeImpl == null || renderNodeImpl.hasDisplayList();
     }
 
     public void updateDisplayList() {
+        drawnInGroup = false;
         if (resolveImpl() == renderNodeImpl && renderNodeImpl != null) {
             renderNodeImpl.record();
         }
@@ -973,6 +985,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     @Override
     public void draw(@NonNull Canvas canvas) {
+        drawnInGroup = false;
         checkThemeColors();
         checkGlassSettings();
         if (boundProps.boundsWithPadding.isEmpty()) {
@@ -1320,6 +1333,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         /** Pixels of the source past each edge, for the Xenon lenses: their refraction crosses the edge. */
         private int samplePadding;
         private float recordedBlurOpacity = Float.NaN;
+        private int surfaceWidth, surfaceHeight, surfaceTint;
+        private boolean surfaceHasFill;
         private int ios27Revision = -1;
         private boolean ios27Dark;
 
@@ -1569,26 +1584,33 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             }
             renderNodeFill.endRecording();
             recordedBlurOpacity = blurOpacity;
+            recordSurface(b.width(), b.height());
+        }
 
-            final boolean ios27 = usesIos27Glass();
+        private void recordSurface(int width, int height) {
+            final boolean drawFill = liquidGlassEnabled || Color.alpha(backgroundColor) != 255;
             final boolean refraction = liquidGlassEffect != null && liquidGlassEffect.hasRefractionShader();
-            c = renderNode.beginRecording();
-            if (!liquidGlassEnabled && Color.alpha(backgroundColor) == 255) {
-                // nothing shows through an opaque tint (the glass without blur)
-                c.drawColor(backgroundColor);
-            } else {
-                c.drawRenderNode(renderNodeFill);
-                if (usesAdvancedTintOverlay() || (liquidGlassEnabled && !fixedIos26Lens && !refraction)) {
-                    float strength = org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.tintStrength();
-                    if (strength > 0f && Color.alpha(backgroundColor) != 0) {
-                        c.drawColor(Theme.multAlpha(backgroundColor, strength));
-                    }
-                } else if (!(followGlassStyleLens && ios27) && !refraction && Color.alpha(backgroundColor) != 0) {
-                    // the basic lens tints in its shader, nothing else does
-                    c.drawColor(backgroundColor);
-                }
+            int tint = 0;
+            if (!drawFill) {
+                tint = backgroundColor;
+            } else if (usesAdvancedTintOverlay() || (liquidGlassEnabled && !fixedIos26Lens && !refraction)) {
+                float strength = org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.tintStrength();
+                if (strength > 0f && Color.alpha(backgroundColor) != 0) tint = Theme.multAlpha(backgroundColor, strength);
+            } else if (!(followGlassStyleLens && usesIos27Glass()) && !refraction && Color.alpha(backgroundColor) != 0) {
+                tint = backgroundColor;
             }
+
+            // The fill is a live child. Its pixels, transform and lens effect aren't baked into this wrapper.
+            if (surfaceWidth == width && surfaceHeight == height && surfaceHasFill == drawFill
+                    && surfaceTint == tint && renderNode.hasDisplayList()) return;
+            Canvas c = renderNode.beginRecording();
+            if (drawFill) c.drawRenderNode(renderNodeFill);
+            if (tint != 0) c.drawColor(tint);
             renderNode.endRecording();
+            surfaceWidth = width;
+            surfaceHeight = height;
+            surfaceHasFill = drawFill;
+            surfaceTint = tint;
         }
 
         /** Keeps the backdrop anchored while the enclosing canvas deforms the surface. */

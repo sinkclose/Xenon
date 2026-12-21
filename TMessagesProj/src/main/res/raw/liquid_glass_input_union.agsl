@@ -372,6 +372,8 @@ half4 applyUnionPress(half4 color, float2 coordinate, float coverage) {
     for (int i = 0; i < SHAPE_COUNT; i++) {
         float4 glow = glows[i];
         if (glow.z <= 0.0 || opacity[i] <= 0.0) continue;
+        float mask = pressCoverage(coordinate, shapes[i], cornerRadii[i], opacity[i], shapeScales[i]);
+        if (mask == 0.0) continue;
         float2 extent = shapes[i].zw * 2.0;
         bool compact = max(extent.x, extent.y) / pixelScale < 120.0;
         float shortSide = min(extent.x, extent.y);
@@ -384,7 +386,6 @@ half4 applyUnionPress(half4 color, float2 coordinate, float coverage) {
         half4 glowing = nativeApplyPressGlow(target, glow.z * (1.0 - sizeProgress) * bigMask,
             glow.z * little * halo, 1.0 / (1.0 - mix(0.4, 0.75, darkMode)));
         float4 working = glassNativeGammaToWorkingPremul(float4(glowing));
-        float mask = pressCoverage(coordinate, shapes[i], cornerRadii[i], opacity[i], shapeScales[i]);
         encoded += coverage * mask * (working - encoded);
     }
     return half4(encoded);
@@ -439,6 +440,7 @@ half4 main(float2 p) {
     float2 displacement = float2(0.0);
     float4 lens = float4(0.0);
     float innerDistance = 0.0;
+    float halfExtent = advanced > 0.5 || ios27 > 0.5 || backdropBlur > 0.5 ? surfaceDepth(s) : 0.0;
     if (refractive < 0.5) {
         displacement = float2(0.0);
     } else if (ios27 > 0.5) {
@@ -446,7 +448,7 @@ half4 main(float2 p) {
         innerDistance = rayDisplacement(s.d, lens.y, lens.x);
         displacement = grad * innerDistance;
     } else if (advanced > 0.5) {
-        float band = min(depth, surfaceDepth(s));
+        float band = min(depth, halfExtent);
         float edge = clamp(1.0 + min(s.d, 0.0) / max(band, 0.001), 0.0, 1.0);
         displacement = grad * amount * (1.0 - sqrt(max(0.0, 1.0 - edge * edge)));
     } else if (intensity != 0.0 && s.d > -thickness) {
@@ -461,7 +463,6 @@ half4 main(float2 p) {
     }
     float spread = advanced > 0.5 && dispersion > 0.0
             ? dispersion * clamp(dispersionSpread(p, s), -1.0, 1.0) : 0.0;
-    float halfExtent = backdropBlur > 0.5 ? surfaceDepth(s) : 0.0;
     half4 color = sampleRay(p + displacement, displacement * spread, opticalBlurWeight(s.d, innerDistance, halfExtent));
     if (localBlurSigma > 0.0) {
         color = mixOpticalFill(color, localGlassFill(p + displacement * (1.0 - blurFillWeight), p), darkMode);
@@ -478,7 +479,7 @@ half4 main(float2 p) {
     if (ios27 > 0.5 && color.a < 0.999 && dot(displacement, displacement) > 0.000001) {
         color += sampleBackdrop(p) * half(1.0 - color.a);
     }
-    float extent = ios27 > 0.5 ? surfaceDepth(s) * 2.0 : 0.0;
+    float extent = ios27 > 0.5 ? halfExtent * 2.0 : 0.0;
     if (ios27 > 0.5) {
         half3 rgb = color.a > 0.0001 ? color.rgb / color.a : half3(0.0);
         rgb = opticalFace(rgb, darkMode, extent);
