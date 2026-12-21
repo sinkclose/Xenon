@@ -2944,7 +2944,7 @@ public class ChatActivity extends BaseFragment implements
         navbarContentSourceWallpaper = new GlassSourceWrapped();
         navbarContentSourceWallpaperSharp = new GlassSourceWrapped();
         fadeWallpaperSource = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                ? new GlassSourceRenderNode(null) : null;
+                ? new GlassSourceRenderNode(navbarContentSourceWallpaperSharp) : null;
         dimWallpaperDrawableFactory = new BlurredBackgroundDrawableViewFactory(
                 fadeWallpaperSource != null ? fadeWallpaperSource : navbarContentSourceWallpaperSharp);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SharedConfig.chatBlurEnabled()) {
@@ -53584,7 +53584,8 @@ if (feedIntegration != null) {
         if (fadeBlurStockApplied) {
             chatActivityFadeView.setup(navbarContentDrawableFactory);
         } else {
-            chatActivityFadeView.setup(fadeBlurFactory, dimWallpaperDrawableFactory, null, navbarContentDrawableFactory);
+            // Fade to the original wallpaper at the input, without sampling messages or the frosted navbar.
+            chatActivityFadeView.setup(fadeBlurFactory, dimWallpaperDrawableFactory, null, dimWallpaperDrawableFactory);
             chatActivityFadeView.setOpaqueFadeTop(true);
             chatActivityFadeView.setDimTop(isChatFadeDimmingEnabled() ? NekoConfig.blurredFadeDimStrength * 255 / 100 : 0);
         }
@@ -53705,7 +53706,8 @@ if (feedIntegration != null) {
         // The bottom edge has its own wallpaper factory. Only the header samples this node.
         final int captureHeight = progressive && top <= 0 ? fh : GlassSourceRenderNode.headerCaptureHeight(
                 fh, chatActivityFadeView.getTopCaptureEdge(), radius * pixelation, pixelation);
-        if (shouldReuseNavigationFadeSnapshot(fw, fh) && !fadeBlurSource.needUpdateDisplayList(fw, captureHeight)) {
+        if (shouldReuseNavigationFadeSnapshot(fw, fh) && !fadeBlurSource.needUpdateDisplayList(fw, captureHeight)
+                && !fadeWallpaperSource.needUpdateDisplayList(fw, fh)) {
             return;
         }
         lastFadeBlurUpdateTime = SystemClock.uptimeMillis();
@@ -53726,15 +53728,14 @@ if (feedIntegration != null) {
         } else {
             fadeBlurSource.setPlainBlur(radius);
         }
-        // Capture the actual chat background separately, preserving patterns and
-        // custom drawables that the wallpaper bitmap provider cannot reproduce.
-        if (isChatFadeDimmingEnabled() && (fadeWallpaperDirty || fadeWallpaperWidth != fw || fadeWallpaperHeight != fh
-                || fadeWallpaperSource.needUpdateDisplayList(fw, fh))) {
+        // The input always needs the sharp wallpaper, even with header dimming off.
+        // Share one cached recording so patterns and custom drawables stay aligned.
+        if (fadeWallpaperDirty || fadeWallpaperWidth != fw || fadeWallpaperHeight != fh
+                || fadeWallpaperSource.needUpdateDisplayList(fw, fh)) {
             Canvas wallpaperCanvas = fadeWallpaperSource.beginRecording(fw, fh);
             try {
                 wallpaperCanvas.drawColor(wallpaperColor);
-                // Dimming preserves sharp wallpaper, but particles belong to the
-                // blurred content and must not be replayed sharply on top of it.
+                // Keep animated overlays out of the cached wallpaper.
                 contentView.drawWallpaperForFade(wallpaperCanvas, false);
             } finally {
                 fadeWallpaperSource.endRecording();
