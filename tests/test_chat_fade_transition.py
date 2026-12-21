@@ -89,6 +89,7 @@ public class FadeTransitionHarness {
     def test_fade_callbacks_reach_view_after_replacement(self):
         source = (ROOT / "org/telegram/ui/Components/chat/layouts/ChatActivityFadeView.java").read_text()
         setup = method(source, "public void setup(BlurredBackgroundDrawableViewFactory factory, BlurredBackgroundDrawableViewFactory dimFactory, BlurredBackgroundColorProvider colorProvider)")
+        setup += method(source, "public void setup(BlurredBackgroundDrawableViewFactory factory, BlurredBackgroundDrawableViewFactory dimFactory,\n")
         verify = method(source, "protected boolean verifyDrawable(").replace("@NonNull ", "")
         run_java(self, "FadeCallbacksHarness", r'''
 public class FadeCallbacksHarness {

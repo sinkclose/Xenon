@@ -28,7 +28,8 @@ public class ChatEngineInvalidationHarness {
         int glassSourceCaptureDepth, fades, wallpaperUpdates;
         boolean fadeWallpaperDirty;
         static class Engine {
-            int updates; Object lastDirty;
+            int updates, positions; Object lastDirty;
+            void invalidatePositions() { positions++; }
             void invalidateContent(Object dirty) { updates++; lastDirty = dirty; }
         }
         Object glassMessageDirtyRect = new Object();
@@ -43,6 +44,7 @@ public class ChatEngineInvalidationHarness {
             Chat chat = new Chat();
             chat.invalidateMergedVisibleBlurredPositionsAndSources(flag);
             check(chat.engine.updates > 0);
+            check(chat.engine.positions == (flag == 2 || flag == 4 ? 1 : 0));
             // Only a single stationary row may be refreshed locally.
             check((chat.engine.lastDirty != null) == (flag == 16));
             int updates = chat.engine.updates;

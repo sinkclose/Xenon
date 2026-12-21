@@ -7,6 +7,26 @@ from test_glass_chat_refresh import run_java
 
 
 class HeaderCaptureTest(unittest.TestCase):
+    def test_wide_header_stops_requesting_frames(self):
+        source = (ROOT / 'org/telegram/ui/Components/HeaderButtonSpring.java').read_text()
+        run_java(self, 'HeaderMotion', '''
+public class HeaderMotion {
+    static SPRING
+    public static void main(String[] args) {
+        for (int hz : new int[]{120, 144, 60, 90}) {
+            HeaderButtonSpring spring = new HeaderButtonSpring(132);
+            for (float target : new float[]{1040, 1025, 132}) {
+                spring.target = target;
+                int i = 0;
+                while (i < hz * 5 && spring.advance(((i+1)*1000/hz - i*1000/hz)/1000f, true)) i++;
+                if (i == 0 || i == hz * 5 || spring.value != target || spring.advance(1f/hz, true))
+                    throw new AssertionError(hz + " Hz: " + spring.value + " -> " + target);
+            }
+        }
+    }
+}
+'''.replace('SPRING', method(source, 'public final class HeaderButtonSpring')))
+
     def test_kernel_padding_and_progressive_profile(self):
         node = (ROOT / 'org/telegram/utils/glass/source/GlassSourceRenderNode.java').read_text()
         controller = (ROOT / 'org/telegram/ui/Components/ProgressiveFadeBlurController.java').read_text()

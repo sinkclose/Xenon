@@ -19938,9 +19938,8 @@ if (feedIntegration != null) {
                 invalidateMergedVisibleBlurredPositionsAndSources(BLUR_INVALIDATE_FLAG_WALLPAPER);
                 host.invalidate();
             } else {
-                getGlassEngine().invalidateContent(null);
-                // Invalidate only the live overlay. The background owner normally
-                // treats any descendant invalidation as a new wallpaper bitmap.
+                // recordSnow binds the live node on first use or display-list loss.
+                // Updating its pixels does not change the captured message list.
                 glassSourceCaptureDepth++;
                 try {
                     host.invalidate();
