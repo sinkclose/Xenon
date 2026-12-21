@@ -2115,6 +2115,16 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     public class DialogsRecyclerView extends BlurredRecyclerView implements StoriesListPlaceProvider.ClippedView {
 
+        // The list owns the selector. End only its visual feedback, leaving the
+        // instant-click callback and the normal child release path intact.
+        public void finishTapRipple() {
+            if (selectorDrawable == null || selectorRect.isEmpty()) return;
+            selectorDrawable.setState(android.util.StateSet.NOTHING);
+            selectorDrawable.jumpToCurrentState();
+            selectorRect.setEmpty();
+            invalidate();
+        }
+
         public boolean updateDialogsOnNextDraw;
         private boolean firstLayout = true;
         private boolean ignoreLayout;

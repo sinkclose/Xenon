@@ -11,10 +11,19 @@ class ChatSlideClipTest(unittest.TestCase):
         dialogs = (ROOT / 'org/telegram/ui/DialogsActivity.java').read_text()
         code = method(src, 'private void beginSlideRows(') + method(src, 'private void endSlideRows(')
         rows = method(dialogs, 'public View getStationaryRowsForChatSlide(')
+        code += method(src, 'private void finishChatOpenRipple(').replace('DialogsActivity.DialogsRecyclerView', 'DialogsRecyclerView')
+        ripple = method(dialogs, 'public void finishTapRipple(').replace('android.util.StateSet.NOTHING', 'new int[0]')
+        present = method(src, 'public boolean presentFragment(NavigationParams params)')
+        self.assertLess(present.index('finishChatOpenRipple(fragment, preview, needAnimation);'),
+                        present.index('fragment.performCreateView(parentActivity)'))
         run_java(self, 'SlideRows', """
 public class SlideRows {
     static final int LAYER_TYPE_NONE=0, LAYER_TYPE_HARDWARE=2;
-    static class NekoConfig { static boolean ios27LiquidGlass=true; }
+    static class NekoConfig {
+        static boolean ios27LiquidGlass=true;
+        static final int ANIMATION_STYLE_IOS=2;
+        static int openAnimationStyle=ANIMATION_STYLE_IOS;
+    }
     static class SharedConfig { static boolean chatBlurEnabled(){return true;} }
     static class View {
         int type,changes;
@@ -23,8 +32,19 @@ public class SlideRows {
         void setLayerType(int next,Object paint){type=next;changes++;}
     }
     static class RecyclerView extends View { static final int SCROLL_STATE_IDLE=0; }
+    static class Selector {
+        int jumps;
+        boolean pressed=true,empty;
+        boolean isEmpty(){return empty;}
+        void setEmpty(){empty=true;}
+        void setState(int[] state){pressed=state.length!=0;}
+        void jumpToCurrentState(){check(!pressed);jumps++;}
+    }
     static class DialogsRecyclerView extends RecyclerView {
-        int scroll;
+        int scroll,redraws;
+        Selector selectorDrawable=new Selector(),selectorRect=new Selector();
+        void invalidate(){redraws++;}
+        RIPPLE
         int getScrollState(){return scroll;}
         boolean isAnimating(){return false;}
     }
@@ -45,6 +65,9 @@ public class SlideRows {
         ROWS
     }
     BaseFragment newFragment,oldFragment;
+    BaseFragment getLastFragmentIncludeMainTabs(){
+        return oldFragment instanceof MainTabsActivity tabs ? tabs.getCurrentVisibleFragment() : oldFragment;
+    }
     boolean isSheet,isLayersLayout;
     boolean isHardwareAccelerated(){return true;}
     View slideRows;
@@ -56,6 +79,20 @@ public class SlideRows {
         newFragment=open?new ChatActivity():tabs;
         DialogsRecyclerView list=tabs.dialogs.viewPages[0].listView;
         list.scroll=1;beginSlideRows(open);check(slideRows==null);
+        finishChatOpenRipple(newFragment,false,true);
+        list.scroll=0;
+        finishChatOpenRipple(newFragment,true,true);
+        finishChatOpenRipple(newFragment,false,false);
+        NekoConfig.ios27LiquidGlass=false;finishChatOpenRipple(newFragment,false,true);
+        NekoConfig.ios27LiquidGlass=true;
+        tabs.dialogs.searching=true;finishChatOpenRipple(newFragment,false,true);
+        tabs.dialogs.searching=false;
+        check(list.redraws==0 && list.selectorDrawable.jumps==0);
+        finishChatOpenRipple(newFragment,false,true);
+        finishChatOpenRipple(newFragment,false,true);
+        check(list.selectorRect.empty==open && list.redraws==(open?1:0));
+        check(list.selectorDrawable.jumps==list.redraws);
+        list.selectorDrawable=null;finishChatOpenRipple(newFragment,false,true);
         list.scroll=0;list.type=2;beginSlideRows(open);endSlideRows();check(list.changes==0);
         list.type=0;beginSlideRows(open);check(slideRows==list && list.type==2);
         endSlideRows();endSlideRows();check(list.type==0 && list.changes==2 && slideRows==null);
@@ -65,7 +102,7 @@ public class SlideRows {
     }
     public static void main(String[] args){new SlideRows().test(true);new SlideRows().test(false);}
 }
-""".replace('ROWS', rows).replace('METHODS', code))
+""".replace('ROWS', rows).replace('METHODS', code).replace('RIPPLE', ripple))
 
     def test_chat_finish_runs_once_after_the_last_traversal(self):
         src = (ROOT / 'org/telegram/ui/ActionBar/ActionBarLayout.java').read_text()

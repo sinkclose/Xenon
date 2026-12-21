@@ -2254,6 +2254,20 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
 
     private View slideRows;
 
+    // A RenderThread ripple keeps redrawing the entire rear layer even when
+    // the UI thread is busy inflating the chat. End it before the first capture.
+    private void finishChatOpenRipple(BaseFragment fragment, boolean preview, boolean animated) {
+        if (!animated || preview || isSheet || isLayersLayout || !(fragment instanceof ChatActivity)
+                || NekoConfig.openAnimationStyle != NekoConfig.ANIMATION_STYLE_IOS
+                || !NekoConfig.ios27LiquidGlass || !SharedConfig.chatBlurEnabled()
+                || !isHardwareAccelerated()) return;
+        BaseFragment rear = getLastFragmentIncludeMainTabs();
+        if (rear instanceof DialogsActivity dialogs) {
+            View rows = dialogs.getStationaryRowsForChatSlide();
+            if (rows instanceof DialogsActivity.DialogsRecyclerView list && list.isShown()) list.finishTapRipple();
+        }
+    }
+
     // Translations move the two containers, not the rows. Let HWUI reuse
     // the row pixels across animation frames and in the fade capture.
     // Descendant invalidations still update the layer during the slide.
@@ -2635,6 +2649,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
 
         final BaseFragment currentFragment = !fragmentsStack.isEmpty() ? fragmentsStack.get(fragmentsStack.size() - 1) : null;
 
+        finishChatOpenRipple(fragment, preview, needAnimation);
         fragment.setParentLayout(this);
         View fragmentView = fragment.fragmentView;
         if (fragmentView == null) {
