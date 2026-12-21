@@ -20184,6 +20184,8 @@ if (feedIntegration != null) {
             if (child == backgroundView) {
                 invalidateMergedVisibleBlurredPositionsAndSources(BLUR_INVALIDATE_FLAG_WALLPAPER);
             } else if (child == chatListView) {
+                // The live row has already invalidated its own display list above.
+                if (deferNavigationGlassRefresh()) return;
                 if (!invalidateGlassMessageRegion(target)) {
                     invalidateMergedVisibleBlurredPositionsAndSources(BLUR_INVALIDATE_FLAG_SCROLL);
                 }
@@ -53623,11 +53625,37 @@ if (feedIntegration != null) {
     private boolean fadeBlurNavigationGesture;
     private int fadeBlurSnapshotWidth, fadeBlurSnapshotHeight;
 
+    private int navigationGlassWidth, navigationGlassHeight;
+    private boolean navigationGlassDirty;
+
+    // A crossfade in a message can otherwise record the same row a second time
+    // for the glass on every slide frame. Scroll, layout and glass geometry
+    // changes still reach the engine independently of these pixel updates.
+    private boolean deferNavigationGlassRefresh() {
+        if (!fadeBlurNavigationGesture || navigationGlassWidth <= 0 || navigationGlassHeight <= 0
+                || !NekoConfig.ios27LiquidGlass || !SharedConfig.chatBlurEnabled()
+                || parentChatActivity != null || chatListView == null || contentView == null
+                || contentView.getWidth() != navigationGlassWidth || contentView.getHeight() != navigationGlassHeight
+                || chatFadePreparationPending || contentView.isLayoutRequested() || chatListView.isLayoutRequested()
+                || chatListView.isComputingLayout() || chatListView.getScrollState() != RecyclerView.SCROLL_STATE_IDLE
+                || chatListView.hasActiveEdgeEffects() || chatListView.isAnimating()) {
+            return false;
+        }
+        navigationGlassDirty = true;
+        return true;
+    }
+
     private void setFadeBlurNavigationGesture(boolean moving) {
         if (fadeBlurNavigationGesture == moving) return;
         fadeBlurNavigationGesture = moving;
+        navigationGlassWidth = navigationGlassHeight = 0;
         if (!moving) {
             // Completion and cancellation both need current messages again.
+            if (navigationGlassDirty) {
+                navigationGlassDirty = false;
+                getGlassEngine().invalidateContent(null);
+                if (contentView != null) contentView.invalidate();
+            }
             lastFadeBlurUpdateTime = 0;
             invalidateFadeBlur();
         }
@@ -53803,6 +53831,13 @@ if (feedIntegration != null) {
         glassSourceCaptureDepth++;
         try {
             scrollableViewNoiseSuppressor.invalidateResultRenderNodes(contentView.mDrawList, contentView.getWidth(), contentView.getHeight());
+            if (fadeBlurNavigationGesture) {
+                // Wait for the first populated capture of this transition.
+                boolean ready = scrollableViewNoiseSuppressor.getRenderNodesCount() > 0
+                        && chatListView != null && chatListView.getChildCount() > 0;
+                navigationGlassWidth = ready ? contentView.getWidth() : 0;
+                navigationGlassHeight = ready ? contentView.getHeight() : 0;
+            }
         } finally {
             glassSourceCaptureDepth--;
         }
