@@ -392,18 +392,35 @@ half4 applyUnionPress(half4 color, float2 coordinate, float coverage) {
 
 half4 main(float2 p) {
     if (p.x >= resolution.x || p.y >= resolution.y) return half4(0.0);
-    // Widely separated navigation controls share a rectangular layer. Beyond
-    // three shadow radii the iOS 27 shadow contributes less than 0.12/255.
-    // A smooth union can reduce the smaller distance by at most merge/4.
-    if (SHAPE_COUNT == 2 && ios27 > 0.5 && opacity[0] > 0.0 && opacity[1] > 0.0
-            && shapeScales[0].x == 1.0 && shapeScales[0].y == 1.0
-            && shapeScales[1].x == 1.0 && shapeScales[1].y == 1.0) {
-        float guard = 3.0 * shadowRadius + 0.25 * merges[8] + 1.0;
-        float gapStart = min(shapes[0].x + shapes[0].z, shapes[1].x + shapes[1].z);
-        float gapEnd = max(shapes[0].x - shapes[0].z, shapes[1].x - shapes[1].z);
-        if (p.x > gapStart + guard && p.x < gapEnd - guard) return half4(0.0);
+    // During a header spring the two controls stretch independently. Bound
+    // each in local X before evaluating the rounded fields. Keep a full
+    // merge width past the shadow and an extra half-extent for the corner
+    // profile. The smaller axis scale is one, so normal correction cannot
+    // shorten a positive local distance.
+    bool far0 = false;
+    bool far1 = false;
+    if (SHAPE_COUNT == 2 && ios27 > 0.5) {
+        float guard = 3.0 * shadowRadius + merges[8] + 2.0;
+        far0 = opacity[0] <= 0.0 || abs(p.x - shapes[0].x) > shapes[0].z
+            + max(1.0, shapeScales[0].x) * (guard + min(shapes[0].z, shapes[0].w));
+        far1 = opacity[1] <= 0.0 || abs(p.x - shapes[1].x) > shapes[1].z
+            + max(1.0, shapeScales[1].x) * (guard + min(shapes[1].z, shapes[1].w));
+        if (far0 && far1) return half4(0.0);
     }
-    Surface s = surface(p);
+    Surface s;
+    if (far0 || far1) {
+        // Only one control can contribute here. Preserve its original slot
+        // for opacity, tint, refraction and touch feedback.
+        float3 hit = transformedShapeDistance(p, far0 ? shapes[1] : shapes[0],
+            far0 ? cornerRadii[1] : cornerRadii[0], far0 ? opacity[1] : opacity[0],
+            far0 ? shapeScales[1] : shapeScales[0]);
+        s.d = hit.x;
+        s.normal = hit.yz;
+        s.a = far0 ? float4(0.0, 1.0, 0.0, 0.0) : float4(1.0, 0.0, 0.0, 0.0);
+        s.b = float4(0.0);
+    } else {
+        s = surface(p);
+    }
     float3 field = float3(s.d, s.normal);
     float coverage = ios27 > 0.5 ? opticalShapeCoverage(field) : 1.0 - smoothstep(-0.75, 0.75, s.d);
     float key = ios27 > 0.5 ? opticalSideStroke(field, coverage, darkMode, ios27LightIntensity) : 0.0;
