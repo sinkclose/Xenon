@@ -155,13 +155,64 @@ public class FinishFrame {
 }
 """.replace('METHOD', code.replace('android.os.Trace.', 'Trace.')))
 
+    def test_swipe_layer_and_media_lifecycle(self):
+        src = (ROOT / 'org/telegram/ui/ActionBar/ActionBarLayout.java').read_text()
+        code = '\n'.join(method(src, signature) for signature in (
+            'private boolean useSharedChatSwipe(', 'private void prepareSwipeLayer(',
+            'private void finishChatSwipe(', 'public void onSlideAnimationEnd('))
+        run_java(self, 'SwipeLayer', """
+public class SwipeLayer {
+    static class Build { static class VERSION { static int SDK_INT=36; } }
+    static class NekoConfig {
+        static int ANIMATION_STYLE_IOS=1, ANIMATION_STYLE_AOSP=2, predictiveBackAnimationStyle;
+        static boolean ios27LiquidGlass=true;
+    }
+    static class LiteMode { static int FLAG_LIQUID_GLASS; static boolean isEnabled(int f){return true;} }
+    static class SharedConfig { static boolean chatBlurEnabled(){return true;} }
+    static class NavigationHeaderButtons { static boolean enabled=true; static boolean modeEnabled(){return enabled;} }
+    static class NotificationCenter {
+        int starts, ends;
+        int setAnimationInProgress(int previous,int[] ids){starts++;return 42;}
+        void onAnimationFinish(int index){check(index==42);ends++;}
+    }
+    static class BaseFragment {
+        NotificationCenter center=new NotificationCenter();
+        NotificationCenter getNotificationCenter(){return center;}
+    }
+    static class ChatActivity extends BaseFragment {}
+    boolean predictiveBackInProgress=true,isSheet,isLayersLayout,inPreviewMode;
+    boolean isHardwareAccelerated(){return true;}
+    int LAYER_TYPE_HARDWARE=2, layers;
+    SwipeLayer containerView=this;
+    void setLayerType(int type,Object paint){layers++;}
+    NotificationCenter chatSwipeCenter;
+    int chatSwipeIndex;
+    void completeSlide(boolean cancel){check(chatSwipeCenter!=null);if(cancel) return;}
+    static void check(boolean ok){if(!ok)throw new AssertionError();}
+    METHODS
+    void test(int style,boolean cancel){
+        NekoConfig.predictiveBackAnimationStyle=style;
+        ChatActivity chat=new ChatActivity();
+        prepareSwipeLayer(chat);prepareSwipeLayer(chat);
+        check(layers==0 && chat.center.starts==1 && chat.center.ends==0);
+        onSlideAnimationEnd(cancel);finishChatSwipe();
+        check(chatSwipeCenter==null && chat.center.ends==1);
+        prepareSwipeLayer(new BaseFragment());
+        NavigationHeaderButtons.enabled=false;prepareSwipeLayer(chat);NavigationHeaderButtons.enabled=true;
+        predictiveBackInProgress=false;prepareSwipeLayer(chat);
+        check(layers==3 && chat.center.starts==1);
+    }
+    public static void main(String[] args){new SwipeLayer().test(1,true);new SwipeLayer().test(2,false);}
+}
+""".replace('METHODS', code.replace('org.telegram.ui.Components.NavigationHeaderButtons', 'NavigationHeaderButtons')))
+
     def test_slide_occlusion(self):
         src = (ROOT / 'org/telegram/ui/ActionBar/ActionBarLayout.java').read_text()
         code = method(src, 'private static boolean coversSlide(') + method(src, 'private void clipBehindChat(')
         run_java(self, 'SlideClip', """
 public class SlideClip {
     static final int VISIBLE=0;
-    static class NekoConfig { static int ANIMATION_STYLE_IOS=1, openAnimationStyle=1, closeAnimationStyle=1; }
+    static class NekoConfig { static int ANIMATION_STYLE_IOS=1, openAnimationStyle=1, closeAnimationStyle=1, predictiveBackAnimationStyle=1; }
     static class Rect { boolean contains(int l,int t,int r,int b){return true;} }
     static class Outline {
         void setEmpty(){} boolean getRect(Rect r){return true;} float getRadius(){return 94;}
@@ -193,6 +244,7 @@ public class SlideClip {
     boolean transitionAnimationInProgress=true,isSheet,isLayersLayout,inPreviewMode,transitionAnimationPreviewMode,
             m3PredictiveActive,predictiveBackInProgress;
     BaseFragment newFragment,oldFragment;
+    BaseFragment getLastFragment(){return newFragment;}
     View containerView=new View(),containerViewBack=new View();
     Rect slideClip=new Rect(); Outline slideOutline=new Outline();
     METHODS
@@ -212,7 +264,17 @@ public class SlideClip {
         front.alpha=.9f;expect(rear,0);front.alpha=1;
         page.chat.wallpaper=false;expect(rear,0);page.chat.wallpaper=true;
         page.chat.clipped=true;expect(rear,0);page.chat.clipped=false;
-        predictiveBackInProgress=true;expect(rear,0);predictiveBackInProgress=false;
+        predictiveBackInProgress=true;expect(rear,0);
+        if(opening){
+            transitionAnimationInProgress=false;onOpenAnimationEndRunnable=null;m3PredictiveActive=true;
+            front.rounded=true;expect(front,0);expect(rear,397);
+            front.x=600;expect(rear,696);
+            page.chat.wallpaper=false;expect(rear,0);page.chat.wallpaper=true;
+            NekoConfig.predictiveBackAnimationStyle=2;expect(rear,0);NekoConfig.predictiveBackAnimationStyle=1;
+            m3PredictiveActive=false;expect(rear,0);
+            transitionAnimationInProgress=true;onOpenAnimationEndRunnable=page;
+        }
+        predictiveBackInProgress=false;
         front.x=-1;expect(rear,0);front.x=1263;expect(rear,0);
         front.x=100;currentAnimation=page;expect(rear,0);
     }

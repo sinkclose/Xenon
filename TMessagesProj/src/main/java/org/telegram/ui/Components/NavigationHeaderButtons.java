@@ -27,6 +27,7 @@ import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.MainTabsActivity;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
+import org.telegram.ui.Components.blur3.DownscaleScrollableNoiseSuppressor;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.LiquidGlassInputGroup;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
@@ -55,6 +56,7 @@ public final class NavigationHeaderButtons {
     private final ArrayList<View> trailingActions = new ArrayList<>();
     private static final float FOREGROUND_BLUR_STEP_DP = .5f;
     private final RenderEffect[] foregroundBlurs = new RenderEffect[21];
+    private final RenderEffect[] reducedBlurs = new RenderEffect[21];
     private final Runnable onUnionReady = this::invalidateHost;
     private final Group[] groups = new Group[2];
     private final BlurredBackgroundDrawable[] members = new BlurredBackgroundDrawable[2];
@@ -75,6 +77,60 @@ public final class NavigationHeaderButtons {
     private float dialogsTitleAlpha = 1f;
     private boolean recording, enabled, animate, nativeChatControls;
 
+    // Keep the original display list for sharp frames and outgoing controls.
+    // Only the temporary large-radius blur needs an offscreen target at half size.
+    private final class ForegroundBlur {
+        private RenderNode reduced;
+        private int lastStep = -1;
+        private boolean wasReduced;
+
+        void draw(Canvas canvas, RenderNode pixels, float alpha, int step) {
+            float radius = AndroidUtilities.dpf2(step * FOREGROUND_BLUR_STEP_DP);
+            boolean reduce = NekoConfig.ios27LiquidGlass && radius >= 6f;
+            RenderNode target = pixels;
+            if (reduce) {
+                if (reduced == null) {
+                    reduced = new RenderNode("NavigationForegroundBlur");
+                    reduced.setPivotX(0f);
+                    reduced.setPivotY(0f);
+                    reduced.setScaleX(2f);
+                    reduced.setScaleY(2f);
+                }
+                if (!wasReduced) {
+                    pixels.setRenderEffect(null);
+                    pixels.setAlpha(1f);
+                }
+                int left = pixels.getLeft(), top = pixels.getTop();
+                int width = (pixels.getWidth() + 1) / 2, height = (pixels.getHeight() + 1) / 2;
+                if (reduced.setPosition(left, top, left + width, top + height) || !reduced.hasDisplayList()) {
+                    Canvas recording = reduced.beginRecording();
+                    try {
+                        recording.scale(.5f, .5f);
+                        recording.translate(-left, -top);
+                        recording.drawRenderNode(pixels);
+                    } finally {
+                        reduced.endRecording();
+                    }
+                }
+                target = reduced;
+            }
+            if (step != lastStep || reduce != wasReduced) {
+                target.setRenderEffect(foregroundBlurEffect(step, radius, reduce));
+                lastStep = step;
+                wasReduced = reduce;
+            }
+            target.setAlpha(alpha);
+            canvas.drawRenderNode(target);
+        }
+
+        void release() {
+            if (reduced != null) reduced.discardDisplayList();
+            reduced = null;
+            lastStep = -1;
+            wasReduced = false;
+        }
+    }
+
     private final class ChatTitle {
         final ActionBar bar;
         final RenderNode pixels = new RenderNode("NavigationChatTitle");
@@ -87,7 +143,7 @@ public final class NavigationHeaderButtons {
         final HeaderButtonSpring visibility = new HeaderButtonSpring(0);
         final HeaderButtonPulse pulse = new HeaderButtonPulse();
         float x, y;
-        int blurStep = -1;
+        final ForegroundBlur blur = new ForegroundBlur();
         boolean initialized;
         BlurredBackgroundDrawable glass;
 
@@ -135,13 +191,7 @@ public final class NavigationHeaderButtons {
         void draw(Canvas canvas) {
             if (visibility.value <= .001f) return;
             float progress = clamp(visibility.value);
-            int step = foregroundBlurStep(visibility.value);
-            if (blurStep != step) {
-                pixels.setRenderEffect(foregroundBlurEffect(step));
-                blurStep = step;
-            }
             surface.setAlpha(progress);
-            pixels.setAlpha(progress * progress);
             int save = canvas.save();
             canvas.translate(x, y);
             canvas.concat(barTransform);
@@ -173,11 +223,12 @@ public final class NavigationHeaderButtons {
             canvas.restoreToCount(glassSave);
             float foregroundScale = HeaderButtonGroupMotion.foregroundScale(visibility.value, animate);
             canvas.scale(shellScaleX * foregroundScale, shellScaleY * foregroundScale, centerX, centerY);
-            if (pixels.hasDisplayList()) canvas.drawRenderNode(pixels);
+            if (pixels.hasDisplayList()) blur.draw(canvas, pixels, progress * progress, foregroundBlurStep(visibility.value));
             canvas.restoreToCount(save);
         }
 
         void release() {
+            blur.release();
             pixels.discardDisplayList();
             surface.discardDisplayList();
         }
@@ -187,7 +238,7 @@ public final class NavigationHeaderButtons {
         final RenderNode pixels = new RenderNode("RetainedHeaderForeground");
         View action;
         ViewGroup bar;
-        float lastBlur = -1;
+        final ForegroundBlur blur = new ForegroundBlur();
         final HeaderButtonGroupMotion.Layer motion;
         final LiquidPressAnimationSuppressor pressless = new LiquidPressAnimationSuppressor();
         Icon(HeaderButtonGroupMotion.Layer motion) { this.motion = motion; }
@@ -213,23 +264,23 @@ public final class NavigationHeaderButtons {
             record();
             if (!pixels.hasDisplayList()) return;
             float p = motion.visibility.value;
-            int step = foregroundBlurStep(p);
-            float blur = AndroidUtilities.dpf2(step * FOREGROUND_BLUR_STEP_DP);
-            if (lastBlur != blur) {
-                pixels.setRenderEffect(foregroundBlurEffect(step));
-                lastBlur = blur;
-            }
-            pixels.setAlpha(groupAlpha * clamp(p));
             int save = canvas.save();
             canvas.translate(left, 0);
             float scale = HeaderButtonGroupMotion.foregroundScale(p, animate);
             canvas.scale(scale, scale, motion.width / 2, AndroidUtilities.dp(22));
             canvas.translate(-AndroidUtilities.dp(32), -AndroidUtilities.dp(32));
-            canvas.drawRenderNode(pixels);
+            blur.draw(canvas, pixels, groupAlpha * clamp(p), foregroundBlurStep(p));
             canvas.restoreToCount(save);
         }
 
-        void release() { pressless.restore(); action = null; bar = null; pixels.setRenderEffect(null); pixels.discardDisplayList(); }
+        void release() {
+            pressless.restore();
+            action = null;
+            bar = null;
+            blur.release();
+            pixels.setRenderEffect(null);
+            pixels.discardDisplayList();
+        }
     }
 
     private static final java.util.WeakHashMap<ActionBarLayout,java.lang.ref.WeakReference<NavigationHeaderButtons>> owners=new java.util.WeakHashMap<>();
@@ -492,13 +543,14 @@ public final class NavigationHeaderButtons {
         return Math.round(HeaderButtonGroupMotion.foregroundBlur(visibility, 1f, animate) / FOREGROUND_BLUR_STEP_DP);
     }
 
-    private RenderEffect foregroundBlurEffect(int step) {
+    private RenderEffect foregroundBlurEffect(int step, float radius, boolean reduce) {
         if (step == 0) return null;
-        if (foregroundBlurs[step] == null) {
-            float radius = AndroidUtilities.dpf2(step * FOREGROUND_BLUR_STEP_DP);
-            foregroundBlurs[step] = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.DECAL);
+        RenderEffect[] cache = reduce ? reducedBlurs : foregroundBlurs;
+        if (cache[step] == null) {
+            if (reduce) radius = DownscaleScrollableNoiseSuppressor.downscaleRadius(radius, 2f);
+            cache[step] = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.DECAL);
         }
-        return foregroundBlurs[step];
+        return cache[step];
     }
 
     private static float clamp(float x) { return Math.max(0, Math.min(1, x)); }

@@ -73,6 +73,8 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.ImageLoader;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.LiteMode;
+import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.utils.ViewOutlineProviderImpl;
@@ -1448,9 +1450,12 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         }
 
         final int restoreCount = canvas.save();
-        if (!isTransitionAnimationInProgress() && !inPreviewMode) {
+        boolean transitioning = isTransitionAnimationInProgress();
+        if (!transitioning && !inPreviewMode) {
             canvas.clipRect(clipLeft, 0, clipRight, getHeight());
-        } else if (Build.VERSION.SDK_INT >= 31 && canvas.isHardwareAccelerated() && NekoConfig.ios27LiquidGlass) {
+        }
+        if ((transitioning || m3PredictiveActive) && Build.VERSION.SDK_INT >= 31
+                && canvas.isHardwareAccelerated() && NekoConfig.ios27LiquidGlass) {
             clipBehindChat(canvas, child);
         }
         if ((inPreviewMode || transitionAnimationPreviewMode) && child == containerView) {
@@ -1586,7 +1591,49 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         delegate = INavigationLayoutDelegate;
     }
 
+    private NotificationCenter chatSwipeCenter;
+    private int chatSwipeIndex;
+
+    private boolean useSharedChatSwipe(BaseFragment page) {
+        return Build.VERSION.SDK_INT >= 34 && predictiveBackInProgress
+                && (NekoConfig.predictiveBackAnimationStyle == NekoConfig.ANIMATION_STYLE_IOS
+                    || NekoConfig.predictiveBackAnimationStyle == NekoConfig.ANIMATION_STYLE_AOSP)
+                && page instanceof ChatActivity && !isSheet && !isLayersLayout && !inPreviewMode
+                && isHardwareAccelerated() && NekoConfig.ios27LiquidGlass && SharedConfig.chatBlurEnabled()
+                && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS)
+                && org.telegram.ui.Components.NavigationHeaderButtons.modeEnabled();
+    }
+
+    private void prepareSwipeLayer(BaseFragment currentFragment) {
+        if (useSharedChatSwipe(currentFragment)) {
+            // NavigationHeaderButtons already composites the moving pages.
+            // Avoid a second full-screen layer and pause media as on normal close.
+            if (chatSwipeCenter == null) {
+                chatSwipeCenter = currentFragment.getNotificationCenter();
+                chatSwipeIndex = chatSwipeCenter.setAnimationInProgress(0, null);
+            }
+        } else {
+            containerView.setLayerType(LAYER_TYPE_HARDWARE, null);
+        }
+    }
+
+    private void finishChatSwipe() {
+        if (chatSwipeCenter == null) return;
+        NotificationCenter center = chatSwipeCenter;
+        chatSwipeCenter = null;
+        center.onAnimationFinish(chatSwipeIndex);
+    }
+
     public void onSlideAnimationEnd(final boolean backAnimation) {
+        try {
+            completeSlide(backAnimation);
+        } finally {
+            // Deliver deferred updates only once the visible page has settled.
+            finishChatSwipe();
+        }
+    }
+
+    private void completeSlide(boolean backAnimation) {
         if (!backAnimation) {
             if (fragmentsStack.size() < 2) {
                 checkBlackScreen("onSlideAnimationEnd exit");
@@ -1728,9 +1775,8 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             presentingFragmentDescriptions = lastFragment.getThemeDescriptions();
         }
 
-        containerView.setLayerType(LAYER_TYPE_HARDWARE, null);
-
         BaseFragment currentFragment = fragmentsStack.get(fragmentsStack.size() - 1);
+        prepareSwipeLayer(currentFragment);
         currentFragment.prepareFragmentToSlide(true, true);
         lastFragment.prepareFragmentToSlide(false, true);
         if (!predictiveBackInProgress && !m3PredictiveActive) {
@@ -2177,6 +2223,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         animationInProgress = false;
         startedTracking = false;
         m3PredictiveActive = false;
+        finishChatSwipe();
     }
 
     @Override
@@ -2302,19 +2349,26 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                 && view.getAnimation() == null && !view.getClipBounds(clip);
     }
 
-    // The regular iOS transition translates both pages and invalidates this
-    // parent on each step. Clip only the rear page, before recording it into
-    // the shared navigation backdrop. Keep the whole rounded corner visible.
+    // Both iOS slides invalidate the parent on each step. During predictive
+    // back the containers stay in their original order until the gesture commits.
     private void clipBehindChat(Canvas canvas, View child) {
-        boolean opening = onOpenAnimationEndRunnable != null;
-        if (!transitionAnimationInProgress || currentAnimation != null || isSheet || isLayersLayout || inPreviewMode
-                || transitionAnimationPreviewMode || m3PredictiveActive || predictiveBackInProgress
-                || opening == (onCloseAnimationEndRunnable != null)
-                || (opening ? NekoConfig.openAnimationStyle : NekoConfig.closeAnimationStyle) != NekoConfig.ANIMATION_STYLE_IOS
-                || child != (opening ? containerViewBack : containerView)) return;
-        BaseFragment page = opening ? newFragment : oldFragment;
+        if (currentAnimation != null || isSheet || isLayersLayout || inPreviewMode || transitionAnimationPreviewMode) return;
+        BaseFragment page;
+        View front;
+        if (predictiveBackInProgress || m3PredictiveActive) {
+            if (!predictiveBackInProgress || !m3PredictiveActive || child != containerViewBack
+                    || NekoConfig.predictiveBackAnimationStyle != NekoConfig.ANIMATION_STYLE_IOS) return;
+            page = getLastFragment();
+            front = containerView;
+        } else {
+            boolean opening = onOpenAnimationEndRunnable != null;
+            if (!transitionAnimationInProgress || opening == (onCloseAnimationEndRunnable != null)
+                    || (opening ? NekoConfig.openAnimationStyle : NekoConfig.closeAnimationStyle) != NekoConfig.ANIMATION_STYLE_IOS
+                    || child != (opening ? containerViewBack : containerView)) return;
+            page = opening ? newFragment : oldFragment;
+            front = opening ? containerView : containerViewBack;
+        }
         if (!(page instanceof ChatActivity)) return;
-        View front = opening ? containerView : containerViewBack;
         org.telegram.ui.Components.SizeNotifierFrameLayout chat = ((ChatActivity) page).getContentView();
         int w = getWidth(), h = getHeight();
         if (!coversSlide(front, w, h, slideClip) || front.getX() < 0f || front.getX() >= w
@@ -3553,6 +3607,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
     }
 
     public void removeAllFragments() {
+        finishChatSwipe();
         endSlideRows();
         for (int a = 0; a < fragmentsStack.size(); a++) {
             removeFragmentFromStackInternal(fragmentsStack.get(a), false);
@@ -4144,6 +4199,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
 
     @Override
     protected void onDetachedFromWindow() {
+        finishChatSwipe();
         endSlideRows();
         pageSnow.attach(null);
         super.onDetachedFromWindow();

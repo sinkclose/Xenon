@@ -7,12 +7,75 @@ from test_glass_chat_refresh import run_java
 
 
 class ChatOpeningPerformanceTest(unittest.TestCase):
+    def test_header_blur_preserves_bounds_and_returns_to_sharp_source(self):
+        src = (ROOT / 'org/telegram/ui/Components/NavigationHeaderButtons.java').read_text()
+        code = method(src, 'private final class ForegroundBlur') + method(src, 'private RenderEffect foregroundBlurEffect(')
+        run_java(self, 'TitleBlur', """
+public class TitleBlur {
+    static void check(boolean ok){if(!ok)throw new AssertionError();}
+    static class NekoConfig { static boolean ios27LiquidGlass=true; }
+    static class AndroidUtilities { static float dpf2(float dp){return dp*3;} }
+    static class DownscaleScrollableNoiseSuppressor { static float downscaleRadius(float r,float s){return r/s;} }
+    static class Shader { static class TileMode { static int DECAL=0; } }
+    static class RenderEffect {
+        float radius;
+        static RenderEffect createBlurEffect(float x,float y,int mode){
+            RenderEffect e=new RenderEffect();e.radius=x;return e;
+        }
+    }
+    static class Canvas {
+        RenderNode node;float sx,sy,tx,ty;
+        void drawRenderNode(RenderNode n){node=n;}
+        void scale(float x,float y){sx=x;sy=y;}
+        void translate(float x,float y){tx=x;ty=y;}
+    }
+    static class RenderNode {
+        int l,t,w,h,records;float sx,sy,px,py,alpha;
+        RenderEffect effect; Canvas recording;
+        RenderNode(String name){}
+        int getLeft(){return l;} int getTop(){return t;}
+        int getWidth(){return w;} int getHeight(){return h;}
+        void setPivotX(float x){px=x;} void setPivotY(float y){py=y;}
+        void setScaleX(float x){sx=x;} void setScaleY(float y){sy=y;}
+        void setRenderEffect(RenderEffect e){effect=e;}
+        void setAlpha(float a){alpha=a;}
+        boolean setPosition(int x,int y,int r,int b){
+            boolean changed=x!=l || y!=t || r!=l+w || b!=t+h;
+            l=x;t=y;w=r-x;h=b-y;return changed;
+        }
+        boolean hasDisplayList(){return recording!=null;}
+        Canvas beginRecording(){records++;return recording=new Canvas();}
+        void endRecording(){} void discardDisplayList(){recording=null;}
+    }
+    float FOREGROUND_BLUR_STEP_DP=.5f;
+    RenderEffect[] foregroundBlurs=new RenderEffect[21],reducedBlurs=new RenderEffect[21];
+    METHODS
+    void test(){
+        ForegroundBlur blur=new ForegroundBlur();Canvas out=new Canvas();
+        RenderNode src=new RenderNode("title");src.setPosition(-30,20,1205,471);
+        blur.draw(out,src,.8f,2);check(out.node==src && src.effect.radius==3);
+        blur.draw(out,src,.4f,8);RenderNode low=out.node;
+        check(low!=src && low.w==618 && low.h==226 && low.l==-30 && low.t==20);
+        check(low.recording.node==src && low.recording.tx==30 && low.recording.ty==-20);
+        check(low.recording.sx*low.sx==1 && low.recording.sy*low.sy==1);
+        check(low.alpha==.4f && low.effect.radius==6 && src.alpha==1 && src.effect==null);
+        blur.draw(out,src,.3f,9);check(low.records==1);
+        src.setPosition(0,0,323,323);blur.draw(out,src,.2f,9);
+        check(low.records==2 && low.w==162 && low.h==162 && low.recording.tx==0);
+        blur.draw(out,src,1,0);check(out.node==src && src.effect==null && src.alpha==1);
+        NekoConfig.ios27LiquidGlass=false;blur.draw(out,src,.4f,8);
+        check(out.node==src && src.effect.radius==12);
+        blur.release();check(!low.hasDisplayList());
+    }
+    public static void main(String[] args){new TitleBlur().test();}
+}
+""".replace('METHODS', code))
+
     def test_shader_cache_misses_never_compile_on_the_caller(self):
         source = (ROOT / 'org/telegram/ui/Components/blur3/GlassShaderCache.java').read_text()
         imports = '\n'.join(re.findall(r'^import java\..*;', source, re.M))
-        source = re.sub(r'^(?:package|import) .*;\n', '', source, flags=re.M)
-        source = re.sub(r'@RequiresApi\([^\n]*\)\n', '', source)
-        source = source.replace('public final class GlassShaderCache', 'static final class GlassShaderCache')
+        worker = source[source.index('private static final ThreadPoolExecutor worker ='):source.index('static void prewarm(')]
+        source = 'static final class GlassShaderCache {' + worker + method(source, 'private static final class Pool<T>') + '}'
         harness = r'''
 IMPORTS
 public class CacheHarness {
@@ -34,10 +97,6 @@ public class CacheHarness {
         static void runOnUIThread(Runnable r) { ui.add(r); }
     }
     static class FileLog { static void e(Throwable t) {} }
-    static class R { static class raw {
-        static int liquid_glass_shader=1, liquid_glass_shader_advanced=2,
-            prism_glass_shader=3, prism_glass_shader_advanced=4, liquid_glass_highlight=5;
-    } }
     CACHE
     interface Condition { boolean get(); }
     static void await(Condition c) throws Exception {
@@ -49,7 +108,7 @@ public class CacheHarness {
     }
     public static void main(String[] args) throws Exception {
         try {
-            GlassShaderCache.Pool p = new GlassShaderCache.Pool(() -> "blocked", 2);
+            GlassShaderCache.Pool<RuntimeShader> p = new GlassShaderCache.Pool<>(() -> "blocked", RuntimeShader::new, 2);
             int[] callbacks = {0}; Runnable ready = () -> callbacks[0]++;
             check(p.acquire(ready) == null);
             check(p.acquire(ready) == null); // one callback per consumer
@@ -60,7 +119,7 @@ public class CacheHarness {
             check(callbacks[0] == 1);
             RuntimeShader a = p.acquire(null), b = p.acquire(null);
             check(a != null && b != null && a != b); // mutable uniforms never shared
-            GlassShaderCache.Pool failed = new GlassShaderCache.Pool(() -> "bad", 1);
+            GlassShaderCache.Pool<RuntimeShader> failed = new GlassShaderCache.Pool<>(() -> "bad", RuntimeShader::new, 1);
             check(failed.acquire(ready) == null);
             await(failed::hasFailed);
             await(() -> !ui.isEmpty());
@@ -103,7 +162,8 @@ public class SpringHarness {
     }
     static class Effect {
         View host; Paint glowPaint = new Paint();
-        SpringAnimation press, returnX, returnY;
+        SpringAnimation press, returnX, returnY, glowAnimation, dissipationAnimation;
+        float glowProgress, dissipationProgress; boolean glowReleased;
         float progress, offsetX, offsetY; int pointerId=-1;
         float pressDamping=.5f,pressStiffness=300f;
         boolean releasePending; long minimumPressDuration;
@@ -117,7 +177,8 @@ public class SpringHarness {
         for (int i=0; i<effects.length; i++) { effects[i]=new Effect(host); effects[i].reset(); }
         check(SpringAnimation.creations == 0 && host.invalidations == 0);
         Effect active=effects[0]; active.ensureSprings(); active.ensureSprings();
-        check(SpringAnimation.creations == 3);
+        check(SpringAnimation.creations == 5);
+        check(active.glowAnimation != null && active.dissipationAnimation != null);
         active.progress=.5f; active.reset();
         check(host.invalidations == 1 && active.progress == 0);
         active.reset(); check(host.invalidations == 1);

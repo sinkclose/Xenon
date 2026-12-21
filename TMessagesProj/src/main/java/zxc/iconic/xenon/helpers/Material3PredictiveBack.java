@@ -366,8 +366,8 @@ public final class Material3PredictiveBack {
             cv.setOutlineProvider(outlineProvider);
             cv.setClipToOutline(true);
 
-            // Promote leaving screen to HW layer
-            cv.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+            // ActionBarLayout.prepareForMoving already selects the outgoing layer.
+            // Keep its choice when the glass header composites the whole scene.
 
             // Translating cvb's children leaves the parent in place; paint it with the entering
             // fragment's own background so the gap matches it, then overlay a black scrim.
