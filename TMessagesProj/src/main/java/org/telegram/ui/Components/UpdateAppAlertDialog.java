@@ -40,6 +40,8 @@ import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
 
 public class UpdateAppAlertDialog extends BottomSheet {
 
+    private static final int ACTIONS_HEIGHT_DP = 130;
+
     private TLRPC.TL_help_appUpdate appUpdate;
     private int accountNum;
     private Runnable onDownloadClickListener;
@@ -232,7 +234,7 @@ public class UpdateAppAlertDialog extends BottomSheet {
         scrollView.setWillNotDraw(false);
         scrollView.setClipToPadding(false);
         scrollView.setVerticalScrollBarEnabled(false);
-        container.addView(scrollView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.LEFT | Gravity.TOP, 0, 0, 0, 130));
+        container.addView(scrollView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.LEFT | Gravity.TOP, 0, 0, 0, ACTIONS_HEIGHT_DP));
 
         linearLayout = new LinearLayout(context);
         linearLayout.setOrientation(LinearLayout.VERTICAL);
@@ -286,12 +288,16 @@ public class UpdateAppAlertDialog extends BottomSheet {
         linearLayout.addView(changelogTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 23, 15, 23, 0));
 
         FrameLayout.LayoutParams frameLayoutParams = new FrameLayout.LayoutParams(LayoutHelper.MATCH_PARENT, AndroidUtilities.getShadowHeight(), Gravity.BOTTOM | Gravity.LEFT);
-        frameLayoutParams.bottomMargin = AndroidUtilities.dp(130);
+        frameLayoutParams.bottomMargin = AndroidUtilities.dp(ACTIONS_HEIGHT_DP);
         shadow = new View(context);
         shadow.setBackgroundColor(Theme.getColor(Theme.key_dialogShadowLine));
         shadow.setAlpha(0.0f);
         shadow.setTag(1);
         container.addView(shadow, frameLayoutParams);
+
+        // SheetButtonGlass disables clipping on the buttons' parent. Keep the scroll view outside it.
+        FrameLayout actions = new FrameLayout(context);
+        container.addView(actions, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, ACTIONS_HEIGHT_DP, Gravity.BOTTOM));
 
         ButtonWithCounterView doneButton = downloadButton = new ButtonWithCounterView(context, null).setRound();
         doneButton.setText(LocaleController.formatString(R.string.AppUpdateDownloadNow), false);
@@ -305,12 +311,12 @@ public class UpdateAppAlertDialog extends BottomSheet {
             }
             dismiss();
         });
-        container.addView(doneButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.FILL_HORIZONTAL | Gravity.BOTTOM, 20, 0, 20, 48 + 4 + 8));
+        actions.addView(doneButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.FILL_HORIZONTAL | Gravity.BOTTOM, 20, 0, 20, 48 + 4 + 8));
 
         ButtonWithCounterView scheduleButton = new ButtonWithCounterView(context, false, null).setRound();
         scheduleButton.setText(LocaleController.getString(R.string.AppUpdateRemindMeLater), false);
         scheduleButton.setOnClickListener(v -> dismiss());
-        container.addView(scheduleButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.FILL_HORIZONTAL | Gravity.BOTTOM, 20, 4, 20, 8));
+        actions.addView(scheduleButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.FILL_HORIZONTAL | Gravity.BOTTOM, 20, 4, 20, 8));
     }
 
     public void bindUpdateDownload() {
