@@ -46,7 +46,6 @@ import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.FragmentFloatingButton;
 import org.telegram.ui.Components.LayoutHelper;
-import org.telegram.ui.Components.ProfileTouchTrace;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UpdateAppAlertDialog;
@@ -96,7 +95,6 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity implements Fa
 
     private final int commitRow = rowId++;
     private final int logoMusicRow = rowId++;
-    private final int profileTraceRow = rowId++;
     private static final int REQUEST_LOGO_AUDIO = 9821;
     private boolean musicPermissionPending, ownsMusicCapture;
     private boolean musicStartPending;
@@ -389,40 +387,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity implements Fa
         items.add(UItem.asButton(forceUpdateRow, R.drawable.msg_download, LocaleController.getString(R.string.ForceUpdate)).slug("forceUpdate"));
         items.add(UItem.asShadow(null));
 
-        items.add(UItem.asButton(profileTraceRow, LocaleController.getString(R.string.ProfileTouchDiagnostics)));
         items.add(TextDetailSettingsCellFactory.of(commitRow, "Build commit", BuildConfig.GIT_COMMIT_SHORT));
-    }
-
-    private void showProfileTrace() {
-        var activity = getParentActivity();
-        if (activity == null) return;
-        var dialog = new org.telegram.ui.ActionBar.AlertDialog.Builder(activity);
-        dialog.setTitle(LocaleController.getString(R.string.ProfileTouchDiagnostics));
-        String trace = ProfileTouchTrace.report();
-        if (!trace.isEmpty()) {
-            String report = "Xenon " + BuildConfig.GIT_COMMIT_SHORT + " / API " + android.os.Build.VERSION.SDK_INT
-                    + "\n" + trace;
-            dialog.setMessage(report);
-            dialog.setPositiveButton(LocaleController.getString(R.string.Copy), (d, w) -> {
-                if (AndroidUtilities.addToClipboard(report)) {
-                    ProfileTouchTrace.clear();
-                    Toast.makeText(activity, LocaleController.getString(R.string.TextCopied), Toast.LENGTH_SHORT).show();
-                }
-            });
-        } else if (ProfileTouchTrace.active()) {
-            dialog.setMessage(LocaleController.getString(R.string.ProfileTouchRecording));
-        } else {
-            dialog.setMessage(LocaleController.getString(R.string.ProfileTouchHint));
-            dialog.setPositiveButton(LocaleController.getString(R.string.Start), (d, w) -> {
-                ProfileTouchTrace.start();
-                Toast.makeText(activity, LocaleController.getString(R.string.ProfileTouchRecording), Toast.LENGTH_LONG).show();
-            });
-        }
-        if (!trace.isEmpty() || ProfileTouchTrace.active()) {
-            dialog.setNeutralButton(LocaleController.getString(R.string.Clear), (d, w) -> ProfileTouchTrace.clear());
-        }
-        dialog.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
-        showDialog(dialog.create());
     }
 
     @Override
@@ -436,8 +401,6 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity implements Fa
         var id = item.id;
         if (id == logoMusicRow) {
             toggleMusicCapture();
-        } else if (id == profileTraceRow) {
-            showProfileTrace();
         } else if (id == chatRow) {
             presentFragment(new NekoChatSettingsActivity());
         } else if (id == generalRow) {
