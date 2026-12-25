@@ -189,14 +189,14 @@ public class BlurredBackgroundDrawableViewFactory {
         }
 
         if (viewPositionWatcher != null && parent != null && view != null) {
-            final WeakReference<View> viewInstance = new WeakReference<>(view);
+            final WeakReference<BlurredBackgroundDrawable> drawableInstance = new WeakReference<>(drawable);
             viewPositionWatcher.subscribe(view, parent, (v, pos) -> {
-                drawable.setSourceOffset(pos.left, pos.top);
-                final View viewR = viewInstance.get();
-                if (viewR != null) {
-                    viewR.invalidate();
+                final BlurredBackgroundDrawable current = drawableInstance.get();
+                if (current != null) {
+                    current.setSourceOffset(pos.left, pos.top);
+                    v.invalidate();
                 }
-            }, multiwindow);
+            }, multiwindow, drawable);
         }
 
         if (linkedDrawables != null) {

@@ -1656,6 +1656,14 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
     }
 
+    @Override
+    public void prepareFragmentToSlide(boolean topFragment, boolean beginSlide, boolean directPredictive) {
+        final BaseFragment fragment = getCurrentVisibleFragment();
+        if (fragment != null) {
+            fragment.prepareFragmentToSlide(topFragment, beginSlide, directPredictive);
+        }
+    }
+
 
     private HintView2 accountSwitchHint;
     private boolean accountSwitchHintShown;

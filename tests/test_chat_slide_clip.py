@@ -9,7 +9,9 @@ class ChatSlideClipTest(unittest.TestCase):
     def test_share_only_idle_rows_and_release_owned_layer(self):
         src = (ROOT / 'org/telegram/ui/ActionBar/ActionBarLayout.java').read_text()
         dialogs = (ROOT / 'org/telegram/ui/DialogsActivity.java').read_text()
-        code = method(src, 'private void beginSlideRows(') + method(src, 'private void endSlideRows(')
+        code = (method(src, 'private void beginSlideRows(boolean open)')
+                + method(src, 'private void beginSlideRows(BaseFragment front, BaseFragment rear)')
+                + method(src, 'private void endSlideRows('))
         rows = method(dialogs, 'public View getStationaryRowsForChatSlide(')
         code += method(src, 'private void finishChatOpenRipple(').replace('DialogsActivity.DialogsRecyclerView', 'DialogsRecyclerView')
         ripple = method(dialogs, 'public void finishTapRipple(').replace('android.util.StateSet.NOTHING', 'new int[0]')
@@ -187,6 +189,8 @@ public class SwipeLayer {
     void setLayerType(int type,Object paint){layers++;}
     NotificationCenter chatSwipeCenter;
     int chatSwipeIndex;
+    int releasedRows;
+    void endSlideRows(){releasedRows++;}
     void completeSlide(boolean cancel){check(chatSwipeCenter!=null);if(cancel) return;}
     static void check(boolean ok){if(!ok)throw new AssertionError();}
     METHODS
@@ -196,7 +200,7 @@ public class SwipeLayer {
         prepareSwipeLayer(chat);prepareSwipeLayer(chat);
         check(layers==0 && chat.center.starts==1 && chat.center.ends==0);
         onSlideAnimationEnd(cancel);finishChatSwipe();
-        check(chatSwipeCenter==null && chat.center.ends==1);
+        check(chatSwipeCenter==null && chat.center.ends==1 && releasedRows==1);
         prepareSwipeLayer(new BaseFragment());
         NavigationHeaderButtons.enabled=false;prepareSwipeLayer(chat);NavigationHeaderButtons.enabled=true;
         predictiveBackInProgress=false;prepareSwipeLayer(chat);
@@ -205,6 +209,46 @@ public class SwipeLayer {
     public static void main(String[] args){new SwipeLayer().test(1,true);new SwipeLayer().test(2,false);}
 }
 """.replace('METHODS', code.replace('org.telegram.ui.Components.NavigationHeaderButtons', 'NavigationHeaderButtons')))
+
+    def test_direct_predictive_does_not_prepare_stock_list_effects(self):
+        classes = []
+        for name in ('DialogsActivity','TopicsFragment'):
+            source = (ROOT / f'org/telegram/ui/{name}.java').read_text()
+            code = (method(source, 'public void prepareFragmentToSlide(boolean topFragment, boolean beginSlide)')
+                    + method(source, 'public void prepareFragmentToSlide(boolean topFragment, boolean beginSlide, boolean directPredictive)'))
+            classes.append(f'static class {name} extends State {{ {code} }}')
+        run_java(self, 'DirectPredictiveSlide', r'''
+public class DirectPredictiveSlide {
+    static void check(boolean b){if(!b)throw new AssertionError();}
+    static class State {
+        boolean isSlideBackTransition;
+        Object slideBackTransitionAnimator;
+        float slideFragmentProgress=1;
+        int starts,ends,progressChanges;
+        void setFragmentIsSliding(boolean sliding){if(sliding)starts++;else ends++;}
+        void setSlideTransitionProgress(float p){slideFragmentProgress=p;progressChanges++;}
+        public void prepareFragmentToSlide(boolean top,boolean begin){}
+        public void prepareFragmentToSlide(boolean top,boolean begin,boolean direct){}
+    }
+    CLASSES
+    static void exercise(State s){
+        for(int i=0;i<100;i++){
+            s.prepareFragmentToSlide(false,true,true); // direct iOS/M3
+            check(!s.isSlideBackTransition);
+            s.prepareFragmentToSlide(false,false);
+        }
+        check(s.starts==0 && s.ends==0 && s.progressChanges==0);
+        s.prepareFragmentToSlide(false,true,false); // stock swipe
+        s.prepareFragmentToSlide(false,true,false);
+        check(s.starts==1 && s.isSlideBackTransition);
+        s.slideFragmentProgress=.3f;
+        s.prepareFragmentToSlide(false,false);
+        s.prepareFragmentToSlide(false,false);
+        check(!s.isSlideBackTransition && s.ends==1 && s.progressChanges==1 && s.slideFragmentProgress==1);
+    }
+    public static void main(String[] args){exercise(new DialogsActivity());exercise(new TopicsFragment());}
+}
+'''.replace('CLASSES','\n'.join(classes)))
 
     def test_slide_occlusion(self):
         src = (ROOT / 'org/telegram/ui/ActionBar/ActionBarLayout.java').read_text()

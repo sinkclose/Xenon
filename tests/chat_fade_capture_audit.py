@@ -17,6 +17,7 @@ methods='\n'.join(method(src,s) for s in (
 'private void captureFadeBlur()'))
 harness=r'''
 public class CaptureAudit {
+ static class Trace {static void beginSection(String s){} static void endSection(){}}
  static class Build { static class VERSION { static int SDK_INT=33; } static class VERSION_CODES { static final int S=31,TIRAMISU=33; } }
  static class SystemClock { static long now=1000; static long uptimeMillis(){return now;} }
  static class NekoConfig {
@@ -80,7 +81,7 @@ public class CaptureAudit {
   }
  }
 }
-'''.replace('METHODS',methods).replace('BASELINE',str(len(sys.argv)>1).lower())
+'''.replace('METHODS',methods.replace('android.os.Trace.','Trace.')).replace('BASELINE',str(len(sys.argv)>1).lower())
 with tempfile.TemporaryDirectory(prefix='chat-fade-audit-') as directory:
     p=pathlib.Path(directory)/'CaptureAudit.java'
     p.write_text(harness)

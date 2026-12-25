@@ -40,7 +40,7 @@ public final class IosPredictiveBack {
 
     public static OnBackAnimationCallback createCallback(ActionBarLayout layout, Runnable plainBack, int style) {
         Callback callback = new Callback(layout, plainBack, style);
-        layout.m3PredictiveCallbackCancelRunnable = () -> callback.cancelAndCleanup();
+        layout.predictiveBackFinishRunnable = callback::finishForNavigation;
         return callback;
     }
 
@@ -57,6 +57,7 @@ public final class IosPredictiveBack {
         private boolean attached = false;
         private boolean invoked = false;
         private boolean deferredStart;
+        private boolean interruptedGesture;
         private boolean finishCancel = false;
         private AnimatorSet runningAnim = null;
         private ViewOutlineProvider savedOutlineProvider = null;
@@ -76,6 +77,7 @@ public final class IosPredictiveBack {
         @Override
         public void onBackStarted(BackEvent backEvent) {
             finishPreviousAnimation();
+            interruptedGesture = false;
             invoked = false;
             // A Back key can send a zero-coordinate start followed by invoke
             // without a gesture. Preparing now would resume the previous page,
@@ -83,7 +85,14 @@ public final class IosPredictiveBack {
             int edge = backEvent.getSwipeEdge();
             deferredStart = (edge != BackEvent.EDGE_LEFT && edge != BackEvent.EDGE_RIGHT)
                     || (backEvent.getTouchX() == 0f && backEvent.getTouchY() == 0f);
-            if (!deferredStart) layout.onBackStarted(backEvent.getTouchX(), backEvent.getTouchY());
+            if (!deferredStart) layout.onBackStarted(backEvent.getTouchX(), backEvent.getTouchY(), true);
+        }
+
+        private void finishForNavigation() {
+            // Once invoked, a settle belongs to the committed back. If the finger
+            // is still down, roll back and consume its eventual terminal event.
+            interruptedGesture = !invoked && (attached || layout.predictiveInput || deferredStart);
+            finishPreviousAnimation();
         }
 
         @Override
@@ -104,13 +113,13 @@ public final class IosPredictiveBack {
 
         @Override
         public void onBackProgressed(BackEvent backEvent) {
-            if (invoked) {
+            if (interruptedGesture || invoked || runningAnim != null) {
                 return;
             }
             float rawP = backEvent.getProgress();
             if (deferredStart && rawP > 0f) {
                 deferredStart = false;
-                layout.onBackStarted(backEvent.getTouchX(), backEvent.getTouchY());
+                layout.onBackStarted(backEvent.getTouchX(), backEvent.getTouchY(), true);
             }
             if (!layout.predictiveInput) {
                 return;
@@ -148,6 +157,10 @@ public final class IosPredictiveBack {
 
         @Override
         public void onBackCancelled() {
+            if (interruptedGesture) {
+                interruptedGesture = false;
+                return;
+            }
             deferredStart = false;
             invoked = false;
             if (!attached) {
@@ -163,6 +176,10 @@ public final class IosPredictiveBack {
 
         @Override
         public void onBackInvoked() {
+            if (interruptedGesture) {
+                interruptedGesture = false;
+                return;
+            }
             deferredStart = false;
             invoked = true;
             if (!attached) {
@@ -327,20 +344,6 @@ public final class IosPredictiveBack {
             savedOutlineProvider = null;
             savedBackOutlineProvider = null;
             savedClipBounds = savedBackClipBounds = null;
-        }
-
-        public void cancelAndCleanup() {
-            deferredStart = false;
-            if (runningAnim != null) {
-                runningAnim.removeAllListeners();
-                runningAnim.cancel();
-                runningAnim = null;
-            }
-            if (attached) {
-                finalizeStock(true);
-            } else if (layout.predictiveInput) {
-                undoStockPrep();
-            }
         }
     }
 }

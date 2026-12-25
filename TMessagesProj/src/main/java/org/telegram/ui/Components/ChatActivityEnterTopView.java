@@ -35,7 +35,9 @@ public class ChatActivityEnterTopView extends FrameLayout {
     public void setEditMode(boolean editMode) {
         this.editMode = editMode;
         replyView.setVisibility(editMode ? GONE : VISIBLE);
-        editView.setVisibility(editMode ? VISIBLE : GONE);
+        if (editView != null) {
+            editView.setVisibility(editMode ? VISIBLE : GONE);
+        }
     }
 
     public void setEditSuggestionMode(boolean editMode) {
@@ -43,8 +45,10 @@ public class ChatActivityEnterTopView extends FrameLayout {
         if (editMode) {
             replyView.setVisibility(VISIBLE);
         }
-        editView.buttons[0].setOnlyIconMode(editMode);
-        editView.buttons[1].setOnlyIconMode(editMode);
+        if (editView != null) {
+            editView.buttons[0].setOnlyIconMode(editMode);
+            editView.buttons[1].setOnlyIconMode(editMode);
+        }
     }
 
     public boolean isEditMode() {

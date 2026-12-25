@@ -28,6 +28,7 @@ public class GlassLiveCaptureHarness {
         static boolean isAdvancedGlassEnabled() { return ios27LiquidGlass || useAdvancedLiquidGlass; }
     }
     static class Build { static class VERSION { static int SDK_INT = 33; } }
+    static class Trace { static void beginSection(String name){} static void endSection(){} }
     static class Canvas {
         void save() {} void restore() {} void translate(float x, float y) {}
         void drawRenderNode(RenderNode node) {}
@@ -198,7 +199,7 @@ public class GlassLiveCaptureHarness {
         check(scene.captures == 29, "Only the discarded strip needs to recover");
     }
 }
-'''.replace("CAPTURE_METHOD", capture_method.replace("zxc.iconic.xenon.NekoConfig", "NekoConfig").replace("android.os.Build", "Build")).replace("REGION_METHOD", region_method).replace("COMPOSITION_METHOD", composition_method).replace("CHAT_CAPTURE", draw_list)
+'''.replace("CAPTURE_METHOD", capture_method.replace("zxc.iconic.xenon.NekoConfig", "NekoConfig").replace("android.os.Build", "Build").replace("android.os.Trace", "Trace")).replace("REGION_METHOD", region_method).replace("COMPOSITION_METHOD", composition_method).replace("CHAT_CAPTURE", draw_list)
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "GlassLiveCaptureHarness.java"
             path.write_text(harness)

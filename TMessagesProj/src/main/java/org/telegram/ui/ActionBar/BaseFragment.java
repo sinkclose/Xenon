@@ -428,6 +428,7 @@ public abstract class BaseFragment {
     }
 
     public void clearViews() {
+        glassEngine.clearDrawableRegistrations();
         if (fragmentView != null) {
             ViewGroup parent = (ViewGroup) fragmentView.getParent();
             if (parent != null) {
@@ -486,6 +487,7 @@ public abstract class BaseFragment {
                     }
                 }
                 if (parentLayout != null && parentLayout.getView().getContext() != fragmentView.getContext()) {
+                    glassEngine.clearDrawableRegistrations();
                     fragmentView = null;
                     clearSheets();
                 }
@@ -695,6 +697,7 @@ public abstract class BaseFragment {
                 sheetsStack.remove(i);
             }
         }
+        glassEngine.clearDrawableRegistrations();
     }
 
     public boolean needDelayOpenAnimation() {
@@ -1224,6 +1227,11 @@ public abstract class BaseFragment {
 
     public void prepareFragmentToSlide(boolean topFragment, boolean beginSlide) {
 
+    }
+
+    /** Container-driven predictive styles do not need the stock child slide transforms. */
+    public void prepareFragmentToSlide(boolean topFragment, boolean beginSlide, boolean directPredictive) {
+        prepareFragmentToSlide(topFragment, beginSlide);
     }
 
     public INavigationLayout[] showAsSheet(BaseFragment fragment) {

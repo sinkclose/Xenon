@@ -52,17 +52,8 @@ public final class NativeTabLens {
 
     public boolean draw(Canvas canvas, RectF bounds, Path clip, float lift,
                         Layer background, Layer foreground) {
-        if (failed || bounds.isEmpty()) return false;
+        if (bounds.isEmpty()) return false;
         final boolean atRest = lift == 0f && NekoConfig.ios27LiquidGlass;
-        if (shader == null) {
-            try {
-                shader = new RuntimeShader(SOURCE);
-            } catch (IllegalArgumentException error) {
-                org.telegram.messenger.FileLog.e(error);
-                failed = true;
-                return false;
-            }
-        }
         int pad = (int) Math.ceil(lift == 0 ? 6 * density : 37 * density + bounds.height() * 3.2f / 19f);
         int w = (int) Math.ceil(bounds.width()) + 2 * pad;
         int h = (int) Math.ceil(bounds.height()) + 2 * pad;
@@ -92,6 +83,16 @@ public final class NativeTabLens {
                 canvas.restoreToCount(checkpoint);
             }
             return true;
+        }
+        if (failed) return false;
+        if (shader == null) {
+            try {
+                shader = new RuntimeShader(SOURCE);
+            } catch (IllegalArgumentException error) {
+                org.telegram.messenger.FileLog.e(error);
+                failed = true;
+                return false;
+            }
         }
         float resting = ControlLensMotion.restingWeight(lift);
         boolean blur = resting > 0f;

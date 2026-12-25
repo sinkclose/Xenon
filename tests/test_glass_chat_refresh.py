@@ -127,6 +127,7 @@ public class WallpaperRefreshHarness {
         capture = method(source, "private final IBlur3Capture glassListCapture = new IBlur3Capture()") + ";"
         harness = r'''
 public class ChatGlassRefreshHarness {
+    static class Trace { static void beginSection(String s) {} static void endSection() {} }
     static void check(boolean value) { if (!value) throw new AssertionError(); }
     static class View {
         static final int VISIBLE = 0;
@@ -323,7 +324,7 @@ public class ChatGlassRefreshHarness {
         content.backgroundView = null; wallpaper.draw(canvas, 0, 0, 360, 800); check(canvas.pixels == -1);
     }
 }
-'''.replace("METHODS", methods).replace("WALLPAPER_SOURCE", wallpaper_source).replace("CALLBACK", callback).replace("INVALIDATION_METHOD", invalidate).replace("CAPTURE_SOURCE", capture)
+'''.replace("METHODS", methods.replace("android.os.Trace.", "Trace.")).replace("WALLPAPER_SOURCE", wallpaper_source).replace("CALLBACK", callback).replace("INVALIDATION_METHOD", invalidate).replace("CAPTURE_SOURCE", capture)
         run_java(self, "ChatGlassRefreshHarness", harness)
 
     def test_invalidations_during_capture_survive_to_next_frame(self):
@@ -365,7 +366,7 @@ public class CaptureInvalidationHarness {
         }
     }
 }
-'''.replace("METHODS", methods)
+'''.replace("METHODS", methods.replace("android.os.Trace.", "Trace."))
         run_java(self, "CaptureInvalidationHarness", harness)
 
 

@@ -486,13 +486,17 @@ public class DownscaleScrollableNoiseSuppressor {
 
             sourcePart.lastHash = hash;
 
-            Canvas c = beginRecordingRect(a);
-            c.save();
-            c.translate(-position.left, -position.top);
-
-            capture.capture(c, tmpRectF);
-            c.restore();
-            endRecordingRect();
+            android.os.Trace.beginSection("Glass.recordSource");
+            try {
+                Canvas c = beginRecordingRect(a);
+                c.save();
+                c.translate(-position.left, -position.top);
+                capture.capture(c, tmpRectF);
+                c.restore();
+                endRecordingRect();
+            } finally {
+                android.os.Trace.endSection();
+            }
 
             updatedCount++;
         }

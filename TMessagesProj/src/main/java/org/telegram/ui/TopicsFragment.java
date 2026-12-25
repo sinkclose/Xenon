@@ -3955,14 +3955,30 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
     @Override
     public void prepareFragmentToSlide(boolean topFragment, boolean beginSlide) {
         if (!topFragment && beginSlide) {
-            isSlideBackTransition = true;
-            setFragmentIsSliding(true);
+            if (!isSlideBackTransition) {
+                isSlideBackTransition = true;
+                setFragmentIsSliding(true);
+            }
         } else {
             slideBackTransitionAnimator = null;
-            isSlideBackTransition = false;
-            setFragmentIsSliding(false);
-            setSlideTransitionProgress(1f);
+            if (isSlideBackTransition) {
+                isSlideBackTransition = false;
+                setFragmentIsSliding(false);
+            }
+            if (slideFragmentProgress != 1f) {
+                setSlideTransitionProgress(1f);
+            }
         }
+    }
+
+    @Override
+    public void prepareFragmentToSlide(boolean topFragment, boolean beginSlide, boolean directPredictive) {
+        if (directPredictive && !topFragment && beginSlide) {
+            // The predictive callback moves the whole page. Stock slide padding
+            // and hardware layers would force an extra layout at both ends.
+            return;
+        }
+        prepareFragmentToSlide(topFragment, beginSlide);
     }
 
     private void setFragmentIsSliding(boolean sliding) {

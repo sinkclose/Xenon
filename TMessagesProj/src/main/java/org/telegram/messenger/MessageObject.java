@@ -7124,6 +7124,15 @@ public class MessageObject {
     }
 
     public boolean checkLayout() {
+        android.os.Trace.beginSection("MessageObject.checkLayout");
+        try {
+            return checkLayoutImpl();
+        } finally {
+            android.os.Trace.endSection();
+        }
+    }
+
+    private boolean checkLayoutImpl() {
         if (type != TYPE_TEXT && type != TYPE_EMOJIS && type != TYPE_ARTICLE || messageOwner.peer_id == null || messageText == null || messageText.length() == 0 && !isBotPendingDraft) {
             return false;
         }
@@ -7932,6 +7941,15 @@ public class MessageObject {
     }
 
     public void generateCaption() {
+        android.os.Trace.beginSection("MessageObject.generateCaption");
+        try {
+            generateCaptionImpl();
+        } finally {
+            android.os.Trace.endSection();
+        }
+    }
+
+    private void generateCaptionImpl() {
         if (isRoundVideo()) return;
         final boolean hideLinks = shouldHideLinks();
         if (caption != null &&
@@ -8953,6 +8971,15 @@ public class MessageObject {
     }
 
     private boolean applyEntities() {
+        android.os.Trace.beginSection("MessageObject.applyEntities");
+        try {
+            return applyEntitiesImpl();
+        } finally {
+            android.os.Trace.endSection();
+        }
+    }
+
+    private boolean applyEntitiesImpl() {
         generateLinkDescription();
         spoilLoginCode();
 
@@ -9087,6 +9114,15 @@ public class MessageObject {
     }
 
     public void generateLayout(TLRPC.User fromUser) {
+        android.os.Trace.beginSection("MessageObject.generateLayout");
+        try {
+            generateLayoutImpl(fromUser);
+        } finally {
+            android.os.Trace.endSection();
+        }
+    }
+
+    private void generateLayoutImpl(TLRPC.User fromUser) {
         if (generatedWithClientFont != zxc.iconic.xenon.helpers.ClientFonts.generation()) richLayout = null;
         generatedWithClientFont = zxc.iconic.xenon.helpers.ClientFonts.generation();
         if (type == TYPE_ARTICLE) {

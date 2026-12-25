@@ -3478,6 +3478,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onFragmentDestroy() {
+        AndroidUtilities.cancelRunOnUIThread(prewarmChatMessageCells);
         if (predictiveSearchTarget != null) predictiveSearchTarget.end(false);
         if (predictiveFolderTarget != null) predictiveFolderTarget.end(false);
         if (mainTabsActivityController != null && fragmentSearchField != null) {
@@ -7750,9 +7751,36 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         listViews.moved();
     }
 
+    private final Runnable prewarmChatMessageCells = this::prewarmChatMessageCells;
+
+    private void scheduleChatMessageCellPrewarm() {
+        if (onlySelect || initialDialogsType != DIALOGS_TYPE_DEFAULT) return;
+        zxc.iconic.xenon.tlv.JsonMessageDisplay.preloadPreferences();
+        AndroidUtilities.cancelRunOnUIThread(prewarmChatMessageCells);
+        AndroidUtilities.runOnUIThread(prewarmChatMessageCells, 500);
+    }
+
+    private void prewarmChatMessageCells() {
+        if (isPaused() || isFinished || !(getParentActivity() instanceof LaunchActivity)
+                || parentLayout == null || !FeedReports.isOnView(this)) {
+            return;
+        }
+        RecyclerListView list = viewPages != null && viewPages[0] != null ? viewPages[0].listView : null;
+        if (list == null || searchIsShowed || parentLayout.isTransitionAnimationInProgress()
+                || list.getScrollState() != RecyclerView.SCROLL_STATE_IDLE) {
+            AndroidUtilities.runOnUIThread(prewarmChatMessageCells, 250);
+            return;
+        }
+        LaunchActivity activity = (LaunchActivity) getParentActivity();
+        if (activity.chatMessageCellPool.prewarmOne(currentAccount)) {
+            AndroidUtilities.runOnUIThread(prewarmChatMessageCells, 32);
+        }
+    }
+
     @Override
     public void onResume() {
         super.onResume();
+        scheduleChatMessageCellPrewarm();
         syncDialogsMaterialHeader();
         listViewTick();
         if (dialogStoriesCell != null) {
@@ -7981,6 +8009,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onPause() {
+        AndroidUtilities.cancelRunOnUIThread(prewarmChatMessageCells);
         super.onPause();
         endListViews();
         if (storiesBulletin != null) {
@@ -8189,6 +8218,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onBecomeFullyHidden() {
+        AndroidUtilities.cancelRunOnUIThread(prewarmChatMessageCells);
         if (closeSearchFieldOnHide) {
             if (actionBar != null) {
                 actionBar.closeSearchField();
@@ -8227,6 +8257,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onBecomeFullyVisible() {
         super.onBecomeFullyVisible();
+        scheduleChatMessageCellPrewarm();
         if (isArchive()) {
             SharedPreferences preferences = MessagesController.getGlobalMainSettings();
             boolean showArchiveHint = preferences.getBoolean("archivehint", true);
@@ -13432,14 +13463,30 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void prepareFragmentToSlide(boolean topFragment, boolean beginSlide) {
         if (!topFragment && beginSlide) {
-            isSlideBackTransition = true;
-            setFragmentIsSliding(true);
+            if (!isSlideBackTransition) {
+                isSlideBackTransition = true;
+                setFragmentIsSliding(true);
+            }
         } else {
             slideBackTransitionAnimator = null;
-            isSlideBackTransition = false;
-            setFragmentIsSliding(false);
-            setSlideTransitionProgress(1f);
+            if (isSlideBackTransition) {
+                isSlideBackTransition = false;
+                setFragmentIsSliding(false);
+            }
+            if (slideFragmentProgress != 1f) {
+                setSlideTransitionProgress(1f);
+            }
         }
+    }
+
+    @Override
+    public void prepareFragmentToSlide(boolean topFragment, boolean beginSlide, boolean directPredictive) {
+        if (directPredictive && !topFragment && beginSlide) {
+            // The predictive callback moves the whole page. Stock slide padding
+            // and hardware layers would force an extra layout at both ends.
+            return;
+        }
+        prepareFragmentToSlide(topFragment, beginSlide);
     }
 
     private void setFragmentIsSliding(boolean sliding) {

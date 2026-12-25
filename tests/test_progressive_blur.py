@@ -340,6 +340,7 @@ public class CaptureHarness {
             'private void invalidateFadeBlurImpl()', 'private void captureFadeBlur()'))
         harness = r"""
 public class ChatCaptureHarness {
+    static class Trace { static void beginSection(String s) {} static void endSection() {} }
     static void check(boolean condition) { if (!condition) throw new AssertionError(); }
     static class Build {
         static class VERSION { static int SDK_INT = 33; }
@@ -497,7 +498,7 @@ public class ChatCaptureHarness {
         check(beforeLayout.fadeBlurSource.records == 1);
     }
 }
-""".replace('        CODE\n', code).replace('        CAPTURE\n', capture)
+""".replace('        CODE\n', code).replace('        CAPTURE\n', capture.replace('android.os.Trace.', 'Trace.'))
         with tempfile.TemporaryDirectory(prefix='chat-capture-') as directory:
             java = Path(directory) / 'ChatCaptureHarness.java'
             java.write_text(harness)

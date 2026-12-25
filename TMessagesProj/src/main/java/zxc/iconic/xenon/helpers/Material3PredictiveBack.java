@@ -112,7 +112,7 @@ public final class Material3PredictiveBack {
 
     public static OnBackAnimationCallback createCallback(Activity activity, ActionBarLayout layout, Runnable plainBack) {
         Callback callback = new Callback(activity, layout, plainBack);
-        layout.m3PredictiveCallbackCancelRunnable = () -> callback.cancelAndCleanup();
+        layout.predictiveBackFinishRunnable = callback::finishForNavigation;
         return callback;
     }
 
@@ -172,11 +172,13 @@ public final class Material3PredictiveBack {
         final View view;
         final ViewOutlineProvider outlineProvider;
         final boolean clipToOutline;
+        final int layerType;
 
         SavedChildState(View view, ViewOutlineProvider outlineProvider, boolean clipToOutline) {
             this.view = view;
             this.outlineProvider = outlineProvider;
             this.clipToOutline = clipToOutline;
+            this.layerType = view.getLayerType();
         }
     }
 
@@ -199,6 +201,8 @@ public final class Material3PredictiveBack {
 
         private boolean attached = false;
         private boolean invoked = false;
+        private boolean deferredStart;
+        private boolean interruptedGesture;
         private boolean finishCancel = false;
         private int swipeEdge = BackEvent.EDGE_LEFT;
         private float startTouchY = 0f;
@@ -251,7 +255,21 @@ public final class Material3PredictiveBack {
         @Override
         public void onBackStarted(BackEvent backEvent) {
             finishPreviousAnimation();
+            interruptedGesture = false;
             invoked = false;
+            // Run stock's heavy prep (attach previous fragment, relayout, onResume, HW layer) during the
+            // initial zero-progress phase so the first visible frame is just a transform.
+            // A Back key should take the ordinary close path without attaching and undoing a preview.
+            int edge = backEvent.getSwipeEdge();
+            deferredStart = (edge != BackEvent.EDGE_LEFT && edge != BackEvent.EDGE_RIGHT)
+                    || (backEvent.getTouchX() == 0f && backEvent.getTouchY() == 0f);
+            if (!deferredStart) {
+                prepareGesture(backEvent);
+                layout.onBackStarted(backEvent.getTouchX(), backEvent.getTouchY(), true);
+            }
+        }
+
+        private void prepareGesture(BackEvent backEvent) {
             startTouchY = backEvent.getTouchY();
             lastTouchY = startTouchY;
             swipeEdge = backEvent.getSwipeEdge();
@@ -263,13 +281,18 @@ public final class Material3PredictiveBack {
             } else {
                 deviceCornerPx = AndroidUtilities.dp(24);
             }
-            // Run stock's heavy prep (attach previous fragment, relayout, onResume, HW layer) during the
-            // initial zero-progress phase so the first visible frame is just a transform.
-            layout.onBackStarted(backEvent.getTouchX(), backEvent.getTouchY());
+        }
+
+        private void finishForNavigation() {
+            // Once invoked, a settle belongs to the committed back. If the finger
+            // is still down, roll back and consume its eventual terminal event.
+            interruptedGesture = !invoked && (attached || layout.predictiveInput || deferredStart);
+            finishPreviousAnimation();
         }
 
         @Override
         public void finishPreviousAnimation() {
+            deferredStart = false;
             // A new gesture can arrive before the previous finish animation (or gesture) has settled.
             // Stock's onBackStarted bails out while predictiveInput is still set, so we must finalize the
             // previous one synchronously here — relying on the animator's end-callback is racy.
@@ -290,13 +313,18 @@ public final class Material3PredictiveBack {
 
         @Override
         public void onBackProgressed(BackEvent backEvent) {
-            if (invoked || runningAnim != null) {
+            if (interruptedGesture || invoked || runningAnim != null) {
                 return;
+            }
+            float rawP = clamp(backEvent.getProgress(), 0f, 1f);
+            if (deferredStart && rawP > 0f) {
+                deferredStart = false;
+                prepareGesture(backEvent);
+                layout.onBackStarted(backEvent.getTouchX(), backEvent.getTouchY(), true);
             }
             if (!layout.predictiveInput) {
                 return;
             }
-            float rawP = clamp(backEvent.getProgress(), 0f, 1f);
             lastRawProgress = rawP;
             lastTouchY = backEvent.getTouchY();
             if (!attached) {
@@ -321,6 +349,11 @@ public final class Material3PredictiveBack {
 
         @Override
         public void onBackCancelled() {
+            if (interruptedGesture) {
+                interruptedGesture = false;
+                return;
+            }
+            deferredStart = false;
             invoked = false;
             if (!attached) {
                 undoStockPrep();
@@ -331,6 +364,11 @@ public final class Material3PredictiveBack {
 
         @Override
         public void onBackInvoked() {
+            if (interruptedGesture) {
+                interruptedGesture = false;
+                return;
+            }
+            deferredStart = false;
             invoked = true;
             if (!attached) {
                 undoStockPrep();
@@ -636,6 +674,7 @@ public final class Material3PredictiveBack {
                     SavedChildState state = savedChildStates.get(i);
                     state.view.setOutlineProvider(state.outlineProvider);
                     state.view.setClipToOutline(state.clipToOutline);
+                    state.view.setLayerType(state.layerType, null);
                 }
                 for (int i = 0; i < cvb.getChildCount(); i++) {
                     View child = cvb.getChildAt(i);
@@ -646,7 +685,6 @@ public final class Material3PredictiveBack {
                     child.setAlpha(1f);
                     child.setPivotX(child.getWidth() / 2f);
                     child.setPivotY(child.getHeight() / 2f);
-                    child.setLayerType(View.LAYER_TYPE_NONE, null);
                 }
                 cvb.setBackground(savedCvbBackground);
                 cvb.setForeground(savedCvbForeground);
@@ -660,19 +698,6 @@ public final class Material3PredictiveBack {
         private boolean isDarkTheme() {
             int uiMode = activity.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
             return uiMode == Configuration.UI_MODE_NIGHT_YES;
-        }
-
-        public void cancelAndCleanup() {
-            if (runningAnim != null) {
-                runningAnim.removeAllListeners();
-                runningAnim.cancel();
-                runningAnim = null;
-            }
-            if (attached) {
-                finalizeStock(true);
-            } else if (layout.predictiveInput) {
-                undoStockPrep();
-            }
         }
     }
 }

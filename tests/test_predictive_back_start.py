@@ -12,10 +12,11 @@ class PredictiveBackStartTest(unittest.TestCase):
         callbacks = []
         for name, source in [('Ios', ios), ('Material', material)]:
             callbacks.append('static class ' + name + ' extends State {\n'
-                             + method(source, 'public void onBackProgressed(') + '\n}')
-        callbacks[0] = callbacks[0][:-1] + '\n'.join(method(ios, signature) for signature in (
-            'public void onBackStarted(', 'public void onBackCancelled(', 'public void onBackInvoked(',
-            'private void undoStockPrep(')) + '}'
+                             + '\n'.join(method(source, signature) for signature in (
+                                 'public void onBackStarted(', 'public void onBackProgressed(',
+                                 'public void onBackCancelled(', 'public void onBackInvoked(',
+                                 'private void undoStockPrep(', 'private void finishForNavigation(',
+                                 'public void finishPreviousAnimation(')) + '\n}')
         run_java(self, 'PredictiveStartHarness', r'''
 public class PredictiveStartHarness {
     interface Interpolator { float getInterpolation(float p); }
@@ -42,7 +43,7 @@ public class PredictiveStartHarness {
     static class Layout {
         boolean predictiveInput=true,m3PredictiveActive,predictiveBackInProgress;
         int starts,undos;
-        void onBackStarted(float x,float y){starts++;predictiveInput=true;}
+        void onBackStarted(float x,float y,boolean direct){check(direct);starts++;predictiveInput=true;}
         void onSlideAnimationEnd(boolean cancel){undos++;}
         View containerView=new View(),containerViewBack=new View();
         void setAospPredictiveTransitionActive(boolean b){}void invalidate(){}
@@ -50,9 +51,13 @@ public class PredictiveStartHarness {
     static float clamp(float p,float lo,float hi){return Math.max(lo,Math.min(p,hi));}
     static class State {
         static Interpolator BACK_GESTURE=PredictiveBackProgress.FULL_SCREEN;
-        boolean invoked,attached,deferredStart;Object runningAnim;
-        int backs;float progress;Runnable plainBack=()->backs++;
-        void finishPreviousAnimation(){}void runFinishAnim(boolean cancel){}void finalizeStock(boolean cancel){}
+        boolean invoked,attached,deferredStart,interruptedGesture,finishCancel,lastCancel;
+        static class Animator {void removeAllListeners(){}void cancel(){}}
+        Animator runningAnim;
+        int backs,finalized;float progress;Runnable plainBack=()->backs++;
+        void runFinishAnim(boolean cancel){finishCancel=cancel;runningAnim=new Animator();}
+        void finalizeStock(boolean cancel){lastCancel=cancel;finalized++;attached=false;layout.predictiveInput=false;}
+        void prepareGesture(BackEvent event){}
         int style=NekoConfig.ANIMATION_STYLE_IOS,frames;
         float lastRawProgress,lastTouchY,savedTranslationY,savedBackTranslationY,drawn;
         Object savedOutlineProvider,savedBackOutlineProvider,savedClipBounds,savedBackClipBounds;
@@ -94,6 +99,30 @@ public class PredictiveStartHarness {
         check(aborted.layout.starts==0 && aborted.frames==0 && aborted.backs==0);
         Ios zero=new Ios();zero.onBackProgressed(new BackEvent(0));check(!zero.attached&&zero.frames==0);
         Material zeroM=new Material();zeroM.onBackProgressed(new BackEvent(0));check(!zeroM.attached&&zeroM.frames==0);
+        key.edge=0;key.y=0;
+        Material materialKey=new Material();materialKey.layout.predictiveInput=false;
+        materialKey.onBackStarted(key);materialKey.onBackProgressed(key);materialKey.onBackInvoked();
+        check(materialKey.layout.starts==0 && materialKey.layout.undos==0 && materialKey.backs==1);
+        Material materialDeferred=new Material();materialDeferred.layout.predictiveInput=false;
+        materialDeferred.onBackStarted(key);materialDeferred.onBackProgressed(new BackEvent(.1f));
+        check(materialDeferred.layout.starts==1 && materialDeferred.frames==1);
+        Material materialAborted=new Material();materialAborted.layout.predictiveInput=false;
+        materialAborted.onBackStarted(key);materialAborted.onBackCancelled();materialAborted.onBackProgressed(new BackEvent(.1f));
+        check(materialAborted.layout.starts==0 && materialAborted.frames==0);
+        Material commit=new Material();commit.layout.predictiveInput=false;
+        commit.onBackStarted(new BackEvent(0));commit.onBackProgressed(new BackEvent(.2f));commit.onBackInvoked();
+        commit.finishForNavigation();check(commit.finalized==1 && !commit.lastCancel);
+        Ios iosCommit=new Ios();iosCommit.layout.predictiveInput=false;
+        iosCommit.onBackStarted(new BackEvent(0));iosCommit.onBackProgressed(new BackEvent(.2f));iosCommit.onBackInvoked();
+        iosCommit.finishForNavigation();check(iosCommit.finalized==1 && !iosCommit.lastCancel);
+        Ios interrupted=new Ios();interrupted.layout.predictiveInput=false;
+        interrupted.onBackStarted(new BackEvent(0));interrupted.onBackProgressed(new BackEvent(.2f));
+        interrupted.finishForNavigation();interrupted.onBackInvoked();
+        check(interrupted.finalized==1 && interrupted.lastCancel && interrupted.backs==0);
+        Material interruptedM=new Material();interruptedM.layout.predictiveInput=false;
+        interruptedM.onBackStarted(new BackEvent(0));interruptedM.onBackProgressed(new BackEvent(.2f));
+        interruptedM.finishForNavigation();interruptedM.onBackInvoked();
+        check(interruptedM.finalized==1 && interruptedM.lastCancel && interruptedM.backs==0);
     }
 }
 '''.replace('CALLBACKS', '\n'.join(callbacks)))

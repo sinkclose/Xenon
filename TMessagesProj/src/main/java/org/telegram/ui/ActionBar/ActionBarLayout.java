@@ -1628,7 +1628,8 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         try {
             completeSlide(backAnimation);
         } finally {
-            // Deliver deferred updates only once the visible page has settled.
+            // Release our row layer before delivering deferred updates to the settled page.
+            endSlideRows();
             finishChatSwipe();
         }
     }
@@ -1660,7 +1661,9 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             if (fragmentsStack.size() > 0) {
                 lastFragment = fragmentsStack.get(fragmentsStack.size() - 1);
                 currentActionBar = lastFragment.actionBar;
-                lastFragment.onResume();
+                if (lastFragment.isPaused()) {
+                    lastFragment.onResume();
+                }
                 lastFragment.onBecomeFullyVisible();
                 lastFragment.prepareFragmentToSlide(false, false);
             }
@@ -1730,6 +1733,10 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
     }
 
     private void prepareForMoving() {
+        prepareForMoving(false);
+    }
+
+    private void prepareForMoving(boolean directPredictive) {
         maybeStartTracking = false;
         startedTracking = true;
         layoutToIgnore = containerViewBack;
@@ -1777,8 +1784,11 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
 
         BaseFragment currentFragment = fragmentsStack.get(fragmentsStack.size() - 1);
         prepareSwipeLayer(currentFragment);
-        currentFragment.prepareFragmentToSlide(true, true);
-        lastFragment.prepareFragmentToSlide(false, true);
+        currentFragment.prepareFragmentToSlide(true, true, directPredictive);
+        lastFragment.prepareFragmentToSlide(false, true, directPredictive);
+        if (directPredictive && NekoConfig.predictiveBackAnimationStyle == NekoConfig.ANIMATION_STYLE_IOS) {
+            beginSlideRows(currentFragment, lastFragment);
+        }
         if (!predictiveBackInProgress && !m3PredictiveActive) {
             containerViewBack.setTranslationX(-0.25f * containerView.getMeasuredWidth());
         }
@@ -1906,7 +1916,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
 
     public boolean predictiveInput;
     public boolean predictiveBackInProgress;
-    public Runnable m3PredictiveCallbackCancelRunnable;
+    public Runnable predictiveBackFinishRunnable;
     // When true, an M3-style predictive back gesture (Inugram) is driving the transition directly;
     // the stock clip/translate path in drawChild and touch dispatch on containerView are suppressed.
     public boolean m3PredictiveActive;
@@ -1921,6 +1931,10 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
     }
 
     public boolean onBackStarted(float touchX, float touchY) {
+        return onBackStarted(touchX, touchY, false);
+    }
+
+    public boolean onBackStarted(float touchX, float touchY, boolean directPredictive) {
         if (animationInProgress) {
             if (backAnimator != null) {
                 backAnimator.end();
@@ -1957,7 +1971,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         predictiveInput = true;
         predictiveBackLeft = touchX < AndroidUtilities.displaySize.x / 2f;
         predictiveBackY = touchY;
-        prepareForMoving();
+        prepareForMoving(directPredictive);
         if (parentActivity != null && parentActivity.getCurrentFocus() != null) {
             AndroidUtilities.hideKeyboard(parentActivity.getCurrentFocus());
         }
@@ -2100,6 +2114,15 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
     }
 
     private void onAnimationEndCheck(boolean byCheck) {
+        android.os.Trace.beginSection("Navigation.animationEndCheck");
+        try {
+            onAnimationEndCheckImpl(byCheck);
+        } finally {
+            android.os.Trace.endSection();
+        }
+    }
+
+    private void onAnimationEndCheckImpl(boolean byCheck) {
         onCloseAnimationEnd();
         onOpenAnimationEnd();
         if (waitingForKeyboardCloseRunnable != null) {
@@ -2182,20 +2205,27 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
     }
 
     public void cancelAndResetAnimations() {
-        if (m3PredictiveCallbackCancelRunnable != null) {
+        if (predictiveBackFinishRunnable != null) {
             try {
-                m3PredictiveCallbackCancelRunnable.run();
+                predictiveBackFinishRunnable.run();
             } catch (Exception e) {
                 FileLog.e(e);
             }
         }
         if (backAnimator != null) {
             try {
-                backAnimator.cancel();
+                backAnimator.end();
             } catch (Exception e) {
                 FileLog.e(e);
             }
             backAnimator = null;
+        }
+        if (predictiveBackInProgress && startedTracking) {
+            // A stock gesture can be interrupted before a settle animator exists.
+            predictiveInput = false;
+            predictiveBackInProgress = false;
+            m3PredictiveActive = false;
+            onSlideAnimationEnd(true);
         }
         if (currentAnimation != null) {
             try {
@@ -2219,10 +2249,12 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         onAnimationEndCheck(true);
 
         transitionAnimationInProgress = false;
+        predictiveInput = false;
         predictiveBackInProgress = false;
         animationInProgress = false;
         startedTracking = false;
         m3PredictiveActive = false;
+        endSlideRows();
         finishChatSwipe();
     }
 
@@ -2319,11 +2351,14 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
     // the row pixels across animation frames and in the fade capture.
     // Descendant invalidations still update the layer during the slide.
     private void beginSlideRows(boolean open) {
+        beginSlideRows(open ? newFragment : oldFragment, open ? oldFragment : newFragment);
+    }
+
+    private void beginSlideRows(BaseFragment front, BaseFragment rear) {
         endSlideRows();
         if (isSheet || isLayersLayout || !NekoConfig.ios27LiquidGlass
                 || !isHardwareAccelerated() || !SharedConfig.chatBlurEnabled()
-                || !((open ? newFragment : oldFragment) instanceof ChatActivity)) return;
-        BaseFragment rear = open ? oldFragment : newFragment;
+                || !(front instanceof ChatActivity)) return;
         if (rear instanceof MainTabsActivity) rear = ((MainTabsActivity) rear).getCurrentVisibleFragment();
         if (!(rear instanceof DialogsActivity)) return;
         View rows = ((DialogsActivity) rear).getStationaryRowsForChatSlide();

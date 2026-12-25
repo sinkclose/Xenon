@@ -3550,6 +3550,15 @@ public class RecyclerView extends ViewGroup implements ScrollingView,
 
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
+        android.os.Trace.beginSection("RV OnMeasure");
+        try {
+            onMeasureImpl(widthSpec, heightSpec);
+        } finally {
+            android.os.Trace.endSection();
+        }
+    }
+
+    private void onMeasureImpl(int widthSpec, int heightSpec) {
         if (mLayout == null) {
             defaultOnMeasure(widthSpec, heightSpec);
             return;
@@ -4073,6 +4082,15 @@ public class RecyclerView extends ViewGroup implements ScrollingView,
      * - If necessary, run predictive layout and save its information
      */
     private void dispatchLayoutStep1() {
+        android.os.Trace.beginSection("RV LayoutStep1");
+        try {
+            dispatchLayoutStep1Impl();
+        } finally {
+            android.os.Trace.endSection();
+        }
+    }
+
+    private void dispatchLayoutStep1Impl() {
         mState.assertLayoutStep(State.STEP_START);
         fillRemainingScrollValues(mState);
         mState.mIsMeasuring = false;
@@ -4165,6 +4183,15 @@ public class RecyclerView extends ViewGroup implements ScrollingView,
      * This step might be run multiple times if necessary (e.g. measure).
      */
     private void dispatchLayoutStep2() {
+        android.os.Trace.beginSection("RV LayoutStep2");
+        try {
+            dispatchLayoutStep2Impl();
+        } finally {
+            android.os.Trace.endSection();
+        }
+    }
+
+    private void dispatchLayoutStep2Impl() {
         startInterceptRequestLayout();
         onEnterLayoutOrScroll();
         mState.assertLayoutStep(State.STEP_LAYOUT | State.STEP_ANIMATIONS);
@@ -4191,6 +4218,15 @@ public class RecyclerView extends ViewGroup implements ScrollingView,
      * trigger animations and do any necessary cleanup.
      */
     private void dispatchLayoutStep3() {
+        android.os.Trace.beginSection("RV LayoutStep3");
+        try {
+            dispatchLayoutStep3Impl();
+        } finally {
+            android.os.Trace.endSection();
+        }
+    }
+
+    private void dispatchLayoutStep3Impl() {
         mState.assertLayoutStep(State.STEP_ANIMATIONS);
         startInterceptRequestLayout();
         onEnterLayoutOrScroll();

@@ -37,23 +37,28 @@ public class ChatReplyContainer extends FrameLayout {
         super(context);
         this.resourcesProvider = resourcesProvider;
 
-        for (int i = 0; i < layouts.length; ++i) {
-            layouts[i] = new Layout(context, resourcesProvider);
-            addView(layouts[i], LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
+    }
+
+    private Layout ensureLayout(int index) {
+        if (layouts[index] == null) {
+            Layout layout = new Layout(getContext(), resourcesProvider);
+            layout.setVisibility(index == 0 ? View.VISIBLE : View.GONE);
+            layouts[index] = layout;
+            addView(layout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
         }
-        layouts[0].setVisibility(View.VISIBLE);
-        layouts[1].setVisibility(View.GONE);
+        return layouts[index];
     }
 
     public Layout current() {
-        return layouts[0];
+        return ensureLayout(0);
     }
 
     public void switchLayouts() {
         switchLayouts(true);
     }
     public void switchLayouts(boolean animated) {
-        final Layout tmp = layouts[0];
+        final Layout tmp = ensureLayout(0);
+        ensureLayout(1);
         layouts[0] = layouts[1];
         layouts[1] = tmp;
 

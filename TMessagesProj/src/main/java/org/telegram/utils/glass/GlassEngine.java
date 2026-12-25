@@ -29,6 +29,7 @@ import org.telegram.ui.Components.chat.ViewPositionWatcher;
 import org.telegram.utils.glass.positions.GlassPositionsArray;
 import org.telegram.utils.glass.positions.GlassPositionsMerger;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 
 import me.vkryl.core.BitwiseUtils;
@@ -76,17 +77,19 @@ public class GlassEngine {
         boolean found = false;
         for (int i = 0; i < viewPositionStates.size(); i++) {
             ViewPositionState state = viewPositionStates.get(i);
-            if (!state.visible || !(state.drawable instanceof GlassFadeBlurredDrawable)
+            final View view = state.getView();
+            final GlassDrawable drawable = state.getDrawable();
+            if (view == null || !state.visible || !(drawable instanceof GlassFadeBlurredDrawable)
                     || !RectF.intersects(area, state.drawableBoundsRelativeRoot)
-                    || !((GlassFadeBlurredDrawable) state.drawable).usesSource(input)) continue;
+                    || !((GlassFadeBlurredDrawable) drawable).usesSource(input)) continue;
             if (canvas == null) return true;
             found = true;
             int save = canvas.save();
-            canvas.translate(state.drawable.getSourceOffsetX(), state.drawable.getSourceOffsetY());
-            if (state.view.getAlpha() < 1f) {
-                canvas.saveLayerAlpha(null, Math.round(255 * state.view.getAlpha()));
+            canvas.translate(drawable.getSourceOffsetX(), drawable.getSourceOffsetY());
+            if (view.getAlpha() < 1f) {
+                canvas.saveLayerAlpha(null, Math.round(255 * view.getAlpha()));
             }
-            state.drawable.draw(canvas);
+            drawable.draw(canvas);
             canvas.restoreToCount(save);
         }
         return found;
@@ -104,10 +107,24 @@ public class GlassEngine {
     }
 
     public void registerDrawable(@NonNull View view, @NonNull GlassDrawable drawable, boolean multiwindow) {
-        viewPositionStates.add(new ViewPositionState(view, drawable));
-        if (multiwindow) {
+        ViewPositionState state = null;
+        for (int a = viewPositionStates.size() - 1; a >= 0; a--) {
+            final ViewPositionState current = viewPositionStates.get(a);
+            final View currentView = current.getView();
+            final GlassDrawable currentDrawable = current.getDrawable();
+            if (currentView == null || currentDrawable == null) {
+                externalCapturePositionInvalidated |= removeDrawableRegistration(a);
+            } else if (currentView == view && currentDrawable == drawable) {
+                state = current;
+            }
+        }
+        if (state == null) {
+            state = new ViewPositionState(view, drawable);
+            viewPositionStates.add(state);
+        }
+        if (multiwindow && state.windowListener == null) {
             // A PopupWindow has its own draw traversal; the chat's window may be idle.
-            ViewOnPostDrawListener.addListener(view, new OnPostDrawListener() {
+            state.windowListener = new OnPostDrawListener() {
                 @Override
                 public void onDraw() {
                     GlassEngine.this.onDraw();
@@ -117,20 +134,39 @@ public class GlassEngine {
                 public void onPostDraw() {
                     GlassEngine.this.onPostDraw();
                 }
-            });
+            };
+            ViewOnPostDrawListener.addListener(view, state.windowListener);
         }
     }
 
     /** A glass that goes away before the screen, e.g. of a bulletin: its area is not captured any more. */
     public void unregisterDrawable(@NonNull GlassDrawable drawable) {
         for (int a = viewPositionStates.size() - 1; a >= 0; a--) {
-            if (viewPositionStates.get(a).drawable == drawable) {
-                // the capture goes without its area on the next frame
-                if (viewPositionStates.remove(a).visible) {
-                    externalCapturePositionInvalidated = true;
-                }
+            if (viewPositionStates.get(a).getDrawable() == drawable) {
+                externalCapturePositionInvalidated |= removeDrawableRegistration(a);
             }
         }
+    }
+
+    private boolean removeDrawableRegistration(int index) {
+        final ViewPositionState state = viewPositionStates.remove(index);
+        final View view = state.getView();
+        if (view != null && state.windowListener != null) {
+            ViewOnPostDrawListener.removeListener(view, state.windowListener);
+        }
+        return state.visible;
+    }
+
+    /** The owning screen has destroyed its view hierarchy. A temporary detach keeps its registrations. */
+    public void clearDrawableRegistrations() {
+        setRoot(null);
+        for (int a = viewPositionStates.size() - 1; a >= 0; a--) {
+            removeDrawableRegistration(a);
+        }
+        allVisibleDrawablesWithDisplayListPositions.clear();
+        allVisibleDrawablesWithDisplayListPositionsMerged.clear();
+        output.clear();
+        externalCapturePositionInvalidated = true;
     }
 
     private final RectF externalCapturePosition = new RectF();
@@ -172,6 +208,8 @@ public class GlassEngine {
                 ViewOnPostDrawListener.addListener(root, onPostDrawListener);
             }
             rootView = root;
+            externalCapturePositionInvalidated = true;
+            otherGenerationId++;
         }
     }
 
@@ -222,7 +260,9 @@ public class GlassEngine {
             return;
         }
 
-        recyclerListViews.add(recyclerListView);
+        if (!recyclerListViews.add(recyclerListView)) {
+            return;
+        }
 
         recyclerListView.addEdgeEffectListener((direction, isVisible) -> {
             scrollEdgesGenerationId++;
@@ -305,7 +345,9 @@ public class GlassEngine {
     private final ArrayList<DownscaleScrollableNoiseSuppressor> downscaleScrollableNoiseSuppressors = new ArrayList<>();
 
     public void addNoiseSuppressor(DownscaleScrollableNoiseSuppressor downscaleScrollableNoiseSuppressor) {
-        downscaleScrollableNoiseSuppressors.add(downscaleScrollableNoiseSuppressor);
+        if (!downscaleScrollableNoiseSuppressors.contains(downscaleScrollableNoiseSuppressor)) {
+            downscaleScrollableNoiseSuppressors.add(downscaleScrollableNoiseSuppressor);
+        }
     }
 
     public void invalidate() {
@@ -391,7 +433,9 @@ public class GlassEngine {
     /** Whether a drawable of this engine is on {@code view} or on a view inside it (a check for debug builds). */
     public boolean hasDrawableInside(@NonNull View view) {
         for (int a = 0, N = viewPositionStates.size(); a < N; a++) {
-            View current = viewPositionStates.get(a).view;
+            final ViewPositionState state = viewPositionStates.get(a);
+            if (state.getDrawable() == null) continue;
+            View current = state.getView();
             while (current != null) {
                 if (current == view) {
                     return true;
@@ -415,6 +459,7 @@ public class GlassEngine {
     private int onDrawUpdateFlags;
 
     private void onDraw() {
+        if (rootView == null) return;
         checkGlassSettings();
         int flags = 0;
         if (lastGlassSettingsGenerationId != glassSettingsGenerationId) {
@@ -452,14 +497,17 @@ public class GlassEngine {
 
         for (int a = 0, N = viewPositionStates.size(); a < N; a++) {
             final ViewPositionState state = viewPositionStates.get(a);
+            final View view = state.getView();
+            final GlassDrawable drawable = state.getDrawable();
+            if (view == null || drawable == null) continue;
             if (BitwiseUtils.hasFlag(flags, FLAG_INVALIDATED_LITE_MODE)) {
-                state.drawable.setGlassSettings(glassSettings);
+                drawable.setGlassSettings(glassSettings);
             }
             if (BitwiseUtils.hasFlag(flags, FLAG_INVALIDATED_THEMED)) {
-                state.drawable.updateColors();
+                drawable.updateColors();
             }
-            state.drawable.invalidateSelf();
-            state.view.invalidate();
+            drawable.invalidateSelf();
+            view.invalidate();
             state.invalidated = true;
         }
 
@@ -470,6 +518,7 @@ public class GlassEngine {
     }
 
     private void onPostDraw() {
+        if (rootView == null) return;
         Trace.beginSection("G.CheckPositions");
         hasInvalidatedDrawables = false;
         final boolean hasInvalidatedPositionsOrVisibility = checkDrawablePositionsIfNeeded();
@@ -521,7 +570,10 @@ public class GlassEngine {
             flags |= FLAG_INVALIDATED_SCROLL;
         }
 
-        if (flags != 0 && (flags != FLAG_INVALIDATED_CONTENT || contentDirtyAll)) {
+        // A moved glass changes its capture bounds, which are already part of
+        // each strip's hash. Unchanged strips keep their source pixels.
+        final int sourceFlags = flags & ~FLAG_INVALIDATED_POSITIONS;
+        if (sourceFlags != 0 && (sourceFlags != FLAG_INVALIDATED_CONTENT || contentDirtyAll)) {
             fullCaptureGeneration++;
         }
         applyContentDirty();
@@ -543,13 +595,15 @@ public class GlassEngine {
             Trace.beginSection("G.UpdateDisplayLists");
             for (int a = 0, N = viewPositionStates.size(); a < N; a++) {
                 final ViewPositionState state = viewPositionStates.get(a);
-                if (state.visible && (state.invalidated || invalidateAll || invalidateScroll)) {
+                final View view = state.getView();
+                final GlassDrawable drawable = state.getDrawable();
+                if (view != null && drawable != null && state.visible && (state.invalidated || invalidateAll || invalidateScroll)) {
                     state.invalidated = false;
-                    if (state.drawable.shouldHaveDisplayList()) {
-                        state.drawable.buildDisplayList();
+                    if (drawable.shouldHaveDisplayList()) {
+                        drawable.buildDisplayList();
                     } else {
-                        state.drawable.invalidateSelf();
-                        state.view.invalidate();
+                        drawable.invalidateSelf();
+                        view.invalidate();
                     }
                 }
             }
@@ -602,6 +656,9 @@ public class GlassEngine {
         if (lastRootWidth != W || lastRootHeight != H) {
             lastRootWidth = W;
             lastRootHeight = H;
+            // Resizing the source can change its pixels even inside a strip
+            // whose rounded capture coordinates remain identical.
+            otherGenerationId++;
             hasInvalidatedPositionsOrVisibility = true;
         }
         if (externalCapturePositionInvalidated) {
@@ -609,9 +666,15 @@ public class GlassEngine {
             hasInvalidatedPositionsOrVisibility = true;
         }
 
-        for (int a = 0, N = viewPositionStates.size(); a < N; a++) {
+        for (int a = 0; a < viewPositionStates.size(); a++) {
             final ViewPositionState state = viewPositionStates.get(a);
-            if (!computeDrawablePosition(state.view, tmpPositionRect)) {
+            final View view = state.getView();
+            final GlassDrawable drawable = state.getDrawable();
+            if (view == null || drawable == null) {
+                hasInvalidatedPositionsOrVisibility |= removeDrawableRegistration(a--);
+                continue;
+            }
+            if (!computeDrawablePosition(view, tmpPositionRect)) {
                 if (state.visible) {
                     state.visible = false;
                     hasInvalidatedPositionsOrVisibility = true;
@@ -625,11 +688,11 @@ public class GlassEngine {
             if (!state.viewPositionRelativeRoot.equals(tmpPositionRect)) {
                 state.viewPositionRelativeRoot.set(tmpPositionRect);
                 state.invalidated = true;
-                state.drawable.setSourceOffset(state.viewPositionRelativeRoot.left, state.viewPositionRelativeRoot.top);
+                drawable.setSourceOffset(state.viewPositionRelativeRoot.left, state.viewPositionRelativeRoot.top);
                 invalidated = true;
             }
 
-            state.drawable.getBoundsWithPaddingInset(tmpPositionRect2);
+            drawable.getBoundsWithPaddingInset(tmpPositionRect2);
             tmpPositionRect.set(tmpPositionRect2);
             if (!state.drawableBoundsRelativeView.equals(tmpPositionRect)) {
                 state.drawableBoundsRelativeView.set(tmpPositionRect);
@@ -645,7 +708,7 @@ public class GlassEngine {
             }
 
             tmpPositionRect.set(state.drawableBoundsRelativeRoot);
-            tmpPositionRect.inset(-state.drawable.getOutsetX(), -state.drawable.getOutsetY());
+            tmpPositionRect.inset(-drawable.getOutsetX(), -drawable.getOutsetY());
             if (!state.drawableBoundsRelativeRootWithOutset.equals(tmpPositionRect)) {
                 state.drawableBoundsRelativeRootWithOutset.set(tmpPositionRect);
                 state.invalidated = true;
@@ -654,29 +717,28 @@ public class GlassEngine {
 
             // what is captured: the bounds with the area the glass may still grow to
             tmpPositionRect.set(state.drawableBoundsRelativeRoot);
-            if (state.drawable.getReservedBounds(tmpReservedRect)) {
+            if (drawable.getReservedBounds(tmpReservedRect)) {
                 tmpPositionRect.union(
                     tmpReservedRect.left + state.viewPositionRelativeRoot.left,
                     tmpReservedRect.top + state.viewPositionRelativeRoot.top,
                     tmpReservedRect.right + state.viewPositionRelativeRoot.left,
                     tmpReservedRect.bottom + state.viewPositionRelativeRoot.top);
             }
-            tmpPositionRect.inset(-state.drawable.getOutsetX(), -state.drawable.getOutsetY());
+            tmpPositionRect.inset(-drawable.getOutsetX(), -drawable.getOutsetY());
             if (!state.captureBoundsRelativeRootWithOutset.equals(tmpPositionRect)) {
                 state.captureBoundsRelativeRootWithOutset.set(tmpPositionRect);
                 captureInvalidated = true;
             }
 
-            final View view = state.view;
             final boolean isViewVisible = !state.drawableBoundsRelativeRoot.isEmpty()
                 && view.isAttachedToWindow()
                 && state.drawableBoundsRelativeRoot.intersects(0, 0, W, H)
-                && state.drawable.getAlpha() > 0
+                && drawable.getAlpha() > 0
                 && isShownInRoot(view)
                 && view.getScaleX() != 0
                 && view.getScaleY() != 0;
 
-            final boolean hasDisplayList = isViewVisible && state.drawable.hasDisplayList();
+            final boolean hasDisplayList = isViewVisible && drawable.hasDisplayList();
             final boolean visibilityInvalidated = state.visible != isViewVisible || isViewVisible && !hasDisplayList;
             if (visibilityInvalidated) {
                 state.visible = isViewVisible;
@@ -698,7 +760,8 @@ public class GlassEngine {
             allVisibleDrawablesWithDisplayListPositions.clear();
             for (int a = 0, N = viewPositionStates.size(); a < N; a++) {
                 final ViewPositionState state = viewPositionStates.get(a);
-                if (state.visible && state.drawable.shouldHaveDisplayList()) {
+                final GlassDrawable drawable = state.getDrawable();
+                if (state.visible && state.getView() != null && drawable != null && drawable.shouldHaveDisplayList()) {
                     allVisibleDrawablesWithDisplayListPositions.add(state.captureBoundsRelativeRootWithOutset);
                 }
             }
@@ -736,8 +799,11 @@ public class GlassEngine {
     /* * */
 
     private static class ViewPositionState {
-        private final @NonNull View view;
-        private final @NonNull GlassDrawable drawable;
+        // A factory can register a temporary menu or a recycled view. Its owner
+        // keeps a live glass reachable; the engine must not keep old views alive.
+        private final WeakReference<View> view;
+        private final WeakReference<GlassDrawable> drawable;
+        private OnPostDrawListener windowListener;
         private final RectF viewPositionRelativeRoot = new RectF();
         private final RectF drawableBoundsRelativeView = new RectF();
         private final RectF drawableBoundsRelativeRoot = new RectF();
@@ -747,8 +813,16 @@ public class GlassEngine {
         private boolean visible;
 
         private ViewPositionState(@NonNull View view, @NonNull GlassDrawable drawable) {
-            this.view = view;
-            this.drawable = drawable;
+            this.view = new WeakReference<>(view);
+            this.drawable = new WeakReference<>(drawable);
+        }
+
+        @Nullable View getView() {
+            return view.get();
+        }
+
+        @Nullable GlassDrawable getDrawable() {
+            return drawable.get();
         }
     }
 
